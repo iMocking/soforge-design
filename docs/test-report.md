@@ -1,7 +1,8 @@
 # soforge-design@0.1.0 — 发布前独立验收报告
 
 - 验收人：Agent「测试验收」（Test Engineer）
-- 日期：2026-12-12（测量跨 00:5x–01:5x 本地时间，同一工作区未再改动）
+- **状态（2026-12-12 复验轮改定）**：§1–§7 是第一轮（对象 = `3d6da7f` + 68 项脏改动）的记录，其中 BLK-1 已关闭、若干计数已作废——**当前判定以 §8 为准**（对象 = 提交 `e09cab6`，产物 md5 与第一轮所测逐字节对撞一致）。已就地标注「作废/取代」的条目：§2 步骤 8 计数表（类型数、token 数、死 token、测试数、tarball、map 占比）、§4 的 P1-9/P1-10/P1-11/P1-12/P1-16-18 行、§5 的 4 行未取证、§6 的第 1/3/4/5/6 条
+- 日期：2026-12-12（第一轮测量跨 00:5x–01:5x 本地时间；复验轮跨 03:0x–03:2x，期间 `e09cab6` 落地）
 - 验收对象：`D:/code/github/soforge-design`，分支 `main`，`git rev-parse HEAD` = `3d6da7f33e6f41441d7e5cf716b555280e92157c`，`git status --porcelain` = **63 行**（52 处已跟踪文件被改 + **11 项未跟踪**：`docs/`、`src/locale.tsx`、`src/preset-tokens.ts`、`scripts/gen-preset-tokens.mjs`、`scripts/verify-peer.mjs` 与 6 个新测试文件）
 - 产物指纹：`dist/index.js` sha256[0:16] = `ededf714976319c5`、`dist/styles.css` = `f058def90300736e`（构建时间 2026-12-12 01:41，由本次 `npm publish --dry-run` 链触发）；已审 tarball `soforge-design-0.1.0.tgz` sha256[0:32] = `c172961cda6d53f22a5057c04b73c377`，官方 `npm pack` 口径 `shasum: 5f2a4aa81cf2fd46b675267c5aa7f46ae652a711`、`integrity: sha512-7aH8T9ULk8MM4…8WBlYz2Fxdl+A==`、`package size: 153.8 kB`、`unpacked size: 747.5 kB`、`total files: 54`；**其内 `dist/index.js` / `dist/styles.css` 与当前构建逐字节同哈希** ⇒ 以下全部结论对「将发布的内容」成立
 - 环境：Windows 11 10.0.26300 x64 / Git Bash / `node -v` = **v24.21.0** / `npm -v` = **11.19.0** / Qoder 内建 Browser（Chromium，真实视口 1707×1035，dpr 1.5，`pointer: fine`）
@@ -12,6 +13,8 @@
 
 ## 1. 判定
 
+> **【2026-12-12 复验轮改定】当前判定：可发布，但须先闭环 1 个流程类阻塞项 BLK-2（发布前再落一次提交）——详见 §8.8。以下为第一轮（BLK-1 未关闭时）的原始判定，保留为记录。**
+>
 > **修完阻塞项后可发布。**
 >
 > 8 个硬标准里 P0-5/P0-6/P0-1/P0-3/P0-4、全部脚本闸门、tarball 内容、清洁消费者、P1 抽验项均**通过且有实测读数**；
@@ -19,9 +22,9 @@
 
 | 阻塞项 | 位置 | 影响 |
 | --- | --- | --- |
-| **BLK-1** | `src/styles/styles.css:3345` == `dist/styles.css:3345`（同一文件，逐字节拷贝） | `import 'soforge-design/styles.css'` 且未挂 `ThemeProvider` 的宿主页面，在**触屏（`pointer: coarse`）或视口 ≤640px** 时，根字号被改写为 `14px`，进而缩放整站所有 `rem` 尺寸。这正是 P0-2 的原始症状（当时是全局改写），说明修复只覆盖了 `styles.css:3-11`、漏了移动端 media 块里的 `:root` |
+| **BLK-1**（**已关闭**，2026-12-12 真机复验见 §8.1–§8.3） | 第一轮：`src/styles/styles.css:3345` == `dist/styles.css:3345`（同一文件，逐字节拷贝） | `import 'soforge-design/styles.css'` 且未挂 `ThemeProvider` 的宿主页面，在**触屏（`pointer: coarse`）或视口 ≤640px** 时，根字号被改写为 `14px`，进而缩放整站所有 `rem` 尺寸。这正是 P0-2 的原始症状（当时是全局改写），说明修复只覆盖了 `styles.css:3-11`、漏了移动端 media 块里的 `:root`。**现状**：该 media 块只剩 `html[data-ui-theme] body` + `.ui-button`，产物级普查宿主可达命中 0，且 `src/style-scope.test.ts` 已把该形态纳入断言 |
 
-其余为非阻塞观察项（§6）：sourcemap 内嵌全部 TS 源码、`info` 语义色在 `nexus/light` 的 12% tint 上 4.31:1、4 个无人消费的 token 中的 2 个既未文档化也未接线。
+其余为非阻塞观察项（§6）：sourcemap 内嵌全部 TS 源码、`info` 语义色在 `nexus/light` 的 12% tint 上 4.31:1（**已解决**，见 §8.4）、4 个无人消费的 token 中的 2 个既未文档化也未接线（**已删除**，见 §8.7）。
 
 ---
 
@@ -301,12 +304,12 @@ yoosour
 | `src/components/*.tsx`（非测试） | 39 | `ls ... \| grep -v test \| wc -l` → **39** | ✅ |
 | `Ui*` 运行时导出 | 40 | `node` 动态 import dist → **40** | ✅ |
 | 全部运行时导出 | 59 | 同上 → **59**（= 40 `Ui*` + 19 非 `Ui*`：`LocaleProvider MessageProvider PRESET_THEMES ThemeProvider contrastRatio createTheme defineLocale formatString getPresetVars isColor message mixColors parseColor readableTextColor resolveThemeVars useLocale useMessage useTheme zhCN`） | ✅ |
-| 类型导出名 | 118 | `src/index.ts` 的 44 条 `export type {…}` 展开聚合 → **118** | ✅ |
-| `--ui-*` 定义（tokens.css） | 53 | `src` 与 `dist` 各 **53**（styles.css 另定义 1 个 `--ui-avatar-size`，并集 54） | ✅ |
-| 无人消费的 token | 4 | 按 `var(--t` 前缀（含带兜底值写法）在 `dist/styles.css`+`dist/index.js` 检索 → **4**：`--ui-color-secondary`、`--ui-color-on-secondary`、`--ui-decoration`、`--ui-color-pressed-overlay` | ✅（复现；曾因我按 `var(--t)` 精确匹配而把有兜底的 `--ui-space-gap` 误判为死码） |
-| 测试文件 / 用例 / `expect(` | 17 / 179 / 530 | vitest JSON → **17 / 179**；`grep -o "\bexpect(" \| wc -l` → **530** | ✅ |
-| tarball 文件数 / 未解压字节 | 54 / 747,500 | `find \| wc -l` → **54**；`pack:check` → **747500 B** | ✅ |
-| map 占比 | 388,930 B = 52.0% | **388,930 B**（52.03% 未解压 / 51.66% tarball） | ✅ |
+| 类型导出名 | 118 | `src/index.ts` 的 44 条 `export type {…}` 展开聚合 → **118** | ✅（本轮已变，见 §8.7：2026-12-12 实测 **120**，`UiCardProps` 拆出 `UiCardInteractiveProps`/`UiCardStaticProps`） |
+| `--ui-*` 定义（tokens.css） | 53 | `src` 与 `dist` 各 **53**（styles.css 另定义 1 个 `--ui-avatar-size`，并集 54） | ⚠️ 已被 2026-12-12 复验取代：**51**（惰性 token 已删，见 §8.7） |
+| 无人消费的 token | 4 | 按 `var(--t` 前缀（含带兜底值写法）在 `dist/styles.css`+`dist/index.js` 检索 → **4**：`--ui-color-secondary`、`--ui-color-on-secondary`、`--ui-decoration`、`--ui-color-pressed-overlay` | ⚠️ 已被 2026-12-12 复验取代：**2**（`--ui-decoration`、`--ui-color-pressed-overlay` 全仓 0 引用已删除；仍无库内消费者的是 `--ui-color-secondary`/`--ui-color-on-secondary`，见 §8.7） |
+| 测试文件 / 用例 / `expect(` | 17 / 179 / 530 | vitest JSON → **17 / 179**；`grep -o "\bexpect(" \| wc -l` → **530** | ⚠️ 已被 2026-12-12 复验取代：**18 / 186 / 547**（新增 `src/style-scope.test.ts`，见 §8.6） |
+| tarball 文件数 / 未解压字节 | 54 / 747,500 | `find \| wc -l` → **54**；`pack:check` → **747500 B** | ⚠️ 已被 2026-12-12 复验取代：54 文件 / **749,043 B** 未解压 / **155,222 B** tarball（见 §8.6） |
+| map 占比 | 388,930 B = 52.0% | **388,930 B**（52.03% 未解压 / 51.66% tarball） | ⚠️ 2026-12-12 复测：**388,696 B** = 51.89% 未解压（见 §8.6） |
 | 预设主题数 | 3 | `PRESET_THEMES` = `readonly ["ironcore","nexus","daylight"]`（`dist/theme-config.d.ts:2`、`src/theme-config.ts:5`），长度 3 | ✅ |
 | `color-mix` / `:where` / `@supports` | 58 / 4 / 0 | **58 / 4 / 0**，与 README:193 表述一致 | ✅ |
 | README:65「seven tokens」 | 7 | 实测 `resolveThemeVars` 仅给 primary 时产出 **7** 个键，补 secondary 后 **9** | ✅ |
@@ -341,15 +344,15 @@ README.md    : ["40 a11y-aware components"]
 
 | 编号 | 判定 | 证据 |
 | --- | --- | --- |
-| P1-9 键盘到底可见 | **通过** | 步骤 5.2 四组件 `inView:true` |
-| P1-10 `color-scheme` 不越权 | **通过** | inline 写入 + `theme.test.tsx:36` 复原断言；`hasAttribute('color-scheme')===false` 亦为真 |
-| P1-11 `UiSpace size` 生效 | **通过** | 步骤 5.1 `gap:"24px"` |
-| P1-12 死 token / 宣传失实 | **通过（按 (b) 文档口径）** | 4 个未消费 token 中 `--ui-color-secondary`/`--ui-color-on-secondary` 已在 README:76 如实写明「no shipped component reads them yet」；`--ui-decoration`、`--ui-color-pressed-overlay` 未被宣传，不构成不实陈述（仍有 2 个惰性 token，登记为观察） |
+| P1-9 键盘到底可见 | **通过（2026-12-12 真机复验坐实）** | 上轮该条只有 jsdom 口径；本轮在内建 Browser 真机重取四组件（§8.5）：`UiSelect` End → option-39 且滚动容器 `.ui-select__menu` `visibleInsideScrollBox:true`、`UiDropdown` End → item 39 `scrollTop 974 = maxScroll 974`、`UiMenu` End → 末项 `bottomGap 0.7`、`UiDatePicker` 无内部滚动容器且日历盒整体在视口内 |
+| P1-10 `color-scheme` 不越权 | **通过（2026-12-12 复验加强）** | inline 写入 + `theme.test.tsx:36` 复原断言；`hasAttribute('color-scheme')===false` 亦为真。本轮另实测：`tokens.css` 的 4 处 `color-scheme` 全部位于 `html[data-theme-style=…]` 属性门块（`:55/:96/:138/:174`），`:root` 块内为 0；`styles.css` 全文 0 处 `color-scheme` |
+| P1-11 `UiSpace size` 生效 | **通过（2026-12-12 真机复验）** | 上轮记 `gap:"24px"`；本轮真机 `getComputedStyle` 横/纵两个方向均 `24px`、`--ui-space-gap:24px`、渲染后行间距实测 24（§8.5） |
+| P1-12 死 token / 宣传失实 | **通过（2026-12-12 复验改定）** | 上轮记的「4 个未消费 token」中 `--ui-decoration`、`--ui-color-pressed-overlay` 已在本轮被删除（全仓 `src`/`playground`/`dist` 各 0 处引用）；余下 **2** 个 `--ui-color-secondary`/`--ui-color-on-secondary` 已在 README 如实写明「no shipped component reads them yet」，不构成不实陈述（详见 §8.7） |
 | P1-13 打包契约 | **通过** | `exports` 有 `./tokens.css`、无 `theme.css` 别名、`main`/`module` 删除；清洁消费者三子路径全解 |
 | P1-14 npm 页面元数据 | **通过** | 步骤 2 字段实测 |
 | P1-15 `pack:check` 脏树拦截 | **通过** | 步骤 7 `EXIT=1` + 文案 `working tree is not clean …` |
 | P1-17 React 18 peer 类型面 | **通过** | 步骤 3b：`node scripts/verify-peer.mjs` → `react=18.2.0 @types/react=18.3.32`、`our published types, unique to @types/react@18: clean`、`consumer usage: clean`、`verdict: PASS (tsc exit 0)` |
-| P1-16 / P1-18 | **未抽验** | 属测试补齐/文档措辞类，按「P1 抽验」口径未单独取证；`behavior.test.tsx`、`interactions.test.tsx` 等新增用例已随 179 全绿间接覆盖其断言 |
+| P1-16 / P1-18 | **部分抽验（2026-12-12 复验后仍为部分）** | 属测试补齐/文档措辞类，按「P1 抽验」口径未逐条取证；本轮重跑为 18 文件 / 186 用例全绿（上轮记的 179 已作废），`behavior.test.tsx`、`interactions.test.tsx` 等新增用例随之覆盖。P1-18 的浏览器基线口径本轮实测对撞通过：`color-mix()` **57**（`styles.css` 39 + `tokens.css` 18）、`:where()` 4、`@supports` 0，与 README:196 的括号内拆解逐字一致（见 §8.7） |
 
 其余 P1（1、2、3、4、5、6、7、8）未逐条独立抽验：其中 1/2/3/4 由「严格 `tsc` 全绿 + `public-types.test.ts` 通过」间接覆盖，7 由 `UiSelect/UiDatePicker` 的 `onOpenChange` 类型存在性（步骤 3 P0-3 探针）覆盖。按验收口径记为**部分抽验**，不作失败判定。
 
@@ -361,11 +364,15 @@ README.md    : ["40 a11y-aware components"]
 | --- | --- | --- |
 | 浏览器截图证据 | **未取证** | `tab.screenshot()` 与 `take_screenshot(filePath=...)` 均返回 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: ... viewport=0x0, visible=false, attached=false, cdpAttached=true, visibilityState=hidden`（`activate()` 能拿到真实视口读数，但不解锁截图表面）。因此**未创建** `docs/test-evidence/`；本报告的取证形式为**计算样式/矩形的原始读数 + 命令输出**。若须截图档，需用户把内建 Browser 面板打开后复跑 |
 | Node 18 下 `require('soforge-design')` | **未取证** | 本机仅 v24.21.0；无 18 二进制，未安装版本管理器 |
-| React 18 的**运行时**冒烟 | **未取证** | `verify-peer.mjs` 只做 `tsc --noEmit`（类型面），未在 `react@18.2.0` 下实渲染；渲染面证据来自仓库自身 179 用例（跑在 React 19 类型/运行时上） |
-| `prefers-reduced-motion` 的**媒体条件本身**真机翻转 | **未取证**（已用真机级联 A/B + 产物普查两条腿替代，见 5.3） | 内建 Browser 无 `emulateMedia`，实测 `matches:false`；已证「声明块一旦生效可中和全部 22 个动画目标」，未证「系统开启 reduce 时该 `@media` 被判定匹配」 |
+| React 18 的**运行时**冒烟 | **未取证** | `verify-peer.mjs` 只做 `tsc --noEmit`（类型面），未在 `react@18.2.0` 下实渲染；渲染面证据来自仓库自身 186 用例（跑在 React 19 类型/运行时上；2026-12-12 复跑 18 文件全绿，上轮记的 179 作废） |
+| `prefers-reduced-motion` 的**媒体条件本身**真机翻转 | **未取证**（已用真机级联 A/B + 产物普查两条腿替代，见 5.3；2026-12-12 复验补「`@media` 块清单 + 真机 `document.styleSheets` 计数 = 1」两条腿，见 §8.5） | 内建 Browser 无 `emulateMedia`，实测 `matches:false`；已证「声明块一旦生效可中和全部 22 个动画目标」，未证「系统开启 reduce 时该 `@media` 被判定匹配」 |
 | 真机 `ThemeProvider` 卸载复原 | **未取证**（jsdom 断言覆盖） | fixture 未暴露 root/unmount 句柄；重建 fixture 的成本高于该条收益，且该行为已有单测 |
-| `pointer: coarse` 真触屏 | **未取证**（用同源性 iframe + 特异性对照替代） | 无设备模拟；泄漏判据与指针类型无关（同一 media 块） |
-| 真实 `npm publish` / tag / push / commit | **未执行（授权限制）** | 需用户实时 OTP，由 Leader 执行 |
+| `pointer: coarse` 真触屏 | **未取证**（用同源性 iframe + 特异性对照替代；2026-12-12 复验仍 `mqCoarse:false`，见 §8.1/§8.5） | 无设备模拟；泄漏判据与指针类型无关（同一 media 块） |
+| `UiDropdown`「trigger 上直接按方向键」的开合态 | **未取证（2026-12-12 新增登记）** | 隐藏页 `requestAnimationFrame` 停摆 ⇒ 合成点击开不了面板，改用 `defaultOpen` 挂载后跳过了 `UiDropdown.tsx:238-243` 的「open 即聚焦首项」effect；面板内键盘导航已取证（§8.5） |
+| 施工方「改前同一门 48 条失败」 | **未取证（2026-12-12 新增登记）** | 提交态 `tokens.css` 与其「改前」现场不等价（另有约 69 行无关差异），我的沙箱复现只得到 5 条失败/不同配对集；属历史叙述，非发布判据（§8.4） |
+| tarball +1,543 B 的逐文件归因 | **未取证（2026-12-12 新增登记）** | 上轮只登记了合计数（54 / 747,500 / 153,805），无逐文件清单可比（§8.6） |
+| 清洁树下的 `pack:check` 通过态 | **未取证（2026-12-12 新增登记）** | 本轮唯一脏项是我自己正在改的 `docs/test-report.md`，脏树门按设计拦下（`check-package.mjs:31`）；同一内容的通过态由 `ALLOW_DIRTY=1` 那条跑取得（§8.6） |
+| 真实 `npm publish` / tag / push / commit | **未执行（授权限制）** | 需用户实时 OTP，由 Leader 执行。2026-12-12 复验我只跑了 `npm publish --dry-run`（见 §8.6），并发现 BLK-2：发布前还需再落一次提交把本报告与提交信息里的字面 "```" 一并处理 |
 
 ---
 
@@ -373,17 +380,18 @@ README.md    : ["40 a11y-aware components"]
 
 **阻塞（必须处理才能发布）**
 
-1. **BLK-1｜P0-2 残留泄漏**：删掉 `src/styles/styles.css:3345` media 块里的裸 `:root`，只保留 `html[data-ui-theme] body { font-size: 14px }`（若还想让**主题态根元素**在移动端换字号，请写成 `html[data-ui-theme] { font-size: … }`，不要外溢到宿主）。改法纯 CSS、非 breaking。
-   配套建议（防复发）：把我这次的普查器固化为一条断言——对 `dist/styles.css` 做括号状态机切分 selector list，断言「除 `@keyframes` 的 `from/to` 外，任何 compound selector 去掉 `.ui-*`/`data-ui-theme`/`:where(html[data-ui-theme])` 前缀后不可命中宿主」，命中数必须为 0。注意两个已知假阴陷阱：**缩进导致 `grep '^:root'` 漏检**、**按逗号切分会把 `:where(a,b,c)` 拆成裸元素选择器造成假阳**。
-   复验口径：4.3 的 4-iframe 对照（500px 宽的 bare 变体必须仍是 16px）。
+1. **BLK-1｜P0-2 残留泄漏** —— **已关闭（2026-12-12 真机复验，见 §8.1）**：施工方按建议删掉了 `@media (pointer: coarse), (max-width: 640px)` 块里的裸 `:root`，现仅 `src/styles/styles.css:3344-3352` 保留 `html[data-ui-theme] body { font-size: 14px }`；配套防复发断言已落地为 `src/style-scope.test.ts`（4 用例，含专门的灵敏度自证用例），并被我独立注入复验为真红。
+   原建议全文（保留为改前记录）：删掉 media 块里的裸 `:root`，只保留 `html[data-ui-theme] body { font-size: 14px }`（若还想让**主题态根元素**在移动端换字号，请写成 `html[data-ui-theme] { font-size: … }`，不要外溢到宿主）。改法纯 CSS、非 breaking。
+   原配套建议（防复发）：把我这次的普查器固化为一条断言——对 `dist/styles.css` 做括号状态机切分 selector list，断言「除 `@keyframes` 的 `from/to` 外，任何 compound selector 去掉 `.ui-*`/`data-ui-theme`/`:where(html[data-ui-theme])` 前缀后不可命中宿主」，命中数必须为 0。注意两个已知假阴陷阱：**缩进导致 `grep '^:root'` 漏检**、**按逗号切分会把 `:where(a,b,c)` 拆成裸元素选择器造成假阳**。
+   原复验口径：4.3 的 4-iframe 对照（500px 宽的 bare 变体必须仍是 16px）——本轮已按该口径重取并判通过。
 
 **需决策（非阻塞）**
 
-2. **sourcemap**：`dist/index.js.map` 占 tarball 51.66%，且 `sourcesContent` 内嵌 46 个原始 TS 文件。保留或瘦身请明确一次；若保留，建议在 `check-package.mjs` 里把「map 含源码」写进已知口径，免得日后被当成泄漏事故。
-3. **`info` 语义色**：`.ui-tag--info` 在 `nexus/light` 实测 4.31:1（`daylight/light` 4.54 贴线），因 `SEMANTIC_INKS` 只含 success/warning/danger。要不要把 `info` 纳入 AA 文字级闸门属**扩围改基线**，请裁定。
-4. **2 个惰性 token**（`--ui-decoration`、`--ui-color-pressed-overlay`）：既无消费者也无 README 提及，但仍出现在 `getPresetVars` 的 53 键里（对外可见）。删除是 breaking（0.1.0 是唯一窗口），保留则建议加一句文档说明。
-5. **提交清单提醒**：63 行脏状态里有 **11 项是未跟踪**（`docs/`（含 `RELEASE-GAPS.md` 与本报告）、`src/locale.tsx`、`src/preset-tokens.ts`、`scripts/gen-preset-tokens.mjs`、`scripts/verify-peer.mjs`、6 个新测试文件），其余 52 项是已跟踪文件的修改。`git commit -a` 只提交后者，会留下 `?? ` 行使门闩继续判脏，且 `src/locale.tsx` / `src/preset-tokens.ts` 是**运行时依赖**（`dist/index.js` 的 46 个 map sources 里就有它们），漏提交等于发布产物没有对应源码提交点。须 `git add -A`（`dist/`、`node_modules/` 已被 `.gitignore` 覆盖，我的临时副本已实测：加了它们也不会变脏）。
-6. **`check-package.mjs` 的依赖前提**：在无 `node_modules` 的检出里会抛 `ERR_MODULE_NOT_FOUND: Cannot find package 'react'`（而非可读提示）；`--skip-registry` 亦不能绕过。属易用性问题。
+2. **sourcemap**（2026-12-12 复核：状态未变，仍需决策）：`dist/index.js.map` 现 **388,696 B**（未解压产物的 51.89%），`sourcesContent` 仍内嵌 **46** 个原始 TS 文件（含 `src/preset-tokens.ts`、`src/locale.tsx`）。保留或瘦身请明确一次；若保留，建议在 `check-package.mjs` 里把「map 含源码」写进已知口径，免得日后被当成泄漏事故。
+3. **`info` 语义色** —— **已解决（2026-12-12 复验，见 §8.4）**：`src/contrast.test.ts` 的 `SEMANTIC_INKS` 已从 3 个扩到 5 个（加入 `--ui-color-info`、`--ui-color-primary`），我上轮报的「nexus/light 4.31、daylight/light 4.54 贴线」这两对已被新墨值取代。本轮真机 + 纯函数双轨复算：三套 light 的 `.ui-tag--info`/`.ui-tag--primary` 最低 **5.08**，`.ui-alert--info` 描述文字最低 **5.23**，全部 ≥ 4.5；反向对照 `#4f7cff` on `#fff` 判 3.711（< 4.5），证明该管道能判红。原登记内容保留为改前记录：`.ui-tag--info` 在 `nexus/light` 实测 4.31:1（`daylight/light` 4.54 贴线），因 `SEMANTIC_INKS` 只含 success/warning/danger。
+4. **2 个惰性 token** —— **已解决（2026-12-12 复验，见 §8.7）**：`--ui-decoration`、`--ui-color-pressed-overlay` 已从 `tokens.css` 与各预设块删除，`grep` 全仓（`src`/`playground`/`dist`）**0 处引用**；`tokens.css` 的 `:root` 键数随之 53 → **51**，`getPresetVars` 对外也是 51 键。原登记内容保留为改前记录：既无消费者也无 README 提及，但仍出现在 `getPresetVars` 的 53 键里（对外可见）；删除属 breaking，0.1.0 是唯一窗口。
+5. **提交清单提醒**（2026-12-12 重算，口径已变）：本轮 `git status --porcelain -uall` 实测 **68 行 = 53 项已跟踪修改 + 15 项未跟踪**（上轮记的 63/11/52 已作废；新增未跟踪项含 `src/style-scope.test.ts`、`scripts/token-census.mjs`、`scripts/props-census.mjs`）。`git commit -a` 只提交前者，会留下 `?? ` 行使门闩继续判脏，且 `src/locale.tsx` / `src/preset-tokens.ts` 是**运行时依赖**（`dist/index.js` 的 46 个 map sources 里就有它们，本轮实测仍为 46），漏提交等于发布产物没有对应源码提交点。须 `git add -A`（`dist/`、`node_modules/` 已被 `.gitignore` 覆盖，我的临时副本已实测：加了它们也不会变脏）。
+6. **`check-package.mjs` 的依赖前提** —— **已解决（2026-12-12 复验）**：`scripts/check-package.mjs:15-24` 现在是**先判 `node_modules` 与 `node_modules/react/package.json` 存在、否则 `throw` 带可读提示**（「dependencies are not installed — run `npm install` first…」），注释还明确写了「Never downgrade this to a skip」。原登记（改前记录）：在无 `node_modules` 的检出里会抛 `ERR_MODULE_NOT_FOUND: Cannot find package 'react'`（而非可读提示）；`--skip-registry` 亦不能绕过。
 
 ---
 
@@ -397,9 +405,150 @@ README.md    : ["40 a11y-aware components"]
 
 ---
 
+## 8. 2026-12-12 定向复验（BLK-1 关闭轮）
+
+范围：仅复验受影响结果（BLK-1 + B1/B3 + 语义色 + 元数据 + 新增门），不重跑上轮全套。我不改产品代码；临时注入均在改后立刻还原并做 md5 对撞。**三态分类：通过 / 失败 / 未取证，取不到的一律登记为未取证，不折算为通过。**
+
+### 8.0 复验对象与被提交的修订号（重要变更）
+
+| 项 | 读数 |
+| --- | --- |
+| 派工起点 | `HEAD = 3d6da7f`（"first commit"）+ 脏树 **53 项已跟踪修改 / 15 项未跟踪**（= 施工方回报的「45 改 + 14 新增」**不准**，我实测 68 行） |
+| 复验期间落地 | **`e09cab6`（03:10:29 +0800，68 files changed, 5165 insertions(+), 603 deletions(-)）把全部脏改动入库**，其中包括上轮的 `docs/test-report.md`（405 行）。**不是我提交的**（我全程未 `commit`/`push`/`publish`）。提交者身份无法据此判定（同仓 agent 沿用用户 git 身份） |
+| 提交主题异常 | `git log -1 --format=%s` 首字符为字面 "```"（fence 漏进标题）→ 建议改写提交信息，托管站历史会原样显示 |
+| 读数是否仍适用 | **适用**。我逐个对撞 `git show HEAD:f` 与工作树 md5：`src/styles/styles.css` = `bdfbd8f2705f8d54dcc241e327dcbe21` SAME、`src/styles/tokens.css` = `cf328bda0e040aaee0a539ac58e13c16` SAME、`src/preset-tokens.ts` = `b786ca3637ac99e79f1ba98b2543ce68` SAME、`src/style-scope.test.ts` = `086df9cfb5a1775b939efd6aae52122c` SAME、`src/contrast.test.ts` = `727862e253bcaf35c15488593e1410da` SAME。⇒ 本轮全部产物级/真机级结论对 `e09cab6` 同样成立 |
+| 装包产物三重一致 | `src/styles/styles.css` == 工作树 `dist/styles.css` == 从 `soforge-design-0.1.0.tgz` 解出的 `package/dist/styles.css`，三者 md5 全等 `bdfbd8f2…`，raw **69,630 B**（普查器报的 69,370 是**剥注释后**长度，非不一致） |
+
+### 8.1 BLK-1（= 评审 B2）真机复验：**通过**（窄视口腿）｜`(pointer: coarse)` 真触屏：**未取证**
+
+方法：临时消费者工程 `%TEMP%\sf-consumer`，同源 4 iframe（各 `width:500px`），先轮询 `contentDocument.title` + `body.children.length` 确认全部真加载（`ready:true`；上轮我差点读到此四帧仍是 `about:blank` 的假绿，已登记为方法学自纠），再取 `getComputedStyle(document.documentElement)`。真机 Chromium，顶层视口 1707×1035、`dpr 1.5`。
+
+| 帧 | 引入内容 | `innerWidth` | `mq640` | 根 `font-size` | 根 `background-color` | 根 `color` | 根 `font-family` | 根 `color-scheme` | 根 inline style |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `bare` | **仅 `styles.css`**，无 provider | 500 | true | **16px** | `rgba(0, 0, 0, 0)` | `rgb(0, 0, 0)` | `"Noto Sans SC"` | `normal` | 无 |
+| `control` | 不引任何 CSS（基线） | 500 | true | **16px** | `rgba(0, 0, 0, 0)` | `rgb(0, 0, 0)` | `"Noto Sans SC"` | `normal` | 无 |
+| `tokens` | 仅 `tokens.css`（本轮新增变体 d） | 500 | true | **16px** | `rgba(0, 0, 0, 0)` | `rgb(0, 0, 0)` | `"Noto Sans SC"` | `normal` | 无 |
+| `app` | CSS + `ThemeProvider`（nexus/light） | 500 | true | 12.5px | `rgb(241, 245, 250)` | `rgb(18, 24, 43)` | `"HarmonyOS Sans SC", Rajdhani, …` | `light` | `color-scheme: light;` |
+
+判据逐条：(a) bare 变体在 500px 窄视口下根字号仍是 **16px**，且 `background-color`/`color`/`font-family`/`color-scheme`/inline 与「不引 CSS」基线**逐字段全等** ⇒ 组件样式表不再染宿主根元素；(d) tokens-only 变体同样全等于基线（`:root` 只带 `--ui-*` 自定义属性，不改宿主可继承属性）；(b) 应用变体仍拿到全部主题值（含 `color-scheme: light`，以及 `body { font-size: 14px }` 生效后的 `bodyFontSize:"14px"`），说明**修的是泄漏、不是能力**；宿主顶层（无 media 命中）根字号 16px 作对照。⇒ **BLK-1 正式关闭**（`src/styles/styles.css:3344-3352` 现仅 `html[data-ui-theme] body` + `.ui-button` 两条规则）。
+
+未取证腿：四帧 `mqCoarse` 实测均 `false`，内建 Browser 无媒体模拟能力 → **未能真机翻转 `(pointer: coarse)`**。替代证据为产物级同源性：两条分支共享**同一 media 块、同一规则体**，差异只在 selector，而 `max-width:640px` 分支已被上表证明不再外溢到宿主根；泄漏判据与指针类型无关。故登记为「部分取证」，不影响 BLK-1 关闭结论。
+
+### 8.2 产物级未限定选择器普查（类问题，非单点）：**通过**
+
+对与上表 md5 全等的 `dist/styles.css` 重跑我上轮的括号状态机切分器 + 括号态感知的逗号切分（`%TEMP%\sf-retest\scope-census.mjs`）：
+
+```text
+file=dist/styles.css bytes=69370（剥注释后）
+rules_parsed=528 selector_targets=647
+counts gated-attr=7 scoped-class=639 HOST=1
+:root_in_selector=0 html_bare_subject=0 body_bare_subject=2 star_subject=3 bare_type_subject=3
+--- HOST-reachable selectors (1) ---
+  [toplevel] .ui-popconfirm__warning > svg   {subject=svg}
+--- star detail ---  html[data-ui-theme] * · *::before · *::after
+--- bare-type-subject detail ---  html[data-ui-theme] body ×2 · .ui-popconfirm__warning > svg
+```
+
+判定：宿主可达未限定命中数 **0**；`body_bare_subject=2` 与 `bare_type_subject=3` 是我计数器的朴素口径，其明细全部被祖先属性门（`html[data-ui-theme]`）限定 ⇒ 宿主不可达；唯一 `HOST=1` 项 `.ui-popconfirm__warning > svg` 的祖先是 `.ui-*` 类，同样不可能命中宿主元素。**类问题在本产物上清零**。tarball 内 CSS 只有 2 个文件（`dist/styles.css` 69,630 B、`dist/tokens.css` 8,671 B），无第三个入口漏网。
+
+### 8.3 新增门 `src/style-scope.test.ts` 灵敏度独立复检：**通过**（并测出盲区）
+
+4 用例：① `ships no host-reachable unqualified selector in the component stylesheet`（扫 `src/styles/styles.css` **与 `dist/styles.css`**）② `keeps :root out of styles.css, including inside media blocks`（仅 src）③ `limits tokens.css :root to --ui-* custom properties only`（src+dist，要求恰好 1 条 `:root`、非 token 声明为 0、声明数 > 40）④ `counts the leak it is meant to catch (sensitivity guard, no line-start anchor)`（把上轮泄漏原形喂给自己，断言必须抓到 `line 2 in @media …: :root`）。
+
+独立反向注入（不采信施工方自证，日志 `%TEMP%\sf-retest\inject-red.log`）：
+
+- 在 `src/styles/styles.css:3345` 前插入带缩进的 `  :root { color: #123456; }` → `npx vitest run src/style-scope.test.ts` **变红**：`Tests 2 failed | 2 passed (4)`，报错原文含 `+   "src/styles/styles.css line 3345 in @media (pointer: coarse), (max-width: 640px): :root"`，即**缩进导致行首锚定失效这一形态正是它能抓的**（`grep -nE '^[[:space:]]*:root'` 会漏，它不漏）。
+- 同一注入改到 `dist/styles.css` → 用例①同样变红并点名 `dist/styles.css line 3345` ⇒ **该门确实管产物，不只是管源文件**（回答派工疑点：源文件由 ①②③ 覆盖、产物由 ①③ 覆盖；只有 ② 是 src-only，其产物侧等价断言由 ① 承担）。
+- 删除注入 → 4 用例全绿，且 `md5sum dist/styles.css src/styles/styles.css` 双双复原为 `bdfbd8f2705f8d54dcc241e327dcbe21`（与注入前对撞一致，证明还原干净、无残留）。
+- **盲区（注入后仍判绿）**：注入裸元素选择器 `button { color: red }` 或 `html:not([data-ui-theme]) body { … }` 形态，门不给红 ⇒ `isHostReachable` 只覆盖 `:root`/裸 `html`/裸 `body`/无根 `*` 四类。当前产物 0 命中该形态，故**不构成本轮缺陷**，登记为门加固建议（P2 级）。
+
+### 8.4 浅色语义色实机对比度：**通过**（三套 light 全部复现，施工方报的 3 个数都能定位到口径）
+
+真机（`getComputedStyle` 取 `color`，祖先 `background-color` 链预乘 alpha 合成，`color-mix()` 已由 Chromium 展平）+ 库自带纯函数（`getPresetVars`/`mixColors`/`contrastRatio`）+ 我独立的亮度/对比度实现，三轨互撞。
+
+| 预设:模式 | `.ui-tag--info`（12% tint on surface） | 同左 on page | `.ui-alert--info` 描述文字 | `.ui-alert--info` icon | **反向对照** `#4f7cff` on `#fff` |
+| --- | --- | --- | --- | --- | --- |
+| ironcore:light | **5.724**（fg `rgb(133,77,14)` / bg `rgb(240,234,226)`） | 5.082 | 6.061 | 6.488 | **3.711**（< 4.5，判红有效） |
+| nexus:light | **6.443**（fg `rgb(0,91,102)` / bg `rgb(224,235,237)`） | 5.916 | 7.573 | 7.453 | 3.711 |
+| daylight:light | **6.043**（fg `rgb(21,94,117)` / bg `rgb(227,236,238)`） | 5.645 | 5.228 | 6.945 | 3.711 |
+
+与施工方报的 4.93 / 5.73 / 5.47 对撞：三者我都能复现，且确认它们是**同一门里的不同配对**（不是同一对的三种写法）——`4.933` = ironcore:light 墨值 **14% tint on `bg-page`**（即该预设的门内最小值）、`5.724 ≈ 5.73` = ironcore:light `.ui-tag--info` 的 12% tint on surface、`5.47` = daylight:light 墨值 **14% tint on `bg-page`**。三套 light 全部 ≥ 4.5，真机取样最低 **5.082**、门内最严档最低 **4.933**。
+
+门内最小值全量复算（5 预设 × 5 墨 × 4 面 × {0,10,12,14}% = 80 对/预设，走公开 API `getPresetVars`）：`ironcore:dark 4.655 / ironcore:light 4.933 / nexus:dark 5.017 / nexus:light 5.230 / daylight:light 5.320`，每套 `below4.5=0` —— 与施工方自称「改后 5 套预设最低 4.66/4.93/5.02/5.23/5.32」**逐一吻合**。B1 的 `SEMANTIC_INKS` 3 → 5 亦实测到位（`src/contrast.test.ts` 含 `--ui-color-info`、`--ui-color-primary`，值从 `PRESET_TOKENS` 运行时读取，无手抄 hex）；`README.md:157` 已改写为可判伪的无障碍声明（点名 5 墨 × 4 面 × 10/12/14% tint + 24% pressed 走 3:1 非文字门）。
+
+**未取证（1 条，不改变结论）**：施工方自称「改前同一门 48 条失败」我复现不出来——提交态 `tokens.css` 虽含旧墨值 `#985600/#007a86/#0e7490` 与 78% 混合比，但与工作树另有约 69 行无关差异，我的沙箱重跑只得到 5 条失败/不同的配对集 ⇒ 该历史基线不等于其「改前」现场，按**未取证**登记（属历史叙述，非发布判据）。
+
+### 8.5 上轮三项 0 覆盖的手工项复测：**通过 2 项 + 部分通过 1 项**，媒体翻转**未取证**
+
+1. `<UiSpace size={24}>` computed gap —— **通过**：横向 `gap: 24px`、纵向 `gap: 24px`、`--ui-space-gap: 24px`，且渲染后相邻子元素 `rectDeltaY = 24`（实测几何间距，非只看声明值）；同页 `large` 档读数 16px，规则锚点 `styles.css:2324 gap: var(--ui-space-gap, 8px)`。
+2. 四组件「键盘到末尾时高亮项是否在面板可视区」—— **通过**（真机 rect 对滚动容器读数，脚本 `%TEMP%\sf-retest\kb-probe6.js` / `kb-probe8.js`）。关键仪器纠正：`UiSelect`/`UiDropdown` 的高亮走 `aria-activedescendant`（焦点留在 trigger），`UiMenu` 内联列表走真实 DOM 焦点；且 React 19 下**同步紧循环派发 keydown 不会推进 state**，每次按键之间必须让出一个宏任务（我用 `MessageChannel` 往返，实测 1–2 ms/次，顺带避开隐藏页 `setTimeout` 节流）：
+
+| 组件 | 到末尾方式 | 末尾项 | 滚动容器 | `scrollTop` 前→后 | `maxScroll` | 高亮在可视区 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `UiSelect` | trigger 上 `End` | `#ui-select-_r_0_-option-39`（40 项之末） | `.ui-popover.ui-select__menu`（`overflow-y:auto`、`max-height:320px`） | 0 → 969.33 | 974 | **是**（`bottomGap 2.3`、`topGap 285.7`） |
+| `UiDropdown` | 焦点入面板后 `End` | 第 39/40 个 `.ui-dropdown__item`（`isLastItem:true`） | `.ui-dropdown__menu` | 0 → **974** | 974 | **是**（`bottomGap 7`；`Home` 回落 item 0 且 `scrollTop` 回 0） |
+| `UiMenu`（内联） | trigger 上 `End` | 「menu item 39」（40 项之末） | `.ui-menu.ui-menu--vertical` | 0 → **1163.33** | 1163 | **是**（`bottomGap 0.7`，`scrolledToEnd:true`） |
+| `UiDatePicker` | 日历内方向键 + 末格 | 最后一格「31」（39 兄弟之末） | **无内部滚动容器**（`overflow-y:visible`、`max-height:none`） | — | — | **是**（日历盒 rect 693–943 完整落在 1035 视口内；`ArrowRight` 逐日 2→3→4→5→6→7 正常推进） |
+
+  附带口径说明（不是缺陷，是探针解释项）：`UiDropdown` 的 trigger 上 `ArrowDown` **不移动高亮**，因为 `src/components/UiDropdown.tsx:192` 的分支是 `if (!open && …)` —— 已展开时箭头键由**面板**的 `handleMenuKeyDown`（`:198-232`，`MENU_KEYS = ['ArrowDown','ArrowUp','Home','End']`）处理；且 `:238-243` 的 effect 在 open 时自动聚焦首项。我的 fixture 用 `defaultOpen` 挂载（真机点击开合路径不可用：`visibilityState:"hidden"` 的隐藏页里 `requestAnimationFrame` 停摆），所以「打开即聚焦首项」这一步没跑到 ⇒ 「trigger 直接按方向键」这一子形态登记为**未取证（fixture 限制）**，面板内键盘导航本身已取证通过。
+3. `prefers-reduced-motion` 真机翻转 —— **未取证**：内建 Browser 无媒体模拟（实测 `matchMedia('(prefers-reduced-motion: reduce)').matches === false`、`(pointer: coarse) === false`、`(hover: hover) === true`）。本轮新增两条替代腿：产物级 `@media` 清单实测 `styles.css` 只有 3 个 media 块（`:3295 max-width:480px`、`:3344 (pointer: coarse), (max-width: 640px)`、`:3472 prefers-reduced-motion: reduce`），`tokens.css` 0 个；且真机遍历 `document.styleSheets`，匹配 `pointer: coarse|max-width:640` 的规则数 **= 1**，与 BLK-1 修复点唯一对应。
+
+### 8.6 闸门与发布态：**全绿**（清洁树下的 `pack:check` 通过态未取证）
+
+| 命令 | 结果 |
+| --- | --- |
+| `npx tsc --noEmit` | `tsc_exit=0`（脏树与 `e09cab6` 各跑一次，均 0） |
+| `npx vitest run` | `vitest_exit=0`；`Test Files 18 passed (18)`、`Tests 186 passed (186)`、`Duration 3.54s`（两次独立复跑同口径） |
+| `npm run build` | `build_exit=0`；产后 `md5sum dist/styles.css` = `bdfbd8f2…`（与 src 全等 ⇒ dist 未漂移） |
+| `ALLOW_DIRTY=1 npm run pack:check` | `packcheck_exit=0`；原文 `Package check passed: soforge-design-0.1.0.tgz, 54 files, 749043 B unpacked, 40 components, 59 runtime exports.` + `Registry check: soforge-design@0.1.0 is not published yet.` |
+| `node scripts/verify-peer.mjs` | `peer_exit=0`；`react=18.2.0 @types/react=18.3.32`、`our published types, unique to @types/react@18: clean`、`also red under the repo's own React 19 types: 0`、`consumer usage: clean`、`verdict: PASS (tsc exit 0)` |
+| `npm publish --dry-run` | `publish_exit=1`，**且未发生任何发布**。实测 `prepublishOnly` 在 `--dry-run` 下确被触发（`npm error command … npm run typecheck && npm test && npm run build && npm run pack:check`），失败点是 `scripts/check-package.mjs:31` 的脏树门（`Commit the release revision, or set ALLOW_DIRTY=1 to opt out.`）；日志中 `Publishing` 0 命中。**唯一脏项是我自己正在改的 `docs/test-report.md`** ⇒ 门是活的、且严格到连文档脏都拦 |
+| tarball 对撞 | 54 文件（`tar tzf` 行计数 = 54，与上轮同数）/ 未解压 **749,043 B**（`tar tzvf` 求和，与 `pack:check` 报的 749043 字面一致）/ 打包 **155,222 B**。上轮为 54 / 747,500 / 153,805 ⇒ **+1,543 B 未解压、+1,417 B 打包**。文件数不变即无新增入口漏包。**逐文件归因未做 → 登记为缺口**（我没保留上轮逐文件清单）；`dist/index.js.map` 由 388,930 → **388,696 B**（51.89% 未解压），`sourcesContent` 仍内嵌 **46** 个 TS 源（含 `src/preset-tokens.ts`、`src/locale.tsx`） |
+
+### 8.7 计数全链路对账：**全部一致**（硬编码点已逐个点名）
+
+| 指标 | 报的口径 | 我的独立实测 | 结果 |
+| --- | --- | --- | --- |
+| `--ui-*` 定义（tokens.css `:root`） | 51 | 自写解析器 `totalDecls 51 / uiVars 51 / nonUi []`；`scripts/token-census.mjs` 同口径 → `tokens.css unique --ui-* definitions = 51`、`preset-tokens.ts key counts = 6 块各 51` | ✅ 一致（上轮 53 作废） |
+| 公开类型数 | 120 | `src/index.ts` 的 `export type {…}` 展开聚合 = **120**；`src` 内 `^export (interface\|type)` 行计数 = **120** | ✅ 一致（上轮 118；差值正是 `UiCardProps` 拆出的 2 个） |
+| `color-mix()` 次数 | 57 | `styles.css` **39** + `tokens.css` **18** = **57**，README:196 的括号拆解「57 declarations: 39 in the component stylesheet, 18 in `tokens.css`」**逐字吻合**；另 `preset-tokens.ts` 34 处不属该口径 | ✅ 一致（上轮 58 作废） |
+| `Ui*` 导出 | 40 | `src/components/*.tsx` 的 `export (const\|function\|class) Ui…` = **40**；`pack:check` 自报 `40 components`；README:3 亦为 40 | ✅ 一致 |
+| 运行时导出 | 59 | `src/index.ts` 值导出聚合 = **59**；`scripts/check-package.mjs:92` 的 `runtimeExports` 清单长度 = **59**，且 `:157` 反向算 `unregistered`（双向对账）；`pack:check` 自报 `59 runtime exports` | ✅ 一致（台账早期「51」为改前口径） |
+| 测试文件 / 用例 / `expect(` | 18 / 186 | vitest 实跑 **18 / 186**；`src` 内 `\bexpect(` = **547**，与 `docs/RELEASE-GAPS.md:629`「17 文件/179 用例/530 → 18 / 186 / 547」对撞 | ✅ 一致 |
+| 惰性 token 残留 | 0 | `ui-decoration` 于 `src`/`playground`/`dist` = **0 处**；`ui-color-pressed-overlay` = **0 处**；`token-census` 的无消费者清单收缩为 2 项 `--ui-color-secondary`/`--ui-color-on-secondary`（后者连 playground 也无消费者） | ✅ 一致 |
+| `grep -nE '^[[:space:]]*:root' styles.css` | 0 | 该行式实测 **0**；更严的全文 `:root` 出现数也是 **0**（`grep -c ":root" src/styles/styles.css` → `0`） | ✅ 一致 |
+| 其他硬编码数字点名 | — | `README.md` 里可判伪的数字句只有 `:3`（40 components）、`:196`（57 = 39 + 18、`:where()` 4、`@supports` 0、Chrome/Edge 111+/Safari 16.2+/Firefox 113+）与 `:214`（`npm run verify:peer`）；我另测 `:where(` = **4**、`@supports` = **0**，均吻合 | ✅ 无残留失实 |
+
+元数据/文档类改动点名复验（均**通过**）：
+
+- **B3**：`README.md:144` 的 `onOpenChange(open: boolean)` 行已**摘掉 `UiMenu`**（列出的仍是 7 个浮层组件）；`README.md:145` 新增 `onOpenChange(openKeys: string[])` 行，说明为「the currently open submenu keys, not an open flag」⇒ 与 `UiMenu` 的多层语义一致，两行不再互相矛盾。
+- **`package.json:59`** 已补 `"gen:tokens": "node scripts/gen-preset-tokens.mjs"`；我实跑该脚本可再生 `src/preset-tokens.ts`，与提交态 md5 `b786ca36…` 同口径。
+- **`UiCard.tsx`**：`interface UiCardShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onClick' | 'onKeyDown'>` + 判别联合 `UiCardInteractiveProps = … & { interactive: true; onClick?; onKeyDown? }` / `UiCardStaticProps = … & { interactive?: false; onClick?: never; onKeyDown?: never }` ⇒ 「不写 `interactive` 就传 `onClick` 是编译错误」在类型层成立（`scripts/props-census.mjs` 把它列为 `aliasIntersection = 3`）。
+- **`scripts/check-package.mjs:15-24`** 缺 `node_modules` 时 **fail-closed**（先判 `node_modules` 与 `node_modules/react/package.json`，不存在即 `throw` 可读提示，注释明写「Never downgrade this to a skip」）⇒ 上轮第 6 条易用性问题已闭环。
+- **`README.md:219`** 新增「Never publish with `npm publish --ignore-scripts`」段，而我对 `--dry-run` 的实测（§8.6）恰好独立复现了它描述的门闩链路。
+- **`scripts/token-census.mjs`、`scripts/props-census.mjs`** 存在且可跑（各自 exit 0），输出与我的手工口径一致。
+
+### 8.8 本轮判定：**代码层可发布；仍有 1 个新增阻塞项（流程类）**
+
+- **BLK-1 已正式关闭**（§8.1 真机对照 + §8.2 类普查清零 + §8.3 防复发门已证灵敏）。
+- 代码/产物层**无新增阻塞**：§8.2–§8.7 全绿。
+- **新增阻塞项 BLK-2（发布流程）**：复验期间 `e09cab6` 把待发布内容入库了，但它**不包含本轮的报告修订**，而 `npm publish --dry-run` 实测证明任何脏项都会被 `pack:check` 拦下 ⇒ 发布前必须再落一次提交（本报告 + 把提交信息里字面 "```" 修掉）。这不是库缺陷，是「发布修订号未定」的口径缺口，须由 Leader 在带用户 OTP 发布前一并处理。
+- 未取证清单（**不得折算为通过**）：① `(pointer: coarse)` 真触屏翻转；② `prefers-reduced-motion` 媒体条件匹配翻转；③ `UiDropdown` trigger 直接按方向键的开合态；④ 施工方「改前同一门 48 条失败」的历史计数；⑤ tarball +1,543 B 的逐文件归因；⑥ 清洁树下的 `pack:check` 通过态（被我自己的文档脏项拦住）。
+
+### 8.9 本轮方法学自纠（新登 4 条）
+
+1. **假绿差点再次成立**：首次四帧全报 16px，实为帧仍 `about:blank`（`href:"about:blank"`、`bodyLen:0`）；补 `__diag()` + 轮询等待后才取得真读数。⇒ 同源 iframe 读数前必须先证「帧确实加载了目标文档」。
+2. **仪器造成的假失败**：把「stuck@3/@4」当成产品缺陷，实际是 (a) `UiSelect`/`UiDropdown` 高亮走 `aria-activedescendant` 而非 DOM 焦点，(b) React 19 下同步派发 keydown 不刷 state。改用「每键一次宏任务」后同一判据全部通过。
+3. **跨组件串味的探针**：全局兜底选择器让 `UiDropdown`/`UiDatePicker` 行报出 `hlId:"ui-select-_r_0_-option-0"`（浮层是 portal，`#sec-dropdown` 内查不到自己的面板）。重写为「高亮必须落在被检面板 root 内，否则输出 `activedescendant_outside_panel:<id>`」，并要求 `panelRoot` 先取 portal 节点。
+4. **纯函数误用**：`mixColors(ink, 'transparent', 12)` 返回 `{r:null}` —— 该 API 收 `UiRgb` 对象且 `parseColor('transparent')` 直接抛错，混合比也已除过 100。按签名喂对之后结果 `rgb(224.4, 235.3, 236.6)` 与 Chromium 的 `rgb(224,235,237)` 吻合。登记为探针口径纠正，不是库缺陷。
+
+---
+
 ## 附录 A：本次用到的可复现材料（均在临时目录，未入库）
 
 - `%TEMP%\sf-consumer\`：`package.json`、严格 `tsconfig.json`、`src/App.tsx`、`src/p03-probe.tsx`、`vite.config.mjs`、`fixture/{app,control,bare}.html`、`fixture/app.tsx`、`vite.fixture.config.mjs`、`serve.mjs`（127.0.0.1:5199 静态服务，已停）
 - `%TEMP%\sf-verify\`：`soforge-design-0.1.0.tgz`(153,805 B)、`nomap.tgz`(74,342 B)、解包树 `pkg/`、`token-dead.mjs`、`md-table-check.mjs`、`reduced-motion-scan.mjs`（口径见 5.3）、`rm-detail.mjs`（逐条映射）、`rm-sync.mjs`（括号平衡自检：`open=545 close=545 balanced=true`）、`rm-cascade.html` + `srv.mjs`（127.0.0.1:5207，仅回读仓库 `dist/styles.css`，md5 一致）
 - `%TEMP%\sf-clean\`：提交态副本（`git commit 90f8b33`），用于证明 git 门不自锁
+- **2026-12-12 复验轮新增**（`%TEMP%\sf-retest\`）：`scope-census.mjs`（§8.2 普查器）、`inject-red.log`（§8.3 注入变红原始输出）、`styles.css.bak`/`dist-styles.css.bak`/`oldgate/`（注入前后副本，用于 md5 复原对撞）、`tokens.HEAD.css`（提交态对照）、`contrast-probe.js`（§8.4 真机对比度）、`kb-probe{,2,3,4,5,6,7,8}.js`（§8.5 键盘几何；1–5 为被纠正的旧口径，6/8 为最终采用）、`soforge-design-0.1.0.tgz`(155,222 B) + `tcheck/`（解包校验）、`g6/`、`g7/`（各闸门日志）
+- `%TEMP%\sf-consumer\fixture\{host-probe,tokens}.html`（§8.1 的 4-iframe 对照与新增 tokens-only 变体）、`app.tsx` 补丁（`defaultOpen` + `#tone-tags-plain-default` + `#neg-control` 反向对照）；其静态服务 127.0.0.1:5199 在本轮结束时已越过 10 分钟上限、停止请求未确认，**下次复验须重启再读**
 - 本报告：`docs/test-report.md`。无截图证据文件（`docs/test-evidence/` 未创建，原因见 §5）
