@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { useControllableState } from './utils.js';
-import { findTheme, resolveThemeVars } from './theme-config.js';
+import { findTheme, PRESET_MODES, resolveThemeVars } from './theme-config.js';
 import type { UiThemeDefinition, UiThemeName } from './theme-config.js';
 
 export type UiTheme = 'ironcore' | 'nexus' | 'daylight';
@@ -33,11 +33,6 @@ export interface ThemeContextValue {
 }
 
 const THEME_STORAGE_KEY = 'spaceforge-react-ui-theme';
-const DEFAULT_MODE: Record<UiTheme, UiThemeMode> = {
-  ironcore: 'dark',
-  nexus: 'dark',
-  daylight: 'light'
-};
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -88,7 +83,7 @@ export function ThemeProvider({
     readStoredMode(storageKey) ??
     defaultMode ??
     initialDefinition?.mode ??
-    DEFAULT_MODE[initialBase as UiTheme] ??
+    PRESET_MODES[initialBase as UiTheme] ??
     'dark';
   const [currentTheme, setCurrentTheme] = useControllableState<UiThemeName>({
     value: theme,
@@ -111,14 +106,15 @@ export function ThemeProvider({
       themeStyle: root.getAttribute('data-theme-style'),
       themeMode: root.getAttribute('data-theme-mode'),
       uiTheme: root.getAttribute('data-ui-theme'),
-      colorScheme: root.getAttribute('color-scheme')
+      colorScheme: root.style.getPropertyValue('color-scheme')
     };
 
     return () => {
       restoreAttribute(root, 'data-theme-style', previous.themeStyle);
       restoreAttribute(root, 'data-theme-mode', previous.themeMode);
       restoreAttribute(root, 'data-ui-theme', previous.uiTheme);
-      restoreAttribute(root, 'color-scheme', previous.colorScheme);
+      if (previous.colorScheme === '') root.style.removeProperty('color-scheme');
+      else root.style.setProperty('color-scheme', previous.colorScheme);
     };
   }, [rootRef]);
 
@@ -127,7 +123,9 @@ export function ThemeProvider({
     root.setAttribute('data-theme-style', styleTheme);
     root.setAttribute('data-theme-mode', resolvedMode);
     root.setAttribute('data-ui-theme', currentTheme);
-    root.setAttribute('color-scheme', resolvedMode);
+    // `color-scheme` is a CSS property, not an HTML attribute: inline wins over the
+    // preset blocks in tokens.css, which only cover a stylesheet-only (no provider) page.
+    root.style.setProperty('color-scheme', resolvedMode);
   }, [currentTheme, resolvedMode, styleTheme, rootRef]);
 
   const themeVars = definition ? resolveThemeVars(definition) : null;

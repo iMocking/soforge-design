@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import type { HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
+import { cx, useChangeAlias, useControllableState } from '../utils.js';
 
 export type UiSegmentedValue = string | number;
 export type UiSegmentedSize = 'small' | 'default' | 'large';
@@ -13,11 +13,15 @@ export interface UiSegmentedOption {
   ariaLabel?: string;
 }
 
-export interface UiSegmentedProps {
+/** 属性透传到根 `div[role="radiogroup"]`。`children` 被占用：分段内容由 `options` 渲染。 */
+export interface UiSegmentedProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'> {
   options: readonly UiSegmentedOption[];
   value?: UiSegmentedValue;
   defaultValue?: UiSegmentedValue;
   onValueChange?: (value: UiSegmentedValue) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: UiSegmentedValue) => void;
   size?: UiSegmentedSize;
   block?: boolean;
   disabled?: boolean;
@@ -32,20 +36,21 @@ export function UiSegmented({
   value,
   defaultValue,
   onValueChange,
+  onChange,
   size = 'default',
   block = false,
   disabled = false,
   ariaLabel,
-  className
+  className,
+  ...rest
 }: UiSegmentedProps) {
+  const handleValueChange = useChangeAlias<UiSegmentedValue>(onValueChange, onChange);
   const [selectedValue, setSelectedValue] = useControllableState<UiSegmentedValue | undefined>({
     value,
     defaultValue,
-    onChange: onValueChange
-      ? (nextValue) => {
-          if (nextValue !== undefined) onValueChange(nextValue);
-        }
-      : undefined
+    onChange: (nextValue) => {
+      if (nextValue !== undefined) handleValueChange(nextValue);
+    }
   });
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const enabledIndexes = options
@@ -88,6 +93,7 @@ export function UiSegmented({
 
   return (
     <div
+      {...rest}
       className={cx(
         'ui-segmented',
         `ui-segmented--${size}`,
@@ -96,7 +102,7 @@ export function UiSegmented({
         className
       )}
       role="radiogroup"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? rest['aria-label']}
       aria-orientation="horizontal"
       aria-disabled={disabled || undefined}
     >

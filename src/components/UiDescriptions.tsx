@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { clamp, cx } from '../utils.js';
 
 export type UiDescriptionsSize = 'small' | 'default' | 'large';
@@ -11,7 +11,9 @@ export interface UiDescriptionItem {
   span?: number;
 }
 
-export interface UiDescriptionsProps {
+/** 属性透传到根 `div`（`style` 与列数变量合并）。`children` / `title` 被占用：条目由 `items` 渲染。 */
+export interface UiDescriptionsProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title'> {
   items: readonly UiDescriptionItem[];
   columns?: number;
   bordered?: boolean;
@@ -34,15 +36,20 @@ export function UiDescriptions({
   layout = 'horizontal',
   title,
   extra,
-  className
+  className,
+  ...rest
 }: UiDescriptionsProps) {
   const normalizedColumns = Number.isNaN(columns) ? 3 : Math.floor(columns);
   const columnCount = clamp(normalizedColumns, 1, 4);
   const showHeader = hasContent(title) || hasContent(extra);
-  const rootStyle = { '--ui-descriptions-columns': columnCount } as CSSProperties;
+  const rootStyle = {
+    ...rest.style,
+    '--ui-descriptions-columns': columnCount
+  } as CSSProperties;
 
   return (
     <div
+      {...rest}
       className={cx(
         'ui-descriptions',
         bordered && 'ui-descriptions--bordered',

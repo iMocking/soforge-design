@@ -1,16 +1,16 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, Inbox } from 'lucide-react';
 import { useId, useState } from 'react';
-import type { CSSProperties, Key, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, Key, ReactNode } from 'react';
 import { cx, useControllableState } from '../utils.js';
+import { formatString, useLocale } from '../locale.js';
+import type { UiLocaleStrings } from '../locale.js';
 import { UiCheckbox } from './UiCheckbox.js';
 
 export type UiTableSortOrder = 'asc' | 'desc' | null;
 export type UiTableColumnAlign = 'left' | 'center' | 'right';
 export type UiTableSize = 'small' | 'default' | 'large';
 
-export interface UiTableColumn<
-  T extends Record<string, unknown> = Record<string, unknown>
-> {
+export interface UiTableColumn<T extends object = Record<string, unknown>> {
   key: string;
   title: ReactNode;
   width?: number | string;
@@ -21,18 +21,14 @@ export interface UiTableColumn<
   render?: (value: unknown, row: T, index: number) => ReactNode;
 }
 
-export interface UiTableRowSelection<
-  T extends Record<string, unknown> = Record<string, unknown>
-> {
+export interface UiTableRowSelection<T extends object = Record<string, unknown>> {
   selectedRowKeys?: Key[];
   defaultSelectedRowKeys?: Key[];
   onChange?: (keys: Key[], rows: T[]) => void;
   getCheckboxProps?: (row: T) => { disabled?: boolean };
 }
 
-export interface UiTableExpandable<
-  T extends Record<string, unknown> = Record<string, unknown>
-> {
+export interface UiTableExpandable<T extends object = Record<string, unknown>> {
   expandedRowKeys?: Key[];
   defaultExpandedRowKeys?: Key[];
   onExpand?: (expanded: boolean, row: T) => void;
@@ -41,9 +37,9 @@ export interface UiTableExpandable<
   rowExpandable?: (row: T) => boolean;
 }
 
-export interface UiTableProps<
-  T extends Record<string, unknown> = Record<string, unknown>
-> {
+/** 属性透传到根 `div.ui-table`。`children` 被占用：表内容由 `columns` 与 `data` 渲染。 */
+export interface UiTableProps<T extends object = Record<string, unknown>>
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   columns: readonly UiTableColumn<T>[];
   data: readonly T[];
   rowKey: string | ((row: T) => Key);
@@ -71,7 +67,7 @@ function toCssSize(value: number | string | undefined) {
   return typeof value === 'number' ? `${value}px` : value;
 }
 
-function headerStyle<T extends Record<string, unknown>>(
+function headerStyle<T extends object>(
   column: UiTableColumn<T>,
   stickyHeader: boolean
 ): CSSProperties {
@@ -92,7 +88,7 @@ function utilityHeaderStyle(stickyHeader: boolean): CSSProperties {
   };
 }
 
-function cellStyle<T extends Record<string, unknown>>(
+function cellStyle<T extends object>(
   column: UiTableColumn<T>
 ): CSSProperties {
   return {
@@ -117,27 +113,28 @@ function tableStyle(minWidth: number | string | undefined): CSSProperties {
   } as CSSProperties;
 }
 
-function rowKeyOf<T extends Record<string, unknown>>(
+function rowKeyOf<T extends object>(
   row: T,
   index: number,
   rowKey: string | ((row: T) => Key)
 ): Key {
-  const value = typeof rowKey === 'function' ? rowKey(row) : row[rowKey];
+  const value =
+    typeof rowKey === 'function' ? rowKey(row) : (row as Record<string, unknown>)[rowKey];
   return value === null || value === undefined ? `row-${index}` : String(value);
 }
 
-function formatCell(value: unknown) {
+function formatCell(value: unknown, strings: UiLocaleStrings) {
   if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? '是' : '否';
+  if (typeof value === 'boolean') return value ? strings.yes : strings.no;
   return String(value);
 }
 
-export function UiTable<T extends Record<string, unknown>>({
+export function UiTable<T extends object>({
   columns,
   data,
   rowKey,
   loading = false,
-  emptyText = '暂无数据',
+  emptyText,
   emptyContent,
   size = 'default',
   striped = false,
@@ -152,8 +149,10 @@ export function UiTable<T extends Record<string, unknown>>({
   rowSelection,
   expandable,
   onRowClick,
-  className
+  className,
+  ...rest
 }: UiTableProps<T>) {
+  const { strings } = useLocale();
   const instanceId = useId();
   const [internalSortKey, setInternalSortKey] = useState<string | null>(null);
   const [internalSortOrder, setInternalSortOrder] = useState<UiTableSortOrder>(null);
@@ -240,6 +239,7 @@ export function UiTable<T extends Record<string, unknown>>({
 
   return (
     <div
+      {...rest}
       className={cx(
         'ui-table',
         size !== 'default' && `ui-table--${size}`,
@@ -265,7 +265,7 @@ export function UiTable<T extends Record<string, unknown>>({
                     checked={allSelected}
                     indeterminate={partiallySelected}
                     disabled={selectableEntries.length === 0}
-                    aria-label="选择全部"
+                    aria-label={strings.selectAll}
                     onCheckedChange={toggleAllSelection}
                   />
                 </th>
@@ -277,7 +277,7 @@ export function UiTable<T extends Record<string, unknown>>({
                   scope="col"
                   data-align="center"
                 >
-                  <span className="ui-sr-only">展开</span>
+                  <span className="ui-sr-only">{strings.expand}</span>
                 </th>
               )}
               {columns.map((column) => {
@@ -363,7 +363,7 @@ export function UiTable<T extends Record<string, unknown>>({
                   {emptyContent !== undefined ? emptyContent : (
                     <div className="ui-table__empty">
                       <Inbox size={20} aria-hidden="true" />
-                      <span>{emptyText}</span>
+                      <span>{emptyText ?? strings.emptyData}</span>
                     </div>
                   )}
                 </td>
@@ -375,14 +375,14 @@ export function UiTable<T extends Record<string, unknown>>({
       {loading && (
         <div className="ui-table__loading" role="status" aria-live="polite">
           <span className="ui-spinner" aria-hidden="true" />
-          <span>加载中…</span>
+          <span>{strings.loading}</span>
         </div>
       )}
     </div>
   );
 }
 
-interface TableRowsProps<T extends Record<string, unknown>> {
+interface TableRowsProps<T extends object> {
   row: T;
   index: number;
   columns: readonly UiTableColumn<T>[];
@@ -402,7 +402,7 @@ interface TableRowsProps<T extends Record<string, unknown>> {
   onToggleExpansion: () => void;
 }
 
-function TableRows<T extends Record<string, unknown>>({
+function TableRows<T extends object>({
   row,
   index,
   columns,
@@ -420,6 +420,7 @@ function TableRows<T extends Record<string, unknown>>({
   onToggleSelection,
   onToggleExpansion
 }: TableRowsProps<T>) {
+  const { strings } = useLocale();
   return (
     <>
       <tr
@@ -447,7 +448,7 @@ function TableRows<T extends Record<string, unknown>>({
             <UiCheckbox
               checked={selected}
               disabled={selectionDisabled}
-              aria-label={`选择第 ${index + 1} 行`}
+              aria-label={formatString(strings.selectRow, { index: index + 1 })}
               onCheckedChange={onToggleSelection}
             />
           </td>
@@ -464,7 +465,10 @@ function TableRows<T extends Record<string, unknown>>({
                 type="button"
                 id={expandButtonId}
                 className="ui-table__expand"
-                aria-label={expanded ? `收起第 ${index + 1} 行` : `展开第 ${index + 1} 行`}
+                aria-label={formatString(
+                  expanded ? strings.collapseRow : strings.expandRow,
+                  { index: index + 1 }
+                )}
                 aria-expanded={expanded}
                 aria-controls={expanded ? expandedPanelId : undefined}
                 onClick={onToggleExpansion}
@@ -477,10 +481,10 @@ function TableRows<T extends Record<string, unknown>>({
           </td>
         )}
         {columns.map((column) => {
-          const value = row[column.key];
+          const value = (row as Record<string, unknown>)[column.key];
           const content = column.render
             ? column.render(value, row, index)
-            : formatCell(value);
+            : formatCell(value, strings);
 
           return (
             <td

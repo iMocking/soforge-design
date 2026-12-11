@@ -1,8 +1,9 @@
 import { Children, Fragment, isValidElement } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils.js';
 
-export interface UiSpaceProps {
+/** 属性透传到根 `div`；`style` 与对齐/间距变量合并（调用方覆盖）。 */
+export interface UiSpaceProps extends HTMLAttributes<HTMLDivElement> {
   direction?: 'horizontal' | 'vertical';
   size?: 'small' | 'default' | 'large' | number;
   align?: 'start' | 'center' | 'end' | 'baseline';
@@ -46,7 +47,8 @@ export function UiSpace({
   split,
   children,
   className,
-  style
+  style,
+  ...rest
 }: UiSpaceProps) {
   const items = Children.toArray(children);
   const hasSplit = Children.toArray(split).length > 0;
@@ -63,6 +65,7 @@ export function UiSpace({
 
   return (
     <div
+      {...rest}
       className={cx(
         'ui-space',
         `ui-space--${direction}`,

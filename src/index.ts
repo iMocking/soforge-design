@@ -1,7 +1,7 @@
 export { ThemeProvider, useTheme } from './theme.js';
 export type { ThemeProviderProps, ThemeContextValue, UiTheme, UiThemeMode } from './theme.js';
 
-export { createTheme, resolveThemeVars, PRESET_THEMES } from './theme-config.js';
+export { createTheme, getPresetVars, resolveThemeVars, PRESET_THEMES } from './theme-config.js';
 export type {
   UiThemeColors,
   UiRawTokens,
@@ -9,23 +9,32 @@ export type {
   UiThemeDefinition,
   UiThemeName
 } from './theme-config.js';
-export { contrastRatio, isColor, parseColor } from './color.js';
+export { contrastRatio, isColor, mixColors, parseColor, readableTextColor } from './color.js';
 export type { UiRgb } from './color.js';
+export { LocaleProvider, defineLocale, formatString, useLocale, zhCN } from './locale.js';
+export type { LocaleProviderProps, UiLocale, UiLocaleStrings } from './locale.js';
+export type { UiSemanticTone } from './utils.js';
 
 export { UiButton } from './components/UiButton.js';
 export type { UiButtonProps, UiButtonSize, UiButtonVariant } from './components/UiButton.js';
 export { UiField } from './components/UiField.js';
 export type { UiFieldProps } from './components/UiField.js';
 export { UiInput } from './components/UiInput.js';
-export type { UiInputProps } from './components/UiInput.js';
+export type { UiInputProps, UiInputSize } from './components/UiInput.js';
 export { UiTextarea } from './components/UiTextarea.js';
-export type { UiTextareaProps } from './components/UiTextarea.js';
+export type { UiTextareaProps, UiTextareaSize, UiTextareaResize } from './components/UiTextarea.js';
 export { UiSelect } from './components/UiSelect.js';
-export type { UiSelectProps, UiSelectOption, UiSelectValue } from './components/UiSelect.js';
+export type { UiSelectProps, UiSelectOption, UiSelectSize, UiSelectValue } from './components/UiSelect.js';
 export { UiCheckbox } from './components/UiCheckbox.js';
 export type { UiCheckboxProps } from './components/UiCheckbox.js';
 export { UiCheckboxGroup } from './components/UiCheckboxGroup.js';
-export type { UiCheckboxGroupProps, UiCheckboxOption } from './components/UiCheckboxGroup.js';
+export type {
+  UiCheckboxGroupProps,
+  UiCheckboxOption,
+  UiCheckboxGroupOption,
+  UiCheckboxGroupOrientation,
+  UiCheckboxValue
+} from './components/UiCheckboxGroup.js';
 export { UiRadio, UiRadioGroup } from './components/UiRadio.js';
 export type {
   UiRadioProps,
@@ -37,13 +46,13 @@ export type {
 export { UiSwitch } from './components/UiSwitch.js';
 export type { UiSwitchProps } from './components/UiSwitch.js';
 export { UiDatePicker } from './components/UiDatePicker.js';
-export type { UiDatePickerProps, UiDateMode } from './components/UiDatePicker.js';
+export type { UiDatePickerProps, UiDatePickerSize, UiDateMode } from './components/UiDatePicker.js';
 export { UiTabs } from './components/UiTabs.js';
 export type { UiTabsProps, UiTabItem } from './components/UiTabs.js';
 export { UiSteps } from './components/UiSteps.js';
-export type { UiStepsProps, UiStepItem } from './components/UiSteps.js';
+export type { UiStepsProps, UiStepItem, UiStepStatus } from './components/UiSteps.js';
 export { UiDropdown } from './components/UiDropdown.js';
-export type { UiDropdownProps, UiDropdownItem } from './components/UiDropdown.js';
+export type { UiDropdownProps, UiDropdownItem, UiDropdownPlacement } from './components/UiDropdown.js';
 export { UiMenu } from './components/UiMenu.js';
 export type { UiMenuProps, UiMenuItem, UiMenuMode } from './components/UiMenu.js';
 export { UiPopconfirm } from './components/UiPopconfirm.js';
@@ -55,7 +64,7 @@ export type { UiTagProps, UiTagTone, UiTagSize } from './components/UiTag.js';
 export { UiSpin } from './components/UiSpin.js';
 export type { UiSpinProps } from './components/UiSpin.js';
 export { UiPagination } from './components/UiPagination.js';
-export type { UiPaginationProps, UiPaginationValue } from './components/UiPagination.js';
+export type { UiPaginationProps, UiPaginationRange, UiPaginationValue } from './components/UiPagination.js';
 export { UiTable } from './components/UiTable.js';
 export type {
   UiTableProps,
@@ -67,13 +76,19 @@ export type {
   UiTableExpandable
 } from './components/UiTable.js';
 export { UiModal } from './components/UiModal.js';
-export type { UiModalProps } from './components/UiModal.js';
+export type { UiModalProps, UiModalSize } from './components/UiModal.js';
 export { UiDrawer } from './components/UiDrawer.js';
-export type { UiDrawerProps } from './components/UiDrawer.js';
+export type { UiDrawerProps, UiDrawerSize } from './components/UiDrawer.js';
 export { MessageProvider, UiMessageHost, message, useMessage } from './components/UiMessageHost.js';
-export type { MessageProviderProps, UiMessageType, UiMessageOptions, UiMessageItem } from './components/UiMessageHost.js';
+export type {
+  MessageProviderProps,
+  UiMessageHostProps,
+  UiMessageType,
+  UiMessageOptions,
+  UiMessageItem
+} from './components/UiMessageHost.js';
 export { UiCard } from './components/UiCard.js';
-export type { UiCardProps } from './components/UiCard.js';
+export type { UiCardInteractiveProps, UiCardProps, UiCardStaticProps } from './components/UiCard.js';
 export { UiProgress } from './components/UiProgress.js';
 export type { UiProgressProps, UiProgressTone } from './components/UiProgress.js';
 export { UiEmpty } from './components/UiEmpty.js';

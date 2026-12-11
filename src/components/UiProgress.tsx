@@ -1,10 +1,14 @@
 import { useId } from 'react';
-import type { ReactNode } from 'react';
-import { clamp, cx } from '../utils.js';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { clamp, cx, mergeIds } from '../utils.js';
+import type { UiSemanticTone } from '../utils.js';
 
-export type UiProgressTone = 'default' | 'success' | 'warning' | 'danger';
+/** 进度条没有 primary/info 两条色带，因此只取语义轴的子集 */
+export type UiProgressTone = Extract<UiSemanticTone, 'default' | 'success' | 'warning' | 'danger'>;
 
-export interface UiProgressProps {
+/** 属性透传到根 `div[role="progressbar"]`。`children` 被占用：内容走 `label`。 */
+export interface UiProgressProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   percent?: number;
   tone?: UiProgressTone;
   showValue?: boolean;
@@ -17,7 +21,8 @@ export function UiProgress({
   tone = 'default',
   showValue = false,
   label,
-  className
+  className,
+  ...rest
 }: UiProgressProps) {
   const labelId = useId();
   const indeterminate = percent === undefined;
@@ -25,6 +30,7 @@ export function UiProgress({
 
   return (
     <div
+      {...rest}
       className={cx(
         'ui-progress',
         indeterminate && 'ui-progress--indeterminate',
@@ -32,7 +38,9 @@ export function UiProgress({
         className
       )}
       role="progressbar"
-      aria-labelledby={label != null ? labelId : undefined}
+      aria-labelledby={
+        label != null ? mergeIds(labelId, rest['aria-labelledby']) : rest['aria-labelledby']
+      }
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : value}

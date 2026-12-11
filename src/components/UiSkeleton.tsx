@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, HTMLAttributes } from 'react';
 import { cx, range } from '../utils.js';
 
-export interface UiSkeletonProps {
+/** 属性透传到根 `div`（`style` 与圆形尺寸变量合并）。骨架自身 `aria-hidden`，`children` 被占用。 */
+export interface UiSkeletonProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   lines?: number;
   width?: number | string;
   height?: number | string;
@@ -21,7 +22,8 @@ export function UiSkeleton({
   height = 10,
   circle = false,
   animated = true,
-  className
+  className,
+  ...rest
 }: UiSkeletonProps) {
   const requestedLines = lines ?? (circle ? 1 : 3);
   const lineCount = Number.isFinite(requestedLines) ? Math.max(0, Math.trunc(requestedLines)) : 0;
@@ -34,11 +36,12 @@ export function UiSkeleton({
       };
   const rootStyle =
     circle && width !== undefined
-      ? ({ '--ui-skeleton-size': toCssSize(width) } as CSSProperties)
-      : undefined;
+      ? ({ ...rest.style, '--ui-skeleton-size': toCssSize(width) } as CSSProperties)
+      : rest.style;
 
   return (
     <div
+      {...rest}
       className={cx('ui-skeleton', circle && 'ui-skeleton--circle', className)}
       style={rootStyle}
       aria-hidden="true"

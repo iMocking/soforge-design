@@ -1,31 +1,36 @@
+import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, MouseEventHandler } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState } from '../utils.js';
 
 export interface UiSwitchProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'type'> {
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'onClick' | 'type'> {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
+  /** Alias of `onCheckedChange`; both fire once per change. */
+  onChange?: (checked: boolean) => void;
   disabled?: boolean;
   label: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }
 
-export function UiSwitch({
+export const UiSwitch = forwardRef<HTMLButtonElement, UiSwitchProps>(function UiSwitch({
   checked,
   defaultChecked = false,
   onCheckedChange,
+  onChange,
   disabled = false,
   label,
   className,
   children,
   onClick,
   ...rest
-}: UiSwitchProps) {
+}, ref) {
+  const handleCheckedChange = useChangeAlias<boolean>(onCheckedChange, onChange);
   const [isChecked, setIsChecked] = useControllableState<boolean>({
     value: checked,
     defaultValue: defaultChecked,
-    onChange: onCheckedChange
+    onChange: handleCheckedChange
   });
 
   const handleClick: MouseEventHandler<HTMLButtonElement> = (event) => {
@@ -36,6 +41,7 @@ export function UiSwitch({
   return (
     <button
       {...rest}
+      ref={ref}
       type="button"
       className={cx('ui-switch', disabled && 'ui-switch--disabled', className)}
       role="switch"
@@ -50,6 +56,6 @@ export function UiSwitch({
       {children}
     </button>
   );
-}
+});
 
 export default UiSwitch;

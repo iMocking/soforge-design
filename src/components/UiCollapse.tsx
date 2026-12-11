@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useId } from 'react';
-import type { ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { cx, useChangeAlias, useControllableState } from '../utils.js';
 
 export interface UiCollapseItem {
   key: string;
@@ -14,10 +14,14 @@ export interface UiCollapseItem {
   destroyInactive?: boolean;
 }
 
-export interface UiCollapseProps {
+/** 属性透传到根 `div[role="group"]`。`children` 由 `items` 渲染，`onChange` 是值变更回调。 */
+export interface UiCollapseProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'> {
   items: readonly UiCollapseItem[];
   activeKey?: string | string[];
   defaultActiveKey?: string | string[];
+  onValueChange?: (keys: string[]) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
   onChange?: (keys: string[]) => void;
   accordion?: boolean;
   bordered?: boolean;
@@ -36,19 +40,22 @@ export function UiCollapse({
   items,
   activeKey,
   defaultActiveKey,
+  onValueChange,
   onChange,
   accordion = false,
   bordered = true,
   ghost = false,
   destroyInactive = false,
   ariaLabel,
-  className
+  className,
+  ...rest
 }: UiCollapseProps) {
   const instanceId = useId();
+  const handleValueChange = useChangeAlias<string[]>(onValueChange, onChange);
   const [currentKeys, setActiveKeys] = useControllableState<string[]>({
     value: activeKey === undefined ? undefined : normalizeKeys(activeKey),
     defaultValue: normalizeKeys(defaultActiveKey),
-    onChange
+    onChange: handleValueChange
   });
   const activeKeys = accordion ? currentKeys.slice(0, 1) : currentKeys;
 
@@ -64,6 +71,7 @@ export function UiCollapse({
 
   return (
     <div
+      {...rest}
       className={cx(
         'ui-collapse',
         bordered && 'ui-collapse--bordered',
@@ -72,7 +80,7 @@ export function UiCollapse({
         className
       )}
       role="group"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? rest['aria-label']}
     >
       {items.map((item, index) => {
         const expanded = activeKeys.includes(item.key);

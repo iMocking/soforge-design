@@ -1,9 +1,10 @@
 {
   "name": "soforge-design",
   "version": "0.1.0",
-  "description": "Three-theme React UI primitives: tokens, theming and 45 accessible components for desktop, web and mobile products.",
+  "description": "Three-theme React UI primitives: tokens, theming and 40 a11y-aware components for desktop, web and mobile products.",
   "type": "module",
   "license": "MIT",
+  "author": "iMocking",
   "keywords": [
     "react",
     "ui",
@@ -15,8 +16,14 @@
     "accessible",
     "a11y"
   ],
-  "main": "./dist/index.js",
-  "module": "./dist/index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iMocking/soforge-design.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iMocking/soforge-design/issues"
+  },
+  "homepage": "https://github.com/iMocking/soforge-design#readme",
   "types": "./dist/index.d.ts",
   "style": "./dist/styles.css",
   "exports": {
@@ -26,7 +33,7 @@
       "default": "./dist/index.js"
     },
     "./styles.css": "./dist/styles.css",
-    "./theme.css": "./dist/styles.css",
+    "./tokens.css": "./dist/tokens.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -38,15 +45,23 @@
   "engines": {
     "node": ">=18"
   },
+  "browserslist": [
+    "chrome >= 111",
+    "edge >= 111",
+    "safari >= 16.2",
+    "firefox >= 113"
+  ],
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
     "build:playground": "vite build --config vite.playground.config.ts",
     "dev": "vite --config vite.playground.config.ts",
     "preview": "vite preview --config vite.playground.config.ts",
+    "gen:tokens": "node scripts/gen-preset-tokens.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "pack:check": "node scripts/check-package.mjs",
+    "verify:peer": "node scripts/verify-peer.mjs",
     "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run pack:check"
   },
   "peerDependencies": {

@@ -1,17 +1,14 @@
 import { Children } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils.js';
+import type { UiSemanticTone } from '../utils.js';
+import { formatString, useLocale } from '../locale.js';
 
-export type UiBadgeTone =
-  | 'default'
-  | 'primary'
-  | 'success'
-  | 'warning'
-  | 'danger'
-  | 'info';
+export type UiBadgeTone = UiSemanticTone;
 export type UiBadgeSize = 'small' | 'default';
 
-export interface UiBadgeProps {
+/** 属性透传到外层包裹 `span`；徽标本体是内层的 `span[role="status"]`。 */
+export interface UiBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   children?: ReactNode;
   count?: number;
   dot?: boolean;
@@ -36,28 +33,35 @@ export function UiBadge({
   offset,
   standalone = false,
   ariaLabel,
-  className
+  className,
+  ...rest
 }: UiBadgeProps) {
+  const { strings } = useLocale();
   const normalizedCount = Number.isFinite(count) ? Math.max(0, count) : 0;
   const displayCount =
     normalizedCount > max ? `${max}+` : String(normalizedCount);
   const hasChildren = Children.toArray(children).length > 0;
   const isStandalone = standalone || !hasChildren;
   const visible = dot || normalizedCount > 0 || showZero;
-  const badgeStyle = offset
+  const badgeStyle: CSSProperties | undefined = offset
     ? ({
+        ...rest.style,
         '--ui-badge-offset-x': `${offset[0]}px`,
         '--ui-badge-offset-y': `${offset[1]}px`
       } as CSSProperties)
-    : undefined;
+    : rest.style;
   const accessibleLabel =
     ariaLabel ??
     (dot && normalizedCount === 0
-      ? '有未读消息'
-      : `${normalizedCount} 条未读消息`);
+      ? strings.unreadMessages
+      : formatString(strings.unreadCount, { count: normalizedCount }));
 
   return (
-    <span className={cx('ui-badge-wrapper', className)}>
+    <span
+      {...rest}
+      className={cx('ui-badge-wrapper', className)}
+      style={badgeStyle}
+    >
       {hasChildren && (
         <span className="ui-badge-wrapper__content">{children}</span>
       )}

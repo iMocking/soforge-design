@@ -170,7 +170,7 @@ describe('ThemeProvider with custom themes', () => {
       <ThemeProvider themes={[pinned]} defaultTheme="paper" storageKey="ct-mode"><Reader /></ThemeProvider>
     );
     expect(document.documentElement).toHaveAttribute('data-theme-mode', 'light');
-    expect(document.documentElement).toHaveAttribute('color-scheme', 'light');
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('light');
     view.unmount();
 
     render(

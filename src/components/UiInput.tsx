@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { forwardRef, useId, useState } from 'react';
 import type {
   ChangeEvent,
   InputHTMLAttributes,
@@ -6,7 +6,8 @@ import type {
   ReactNode
 } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, mergeIds, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export type UiInputSize = 'small' | 'default' | 'large';
 
@@ -15,6 +16,8 @@ export interface UiInputProps
   value?: string | number | null;
   defaultValue?: string | number | null;
   onValueChange?: (value: string) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: string) => void;
   size?: UiInputSize;
   invalid?: boolean;
   error?: string;
@@ -26,16 +29,13 @@ export interface UiInputProps
   onEnter?: KeyboardEventHandler<HTMLInputElement>;
 }
 
-function mergeIds(...values: Array<string | undefined>) {
-  return Array.from(new Set(values.filter((value): value is string => Boolean(value)))).join(' ') || undefined;
-}
-
-export function UiInput({
+export const UiInput = forwardRef<HTMLInputElement, UiInputProps>(function UiInput({
   id,
   className,
   value,
   defaultValue,
   onValueChange,
+  onChange,
   size = 'default',
   invalid = false,
   error,
@@ -54,15 +54,17 @@ export function UiInput({
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
   ...rest
-}: UiInputProps) {
+}, forwardedRef) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [inputRef, internalRef] = useForkRef<HTMLInputElement>(forwardedRef);
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const { strings } = useLocale();
+  const handleValueChange = useChangeAlias<string>(onValueChange, onChange);
   const [displayValue, setDisplayValue] = useControllableState<string>({
     value: value === undefined ? undefined : value === null ? '' : String(value),
     defaultValue: defaultValue === undefined || defaultValue === null ? '' : String(defaultValue),
-    onChange: onValueChange
+    onChange: handleValueChange
   });
   const hasError = Boolean(error);
   const isInvalid = invalid || hasError;
@@ -78,7 +80,7 @@ export function UiInput({
   const handleClear = () => {
     setDisplayValue('');
     onClear?.();
-    inputRef.current?.focus();
+    internalRef.current?.focus();
   };
 
   const handleKeyDown: KeyboardEventHandler<HTMLInputElement> = (event) => {
@@ -125,7 +127,7 @@ export function UiInput({
           <button
             type="button"
             className="ui-control__clear"
-            aria-label="清空输入"
+            aria-label={strings.clearInput}
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleClear}
           >
@@ -137,7 +139,7 @@ export function UiInput({
             type="button"
             className="ui-control__clear"
             disabled={disabled}
-            aria-label={passwordVisible ? '隐藏密码' : '显示密码'}
+            aria-label={passwordVisible ? strings.hidePassword : strings.showPassword}
             aria-pressed={passwordVisible}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setPasswordVisible((visible) => !visible)}
@@ -166,6 +168,6 @@ export function UiInput({
       ) : null}
     </div>
   );
-}
+});
 
 export default UiInput;

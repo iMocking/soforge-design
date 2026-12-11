@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils.js';
 
-export interface UiSpinProps {
+/** 属性透传到根 `div`（覆盖模式与独立模式都落在根上）。 */
+export interface UiSpinProps extends HTMLAttributes<HTMLDivElement> {
   spinning?: boolean;
   overlay?: boolean;
   label?: ReactNode;
@@ -25,7 +26,8 @@ export function UiSpin({
   overlay = false,
   label,
   children,
-  className
+  className,
+  ...rest
 }: UiSpinProps) {
   const hasChildren = children !== undefined && children !== null;
   const overlayMode = overlay || hasChildren;
@@ -33,6 +35,7 @@ export function UiSpin({
   if (overlayMode) {
     return (
       <div
+        {...rest}
         className={cx(
           'ui-spin',
           'ui-spin--overlay',
@@ -55,6 +58,7 @@ export function UiSpin({
 
   return (
     <div
+      {...rest}
       className={cx('ui-spin', 'ui-spin--standalone', className)}
       aria-busy="true"
     >

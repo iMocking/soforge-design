@@ -15,19 +15,35 @@ import {
   cloneElement,
   useCallback,
   useEffect,
-  useId,
-  useState
+  useId
 } from 'react';
-import type { HTMLProps, ReactElement, ReactNode, Ref } from 'react';
-import { Portal } from '../utils.js';
+import type {
+  HTMLAttributes,
+  HTMLProps,
+  ReactElement,
+  ReactNode,
+  Ref
+} from 'react';
+import { cx, Portal, useControllableState } from '../utils.js';
 
 export type UiTooltipPlacement = Placement;
 
-export interface UiTooltipProps {
+/**
+ * 本组件没有自己的根元素（触发器是 `children`），所以只开放落到气泡面板上的那一类：
+ * `className` 与面板自身的定位/显隐样式合并，其余容器属性无处安放。
+ */
+export interface UiTooltipProps
+  extends Pick<HTMLAttributes<HTMLDivElement>, 'className' | 'style'> {
   content: ReactNode;
   placement?: UiTooltipPlacement;
+  /** Hover 打开的延时（毫秒）；受控 `open` 时跳过延时。 */
   delay?: number;
   disabled?: boolean;
+  /** Controlled panel state; pair with `onOpenChange`. */
+  open?: boolean;
+  /** Initial panel state for uncontrolled use. */
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactElement;
 }
 
@@ -49,14 +65,25 @@ export function UiTooltip({
   placement = 'top',
   delay = 120,
   disabled = false,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
+  className,
+  style,
   children
 }: UiTooltipProps) {
   const child = Children.only(children) as TooltipChild;
   const childProps = child.props;
   const childRef = child.ref;
-  const [open, setOpen] = useState(false);
   const tooltipId = useId();
-  const openDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+  const isControlled = openProp !== undefined;
+  const [open, setOpen] = useControllableState<boolean>({
+    value: openProp,
+    defaultValue: defaultOpen,
+    onChange: onOpenChange
+  });
+  // 受控 `open` 时跳过延时：调用方已经决定了显隐时机，hover 延时只会拖慢它
+  const openDelay = isControlled ? 0 : Math.max(0, Number.isFinite(delay) ? delay : 0);
 
   const { refs, context, x, y, strategy } = useFloating({
     open,
@@ -109,8 +136,8 @@ export function UiTooltip({
             ref={refs.setFloating}
             id={tooltipId}
             role="tooltip"
-            className="ui-tooltip"
-            style={{ position: strategy, top: y ?? 0, left: x ?? 0 }}
+            className={cx('ui-tooltip', className)}
+            style={{ ...style, position: strategy, top: y ?? 0, left: x ?? 0 }}
           >
             {content}
           </div>

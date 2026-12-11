@@ -11,8 +11,14 @@ import {
   useRef,
   useState
 } from 'react';
-import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react';
-import { cx, Portal, useControllableState } from '../utils.js';
+import type { CSSProperties, HTMLAttributes, KeyboardEvent, ReactNode, Ref } from 'react';
+import {
+  cx,
+  Portal,
+  scrollIntoViewIfNeeded,
+  useChangeAlias,
+  useControllableState
+} from '../utils.js';
 
 export type UiMenuMode = 'inline' | 'vertical' | 'horizontal';
 
@@ -27,12 +33,19 @@ export interface UiMenuItem {
   children?: UiMenuItem[];
 }
 
-export interface UiMenuProps {
+/**
+ * 属性透传到根 `nav`。`children` 与 `onSelect` 由库占用（内容只来自 `items`，
+ * `onSelect` 在本组件里是「选中项」语义而非原生 selection 事件），因此 `Omit`。
+ */
+export interface UiMenuProps
+  extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'onSelect'> {
   items: readonly UiMenuItem[];
   mode?: UiMenuMode;
   selectedKey?: string;
   defaultSelectedKey?: string;
   onSelect?: (item: UiMenuItem) => void;
+  /** Alias of `onSelect`; both fire once per selection. */
+  onValueChange?: (item: UiMenuItem) => void;
   openKeys?: string[];
   defaultOpenKeys?: string[];
   onOpenChange?: (keys: string[]) => void;
@@ -283,14 +296,17 @@ export function UiMenu({
   selectedKey,
   defaultSelectedKey,
   onSelect,
+  onValueChange,
   openKeys,
   defaultOpenKeys = [],
   onOpenChange,
   collapsed = false,
   ariaLabel,
-  className
+  className,
+  ...rest
 }: UiMenuProps) {
   const instanceId = useId();
+  const handleSelect = useChangeAlias<UiMenuItem>(onSelect, onValueChange);
   const navRef = useRef<HTMLElement | null>(null);
   const triggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const popupRefs = useRef(new Map<string, HTMLUListElement>());
@@ -321,8 +337,10 @@ export function UiMenu({
   const focusItem = useCallback((key: string) => {
     setFocusedKey(key);
     const element = triggerRefs.current.get(key);
-    if (element?.isConnected) element.focus();
-    else pendingFocusRef.current = key;
+    if (element?.isConnected) {
+      element.focus();
+      scrollIntoViewIfNeeded(element);
+    } else pendingFocusRef.current = key;
   }, []);
 
   const registerTrigger = useCallback((key: string, element: HTMLButtonElement | null) => {
@@ -469,7 +487,7 @@ export function UiMenu({
   function selectItem(item: UiMenuItem) {
     if (item.disabled || item.divider || item.children?.length) return;
     setSelectedKey(item.key);
-    onSelect?.(item);
+    handleSelect(item);
   }
 
   const context: MenuContextValue = {
@@ -493,9 +511,10 @@ export function UiMenu({
   return (
     <MenuContext.Provider value={context}>
       <nav
+        {...rest}
         ref={navRef}
         className={cx('ui-menu', `ui-menu--${mode}`, collapsed && 'ui-menu--collapsed', className)}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? rest['aria-label']}
       >
         <MenuList items={items} depth={0} />
       </nav>

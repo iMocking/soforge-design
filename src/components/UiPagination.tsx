@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
-import type { ReactNode } from 'react';
-import { clamp, cx, range, useControllableState } from '../utils.js';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { clamp, cx, range, useChangeAlias, useControllableState } from '../utils.js';
+import { formatString, useLocale } from '../locale.js';
 
 export interface UiPaginationValue {
   page: number;
@@ -10,7 +11,9 @@ export interface UiPaginationValue {
 
 export type UiPaginationRange = [number, number];
 
-export interface UiPaginationProps {
+/** 属性透传到根 `nav`；`onChange` 是原生事件，本组件用 `onValueChange` 的别名 `onChange` 承担值变更。 */
+export interface UiPaginationProps
+  extends Omit<HTMLAttributes<HTMLElement>, 'onChange'> {
   total: number;
   currentPage?: number;
   defaultPage?: number;
@@ -22,6 +25,8 @@ export interface UiPaginationProps {
   showTotal?: (total: number, range: UiPaginationRange) => ReactNode;
   align?: 'left' | 'center' | 'right';
   onValueChange?: (value: UiPaginationValue) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: UiPaginationValue) => void;
   onCurrentPageChange?: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   className?: string;
@@ -67,10 +72,14 @@ export function UiPagination({
   showTotal,
   align = 'left',
   onValueChange,
+  onChange,
   onCurrentPageChange,
   onPageSizeChange,
-  className
+  className,
+  ...rest
 }: UiPaginationProps) {
+  const { strings } = useLocale();
+  const handleValueChange = useChangeAlias<UiPaginationValue>(onValueChange, onChange);
   const [pageValue, setPageValue] = useControllableState<number>({
     value: currentPage,
     defaultValue: defaultPage,
@@ -104,7 +113,7 @@ export function UiPagination({
     const next = clamp(positiveInteger(nextPage, 1), 1, totalPages);
     if (next === activePage) return;
     setPageValue(next);
-    onValueChange?.({ page: next, pageSize: normalizedPageSize });
+    handleValueChange({ page: next, pageSize: normalizedPageSize });
   }
 
   function changePageSize(nextPageSize: number) {
@@ -112,7 +121,7 @@ export function UiPagination({
     if (next === normalizedPageSize) return;
     setPageValue(1);
     setPageSizeValue(next);
-    onValueChange?.({ page: 1, pageSize: next });
+    handleValueChange({ page: 1, pageSize: next });
   }
 
   return (
@@ -122,15 +131,16 @@ export function UiPagination({
         align !== 'left' && `ui-pagination--${align}`,
         className
       )}
+      {...rest}
       role="navigation"
-      aria-label="分页导航"
+      aria-label={strings.pagination}
     >
       <ul className="ui-pagination__list">
         <li>
           <button
             type="button"
             className="ui-pagination__item"
-            aria-label="上一页"
+            aria-label={strings.previousPage}
             disabled={activePage <= 1}
             onClick={() => goToPage(activePage - 1)}
           >
@@ -162,7 +172,7 @@ export function UiPagination({
           <button
             type="button"
             className="ui-pagination__item"
-            aria-label="下一页"
+            aria-label={strings.nextPage}
             disabled={activePage >= totalPages}
             onClick={() => goToPage(activePage + 1)}
           >
@@ -175,13 +185,13 @@ export function UiPagination({
           <label className="ui-control ui-control--small">
             <select
               className="ui-control__input"
-              aria-label="每页条数"
+              aria-label={strings.pageSize}
               value={normalizedPageSize}
               onChange={(event) => changePageSize(Number(event.currentTarget.value))}
             >
               {sizeOptions.map((size) => (
                 <option key={size} value={size}>
-                  {size} 条/页
+                  {formatString(strings.perPage, { size })}
                 </option>
               ))}
             </select>

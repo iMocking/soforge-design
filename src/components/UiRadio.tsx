@@ -1,6 +1,6 @@
-import { useId } from 'react';
+import { forwardRef, useId } from 'react';
 import type { ChangeEvent, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
 
 export type UiRadioValue = string | number;
 export type UiRadioGroupDirection = 'horizontal' | 'vertical';
@@ -13,6 +13,8 @@ export interface UiRadioProps
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
+  /** Alias of `onCheckedChange`; both fire once per change. */
+  onChange?: (checked: boolean) => void;
   label?: ReactNode;
   description?: ReactNode;
   disabled?: boolean;
@@ -31,6 +33,8 @@ export interface UiRadioGroupProps
   value?: UiRadioValue;
   defaultValue?: UiRadioValue;
   onValueChange?: (value: UiRadioValue) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: UiRadioValue) => void;
   name?: string;
   direction?: UiRadioGroupDirection;
   disabled?: boolean;
@@ -42,24 +46,27 @@ function hasContent(value: ReactNode) {
   return value !== undefined && value !== null && value !== false && value !== '';
 }
 
-export function UiRadio({
+export const UiRadio = forwardRef<HTMLInputElement, UiRadioProps>(function UiRadio({
   id,
   className,
   checked,
   defaultChecked = false,
   onCheckedChange,
+  onChange,
   disabled = false,
   label,
   description,
   children,
   ...rest
-}: UiRadioProps) {
+}, forwardedRef) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const [inputRef] = useForkRef<HTMLInputElement>(forwardedRef);
+  const handleCheckedChange = useChangeAlias<boolean>(onCheckedChange, onChange);
   const [isChecked, setIsChecked] = useControllableState<boolean>({
     value: checked,
     defaultValue: defaultChecked,
-    onChange: onCheckedChange
+    onChange: handleCheckedChange
   });
   const visibleLabel = children ?? label;
   const showBody = hasContent(visibleLabel) || hasContent(description);
@@ -75,6 +82,7 @@ export function UiRadio({
     >
       <input
         {...rest}
+        ref={inputRef}
         id={inputId}
         className="ui-radio__native"
         type="radio"
@@ -93,13 +101,14 @@ export function UiRadio({
       ) : null}
     </label>
   );
-}
+});
 
 export function UiRadioGroup({
   options,
   value,
   defaultValue,
   onValueChange,
+  onChange,
   name,
   direction = 'horizontal',
   disabled = false,
@@ -109,12 +118,13 @@ export function UiRadioGroup({
 }: UiRadioGroupProps) {
   const generatedName = useId();
   const groupName = name ?? generatedName;
+  const handleValueChange = useChangeAlias<UiRadioValue>(onValueChange, onChange);
   const [selectedValue, setSelectedValue] = useControllableState<UiRadioValue | undefined>({
     value,
     defaultValue,
-    onChange: onValueChange
+    onChange: handleValueChange
       ? (nextValue) => {
-          if (nextValue !== undefined) onValueChange(nextValue);
+          if (nextValue !== undefined) handleValueChange(nextValue);
         }
       : undefined
   });

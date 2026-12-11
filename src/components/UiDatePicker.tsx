@@ -1,4 +1,5 @@
 import {
+  forwardRef,
   useCallback,
   useEffect,
   useId,
@@ -20,9 +21,11 @@ import {
   useInteractions
 } from '@floating-ui/react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cx, Portal, useControllableState } from '../utils.js';
+import { cx, Portal, scrollIntoViewIfNeeded, useControllableState } from '../utils.js';
+import { formatString, useLocale } from '../locale.js';
 
 export type UiDateMode = 'date' | 'datetime' | 'month';
+export type UiDatePickerSize = 'small' | 'default' | 'large';
 
 export interface UiDatePickerProps
   extends Pick<AriaAttributes, 'aria-describedby' | 'aria-invalid'> {
@@ -30,7 +33,7 @@ export interface UiDatePickerProps
   defaultValue?: number | null;
   onValueChange?: (value: number | null) => void;
   mode?: UiDateMode;
-  size?: 'small' | 'default' | 'large';
+  size?: UiDatePickerSize;
   invalid?: boolean;
   error?: ReactNode;
   disabled?: boolean;
@@ -40,24 +43,14 @@ export interface UiDatePickerProps
   min?: number;
   max?: number;
   className?: string;
+  /** Alias of `onValueChange`; both fire once per change. */
   onChange?: (value: number | null) => void;
+  /** Controlled panel state; pair with `onOpenChange`. */
+  open?: boolean;
+  /** Initial panel state for uncontrolled use. */
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
-
-const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
-const MONTHS = [
-  '1月',
-  '2月',
-  '3月',
-  '4月',
-  '5月',
-  '6月',
-  '7月',
-  '8月',
-  '9月',
-  '10月',
-  '11月',
-  '12月'
-];
 
 function pad(value: number) {
   return String(value).padStart(2, '0');
@@ -177,7 +170,7 @@ function timeBoundForDay(bound: number | undefined, day: Date) {
   return isSameDay(date, day) ? formatTime(date) : undefined;
 }
 
-export function UiDatePicker({
+export const UiDatePicker = forwardRef<HTMLButtonElement, UiDatePickerProps>(function UiDatePicker({
   value,
   defaultValue = null,
   onValueChange,
@@ -186,22 +179,31 @@ export function UiDatePicker({
   invalid = false,
   error,
   disabled = false,
-  placeholder = '请选择日期',
+  placeholder,
   id,
   name,
   min,
   max,
   className,
   onChange,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid
-}: UiDatePickerProps) {
+}, forwardedRef) {
   const autoId = useId();
   const pickerId = id ?? `ui-date-picker-${autoId}`;
   const calendarId = `${pickerId}-calendar`;
   const titleId = `${calendarId}-title`;
   const errorId = `${pickerId}-error`;
-  const [open, setOpen] = useState(false);
+  const { strings } = useLocale();
+  const resolvedPlaceholder = placeholder ?? strings.datePlaceholder;
+  const [open, setOpen] = useControllableState<boolean>({
+    value: openProp,
+    defaultValue: defaultOpen,
+    onChange: onOpenChange
+  });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const calendarRef = useRef<HTMLDivElement | null>(null);
 
@@ -264,8 +266,10 @@ export function UiDatePicker({
     (node: HTMLButtonElement | null) => {
       triggerRef.current = node;
       refs.setReference(node);
+      if (typeof forwardedRef === 'function') forwardedRef(node);
+      else if (forwardedRef) (forwardedRef as { current: HTMLButtonElement | null }).current = node;
     },
-    [refs]
+    [refs, forwardedRef]
   );
   const setCalendarRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -368,11 +372,11 @@ export function UiDatePicker({
     if (isDayOutsideRange(date, mode, min, max)) return;
     setViewDate(startOfMonth(date));
     window.setTimeout(() => {
-      calendarRef.current
-        ?.querySelector<HTMLButtonElement>(
-          `[data-date="${formatDate(date.getTime(), 'date')}"]`
-        )
-        ?.focus();
+      const day = calendarRef.current?.querySelector<HTMLButtonElement>(
+        `[data-date="${formatDate(date.getTime(), 'date')}"]`
+      );
+      day?.focus();
+      scrollIntoViewIfNeeded(day);
     }, 0);
   };
 
@@ -414,9 +418,11 @@ export function UiDatePicker({
     if (isOutsideRange(date.getTime(), mode, min, max)) return;
     setViewDate(startOfMonth(date));
     window.setTimeout(() => {
-      calendarRef.current
-        ?.querySelector<HTMLButtonElement>(`[data-month="${date.getMonth()}"]`)
-        ?.focus();
+      const month = calendarRef.current?.querySelector<HTMLButtonElement>(
+        `[data-month="${date.getMonth()}"]`
+      );
+      month?.focus();
+      scrollIntoViewIfNeeded(month);
     }, 0);
   };
 
@@ -507,8 +513,11 @@ export function UiDatePicker({
     disabled || isDayOutsideRange(draftDate, 'datetime', min, max);
   const calendarTitle =
     mode === 'month'
-      ? `${viewDate.getFullYear()}年`
-      : `${viewDate.getFullYear()}年${viewDate.getMonth() + 1}月`;
+      ? formatString(strings.year, { year: viewDate.getFullYear() })
+      : formatString(strings.yearMonth, {
+          year: viewDate.getFullYear(),
+          month: viewDate.getMonth() + 1
+        });
 
   return (
     <div
@@ -560,7 +569,7 @@ export function UiDatePicker({
             !displayValue && 'ui-date-picker__value--placeholder ui-select__value--placeholder'
           )}
         >
-          {displayValue || placeholder}
+          {displayValue || resolvedPlaceholder}
         </span>
         <ChevronDown
           className="ui-select__caret"
@@ -593,7 +602,7 @@ export function UiDatePicker({
               <button
                 type="button"
                 className="ui-icon-button"
-                aria-label={mode === 'month' ? '上一年' : '上个月'}
+                aria-label={mode === 'month' ? strings.previousYear : strings.previousMonth}
                 onClick={() => moveView(mode === 'month' ? -12 : -1)}
               >
                 <ChevronLeft size={16} aria-hidden="true" />
@@ -604,7 +613,7 @@ export function UiDatePicker({
               <button
                 type="button"
                 className="ui-icon-button"
-                aria-label={mode === 'month' ? '下一年' : '下个月'}
+                aria-label={mode === 'month' ? strings.nextYear : strings.nextMonth}
                 onClick={() => moveView(mode === 'month' ? 12 : 1)}
               >
                 <ChevronRight size={16} aria-hidden="true" />
@@ -615,7 +624,7 @@ export function UiDatePicker({
                 className="ui-date-picker__grid"
                 style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}
               >
-                {MONTHS.map((label, month) => {
+                {strings.months.map((label, month) => {
                   const candidate = new Date(viewDate.getFullYear(), month, 1);
                   const selected =
                     selectedDate !== null && isSameMonth(candidate, selectedDate);
@@ -626,7 +635,10 @@ export function UiDatePicker({
                     <button
                       key={month}
                       type="button"
-                      aria-label={`${viewDate.getFullYear()}年${month + 1}月`}
+                      aria-label={formatString(strings.monthCell, {
+                        year: viewDate.getFullYear(),
+                        month: month + 1
+                      })}
                       aria-pressed={selected}
                       disabled={dayDisabled}
                       data-month={month}
@@ -647,7 +659,7 @@ export function UiDatePicker({
             ) : (
               <>
                 <div className="ui-date-picker__grid">
-                  {WEEKDAYS.map((weekday) => (
+                  {strings.weekdays.map((weekday) => (
                     <span
                       key={weekday}
                       className="ui-date-picker__weekday"
@@ -712,10 +724,10 @@ export function UiDatePicker({
                         minWidth: 0
                       }}
                     >
-                      <span>时间</span>
+                      <span>{strings.timeLabel}</span>
                       <input
                         type="time"
-                        aria-label="时间"
+                        aria-label={strings.timeLabel}
                         className="ui-input"
                         step={60}
                         value={formatTime(draftDate)}
@@ -730,7 +742,7 @@ export function UiDatePicker({
                       className="ui-button ui-button--secondary ui-button--small"
                       onClick={() => closeCalendar(true)}
                     >
-                      完成
+                      {strings.done}
                     </button>
                   </div>
                 ) : null}
@@ -741,6 +753,6 @@ export function UiDatePicker({
       ) : null}
     </div>
   );
-}
+});
 
 export default UiDatePicker;

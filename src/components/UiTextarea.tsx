@@ -1,11 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useEffect, useId, useLayoutEffect } from 'react';
 import type {
   ChangeEvent,
   CSSProperties,
   KeyboardEventHandler,
   TextareaHTMLAttributes
 } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
 
 export type UiTextareaSize = 'small' | 'default' | 'large';
 export type UiTextareaResize = 'none' | 'vertical' | 'both';
@@ -15,6 +15,8 @@ export interface UiTextareaProps
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: string) => void;
   size?: UiTextareaSize;
   invalid?: boolean;
   error?: string;
@@ -31,12 +33,13 @@ function mergeIds(...values: Array<string | undefined>) {
   return Array.from(new Set(values.filter((value): value is string => Boolean(value)))).join(' ') || undefined;
 }
 
-export function UiTextarea({
+export const UiTextarea = forwardRef<HTMLTextAreaElement, UiTextareaProps>(function UiTextarea({
   id,
   className,
   value,
   defaultValue,
   onValueChange,
+  onChange,
   size = 'default',
   invalid = false,
   error,
@@ -53,14 +56,15 @@ export function UiTextarea({
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
   ...rest
-}: UiTextareaProps) {
+}, forwardedRef) {
   const generatedId = useId();
   const textareaId = id ?? generatedId;
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [textareaRef, internalRef] = useForkRef<HTMLTextAreaElement>(forwardedRef);
+  const handleValueChange = useChangeAlias<string>(onValueChange, onChange);
   const [displayValue, setDisplayValue] = useControllableState<string>({
     value,
     defaultValue: defaultValue ?? '',
-    onChange: onValueChange
+    onChange: handleValueChange
   });
   const hasError = Boolean(error);
   const isInvalid = invalid || hasError;
@@ -69,7 +73,7 @@ export function UiTextarea({
   const styleHeight = style?.height;
 
   useIsomorphicLayoutEffect(() => {
-    const element = textareaRef.current;
+    const element = internalRef.current;
     if (!element || !autoResize) return;
 
     element.style.height = 'auto';
@@ -152,6 +156,6 @@ export function UiTextarea({
       ) : null}
     </div>
   );
-}
+});
 
 export default UiTextarea;

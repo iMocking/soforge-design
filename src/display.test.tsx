@@ -108,6 +108,18 @@ describe('display and feedback components', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses a click handler on a non-interactive card', () => {
+    const onClick = vi.fn();
+    // P0-3「接受但不生效」class: `onClick` only exists next to `interactive`, so this is a
+    // compile error — tsc flags an unused @ts-expect-error if the type ever loosens again.
+    // @ts-expect-error UiCardProps offers onClick only with interactive: true
+    render(<UiCard onClick={onClick}>资产</UiCard>);
+
+    fireEvent.click(screen.getByText('资产'));
+    expect(onClick).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('keeps controlled tag visibility and blocks disabled closing', () => {
     const onVisibleChange = vi.fn();
     const onClose = vi.fn();

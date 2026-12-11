@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils.js';
 
 export interface UiStepItem {
@@ -9,15 +9,16 @@ export interface UiStepItem {
 
 export type UiStepStatus = 'complete' | 'current' | 'pending';
 
-export interface UiStepsProps {
+/** 属性透传到根 `ol`。`children` 被占用：步骤由 `items` 渲染。 */
+export interface UiStepsProps extends Omit<HTMLAttributes<HTMLOListElement>, 'children'> {
   items: UiStepItem[];
   current?: number;
   className?: string;
 }
 
-export function UiSteps({ items, current = 1, className }: UiStepsProps) {
+export function UiSteps({ items, current = 1, className, ...rest }: UiStepsProps) {
   return (
-    <ol className={cx('ui-steps', className)}>
+    <ol {...rest} className={cx('ui-steps', className)}>
       {items.map((item, index) => {
         const step = index + 1;
         const status: UiStepStatus = step < current ? 'complete' : step === current ? 'current' : 'pending';

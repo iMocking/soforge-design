@@ -1,6 +1,6 @@
 @import './tokens.css';
 
-:root {
+html[data-ui-theme] {
   font-family: var(--ui-font-body);
   color: var(--ui-color-text);
   background: var(--ui-color-bg-page);
@@ -1699,7 +1699,7 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
   padding: 0 4px;
   border-radius: 999px;
   background: var(--ui-color-danger);
-  color: #fff;
+  color: var(--ui-color-on-overlay);
   font-size: 9px;
   line-height: 15px;
   text-align: center;
@@ -1729,9 +1729,22 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: var(--ui-color-overlay);
   color: var(--ui-color-text);
-  animation: ui-fade-in 160ms ease;
+}
+
+.ui-modal-overlay {
+  /* 与抽屉同一套 data-state 驱动的过渡：入场从收起态起算，退场留在 DOM 里播完再卸载 */
+  background: transparent;
+  transition: background-color var(--ui-overlay-duration) ease;
+}
+
+.ui-modal-overlay[data-state='open'] {
+  background-color: var(--ui-color-overlay);
+}
+
+/* 收起态（含退场动画期间）不接受点击，避免重复触发关闭 */
+.ui-modal-overlay[data-state='closed'] {
+  pointer-events: none;
 }
 
 .ui-modal {
@@ -1744,7 +1757,17 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
   background: var(--ui-color-bg-surface);
   box-shadow: 0 24px 64px rgb(0 0 0 / 38%);
   overflow: hidden;
-  animation: ui-modal-in 180ms ease;
+  opacity: 0;
+  transform: translateY(8px) scale(.98);
+  transition:
+    opacity var(--ui-overlay-duration) ease,
+    transform var(--ui-overlay-duration) cubic-bezier(0.4, 0, 1, 1);
+}
+
+.ui-modal-overlay[data-state='open'] > .ui-modal {
+  opacity: 1;
+  transform: none;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ui-modal--small {
@@ -1813,8 +1836,7 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
   /* 遮罩只用背景色过渡，不做整体淡入：抽屉面板在遮罩内部，
      遮罩若动 opacity，面板会跟着半透明、透出页面内容 */
   background: transparent;
-  animation: none;
-  transition: background-color var(--ui-drawer-duration) ease;
+  transition: background-color var(--ui-overlay-duration) ease;
 }
 
 .ui-drawer-overlay[data-state='open'] {
@@ -1835,7 +1857,7 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
   background: var(--ui-color-bg-surface);
   box-shadow: -16px 0 48px rgb(0 0 0 / 28%);
   transform: translateX(100%);
-  transition: transform var(--ui-drawer-duration) cubic-bezier(0.4, 0, 1, 1);
+  transition: transform var(--ui-overlay-duration) cubic-bezier(0.4, 0, 1, 1);
 }
 
 .ui-drawer-overlay[data-state='open'] > .ui-drawer {
@@ -1943,16 +1965,6 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
 @keyframes ui-skeleton {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-@keyframes ui-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes ui-modal-in {
-  from { opacity: 0; transform: translateY(8px) scale(.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes ui-message-in {
@@ -2309,16 +2321,16 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
 
 .ui-space {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--ui-space-gap, 8px);
   max-width: 100%;
 }
 
 .ui-space--small {
-  gap: 4px;
+  --ui-space-gap: 4px;
 }
 
 .ui-space--large {
-  gap: 16px;
+  --ui-space-gap: 16px;
 }
 
 .ui-space--vertical {
@@ -3330,7 +3342,6 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
 }
 
 @media (pointer: coarse), (max-width: 640px) {
-  :root,
   html[data-ui-theme] body {
     font-size: 14px;
   }
@@ -3473,7 +3484,13 @@ html[data-theme-style='daylight'] .ui-tab[aria-selected='true'] {
   .ui-radio__control::after,
   .ui-menu__arrow,
   .ui-collapse__arrow,
-  .ui-segmented__option {
+  .ui-segmented__option,
+  .ui-control,
+  .ui-textarea,
+  .ui-select__caret,
+  .ui-switch__track,
+  .ui-switch__thumb,
+  .ui-card {
     animation: none !important;
     transition: none !important;
   }

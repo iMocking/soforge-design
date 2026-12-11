@@ -1,10 +1,17 @@
 import { BLACK, WHITE, isColor, mixColors, parseColor, readableTextColor, toCssColor } from './color.js';
+import { PRESET_TOKENS } from './preset-tokens.js';
 import type { UiTheme, UiThemeMode } from './theme.js';
 
 export const PRESET_THEMES = ['ironcore', 'nexus', 'daylight'] as const;
 
 /** Preset names keep their autocomplete; registered custom names are still accepted. */
 export type UiThemeName = UiTheme | (string & {});
+
+export const PRESET_MODES: Record<UiTheme, UiThemeMode> = {
+  ironcore: 'dark',
+  nexus: 'dark',
+  daylight: 'light'
+};
 
 export interface UiThemeColors {
   primary?: string;
@@ -103,12 +110,41 @@ export function createTheme(input: UiThemeInput): UiThemeDefinition {
 }
 
 /**
+ * Full `--ui-*` map of a bundled preset, generated from tokens.css and DOM-free, so it
+ * serves SSR injection, canvas or chart palettes and native bridges. `daylight` is
+ * light-only, matching the theme resolution in `ThemeProvider`.
+ */
+export function getPresetVars(theme: UiThemeName, mode?: UiThemeMode): UiRawTokens {
+  if (!isPresetName(theme)) {
+    throw new Error(
+      `getPresetVars: "${String(theme)}" is not a bundled preset (${PRESET_THEMES.join(', ')}); pass a createTheme definition to resolveThemeVars for custom themes`
+    );
+  }
+  if (mode !== undefined && mode !== 'dark' && mode !== 'light') {
+    throw new Error(`getPresetVars: mode must be "dark" or "light", got "${String(mode)}"`);
+  }
+  const resolved: UiThemeMode = theme === 'daylight' ? 'light' : mode ?? PRESET_MODES[theme];
+  return { ...PRESET_TOKENS[`${theme}:${resolved}`] };
+}
+
+/**
+ * Two shapes on purpose:
+ * - a preset name returns that skin's complete `--ui-*` map (see `getPresetVars`);
+ * - a `createTheme` definition returns only the **derived overrides**, which is what
+ *   `ThemeProvider` writes inline onto the document element; the untouched remainder
+ *   keeps coming from the `extends` preset block in tokens.css.
+ *
  * Values are written onto the document element as inline custom properties, which
  * outrank the preset blocks in tokens.css without rewriting them.
  */
-export function resolveThemeVars(def: UiThemeDefinition): UiRawTokens {
+export function resolveThemeVars(
+  input: UiThemeName | UiThemeDefinition,
+  mode?: UiThemeMode
+): UiRawTokens {
+  if (typeof input === 'string') return getPresetVars(input, mode);
+
   const vars: UiRawTokens = {};
-  const { colors } = def;
+  const { colors } = input;
 
   if (colors.primary) {
     const primary = parseColor(colors.primary);
@@ -134,7 +170,7 @@ export function resolveThemeVars(def: UiThemeDefinition): UiRawTokens {
   if (colors.danger) vars['--ui-color-danger'] = colors.danger;
   if (colors.info) vars['--ui-color-info'] = colors.info;
 
-  return { ...vars, ...def.tokens };
+  return { ...vars, ...input.tokens };
 }
 
 export function findTheme(

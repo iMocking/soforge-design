@@ -4,13 +4,19 @@ import {
   isValidElement,
   useEffect,
   useId,
-  useRef,
-  useState
+  useRef
 } from 'react';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import { Check } from 'lucide-react';
-import { cx, Portal } from '../utils.js';
+import {
+  cx,
+  Portal,
+  scrollIntoViewIfNeeded,
+  useChangeAlias,
+  useControllableState
+} from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export interface UiDropdownItem {
   key: string;
@@ -37,13 +43,28 @@ export type UiDropdownPlacement =
   | 'right-start'
   | 'right-end';
 
-export interface UiDropdownProps {
+/**
+ * 根节点是浮层触发器的包裹层，库内已占用点击/键盘/悬停事件（开合与 hover 触发），
+ * 因此这些键 `Omit` 掉；`data-*`、`id`、`aria-*`、样式与其余原生事件透传到根节点。
+ */
+export interface UiDropdownProps
+  extends Omit<
+    HTMLAttributes<HTMLDivElement>,
+    'children' | 'onClick' | 'onKeyDown' | 'onMouseEnter' | 'onMouseLeave' | 'onSelect'
+  > {
   items: UiDropdownItem[];
   value?: string;
   onSelect?: (item: UiDropdownItem) => void;
+  /** Alias of `onSelect`; both fire once per choice. */
+  onValueChange?: (item: UiDropdownItem) => void;
   placement?: UiDropdownPlacement;
   trigger?: 'click' | 'hover';
   disabled?: boolean;
+  /** Controlled panel state; pair with `onOpenChange`. */
+  open?: boolean;
+  /** Initial panel state for uncontrolled use. */
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   label?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -64,15 +85,26 @@ export function UiDropdown({
   items,
   value,
   onSelect,
+  onValueChange,
   placement = 'bottom-start',
   trigger = 'click',
   disabled = false,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   label,
   children,
-  className
+  className,
+  ...rest
 }: UiDropdownProps) {
   const menuId = useId();
-  const [open, setOpen] = useState(false);
+  const { strings } = useLocale();
+  const handleSelect = useChangeAlias<UiDropdownItem>(onSelect, onValueChange);
+  const [open, setOpen] = useControllableState<boolean>({
+    value: openProp,
+    defaultValue: defaultOpen,
+    onChange: onOpenChange
+  });
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -89,7 +121,7 @@ export function UiDropdown({
       ? label
       : typeof children === 'string'
         ? children
-        : '菜单';
+        : strings.menu;
 
   const { refs, floatingStyles } = useFloating({
     open,
@@ -135,7 +167,7 @@ export function UiDropdown({
 
   function choose(item: UiDropdownItem) {
     if (item.disabled || item.divider) return;
-    onSelect?.(item);
+    handleSelect(item);
     closeMenu(true);
   }
 
@@ -193,7 +225,10 @@ export function UiDropdown({
     }
 
     const target = enabledItems[nextIndex];
-    if (target) itemRefs.current[target.index]?.focus();
+    if (target) {
+      itemRefs.current[target.index]?.focus();
+      scrollIntoViewIfNeeded(itemRefs.current[target.index]);
+    }
   }
 
   useEffect(() => {
@@ -254,7 +289,7 @@ export function UiDropdown({
         disabled={isDisabled}
         {...triggerA11yProps}
       >
-        {label ?? '菜单'}
+        {label ?? strings.menu}
       </button>
     );
   }
@@ -262,6 +297,7 @@ export function UiDropdown({
   return (
     <>
       <div
+        {...rest}
         ref={(element) => {
           triggerRef.current = element;
           refs.setReference(element);

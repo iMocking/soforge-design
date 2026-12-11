@@ -1,12 +1,14 @@
-import { useEffect, useId, useRef } from 'react';
+import { forwardRef, useEffect, useId } from 'react';
 import type { ChangeEvent, InputHTMLAttributes, ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
 
 export interface UiCheckboxProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'checked' | 'defaultChecked' | 'onChange' | 'type'> {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
+  /** Alias of `onCheckedChange`; both fire once per change. */
+  onChange?: (checked: boolean) => void;
   indeterminate?: boolean;
   disabled?: boolean;
   label?: ReactNode;
@@ -17,33 +19,35 @@ function hasContent(value: ReactNode) {
   return value !== undefined && value !== null && value !== false && value !== '';
 }
 
-export function UiCheckbox({
+export const UiCheckbox = forwardRef<HTMLInputElement, UiCheckboxProps>(function UiCheckbox({
   id,
   className,
   checked,
   defaultChecked = false,
   onCheckedChange,
+  onChange,
   indeterminate = false,
   disabled = false,
   label,
   description,
   children,
   ...rest
-}: UiCheckboxProps) {
+}, forwardedRef) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [inputRef, internalRef] = useForkRef<HTMLInputElement>(forwardedRef);
+  const handleCheckedChange = useChangeAlias<boolean>(onCheckedChange, onChange);
   const [isChecked, setIsChecked] = useControllableState<boolean>({
     value: checked,
     defaultValue: defaultChecked,
-    onChange: onCheckedChange
+    onChange: handleCheckedChange
   });
   const visibleLabel = children ?? label;
   const showBody = hasContent(visibleLabel) || hasContent(description);
 
   useEffect(() => {
-    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
-  }, [checked, defaultChecked, indeterminate, isChecked]);
+    if (internalRef.current) internalRef.current.indeterminate = indeterminate;
+  }, [checked, defaultChecked, indeterminate, isChecked, internalRef]);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     setIsChecked(event.currentTarget.checked);
@@ -81,6 +85,6 @@ export function UiCheckbox({
       ) : null}
     </label>
   );
-}
+});
 
 export default UiCheckbox;

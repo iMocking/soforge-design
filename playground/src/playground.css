@@ -95,6 +95,62 @@
   cursor: not-allowed;
 }
 
+.playground__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.playground__brand-color {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 9px 0 3px;
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-color-bg-surface);
+  cursor: pointer;
+}
+
+.playground__brand-color input[type='color'] {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-small);
+  background: transparent;
+  cursor: pointer;
+}
+
+.playground__brand-color input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.playground__brand-color input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--ui-radius-small);
+}
+
+.playground__brand-color span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.playground__brand-color b {
+  color: var(--ui-color-text-tertiary);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.playground__brand-color code {
+  color: var(--ui-color-primary);
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+
 .playground__main {
   width: min(1180px, calc(100% - 48px));
   margin: 0 auto;

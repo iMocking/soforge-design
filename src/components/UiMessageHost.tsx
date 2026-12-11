@@ -1,8 +1,9 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { AlertTriangle, CheckCircle, Info, X, XCircle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cx, Portal } from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export type UiMessageType = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
@@ -144,12 +145,21 @@ export function useMessage() {
   return useContext(MessageContext) ?? message;
 }
 
-export function UiMessageHost() {
+/** 属性透传到宿主容器 `div.ui-message-host`。`children` 被占用：队列内容由 `message` 驱动。 */
+export type UiMessageHostProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
+
+export function UiMessageHost({ className, ...rest }: UiMessageHostProps = {}) {
+  const { strings } = useLocale();
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   return (
     <Portal>
-      <div className="ui-message-host" aria-live="polite" aria-atomic="false">
+      <div
+        {...rest}
+        className={cx('ui-message-host', className)}
+        aria-live="polite"
+        aria-atomic="false"
+      >
         {items.map((item) => {
           if (item.closed) return null;
 
@@ -183,7 +193,7 @@ export function UiMessageHost() {
               <button
                 type="button"
                 className="ui-icon-button ui-message__close"
-                aria-label="关闭通知"
+                aria-label={strings.closeNotification}
                 onClick={() => message.close(item.key)}
               >
                 <X size={14} aria-hidden="true" />

@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode, SyntheticEvent } from 'react';
+import type {
+  CSSProperties,
+  HTMLAttributes,
+  ReactNode,
+  SyntheticEvent
+} from 'react';
 import { cx } from '../utils.js';
+import { useLocale } from '../locale.js';
+import type { UiLocaleStrings } from '../locale.js';
 
 export type UiAvatarSize = 'small' | 'default' | 'large' | number;
 export type UiAvatarShape = 'circle' | 'square' | 'rounded';
 export type UiAvatarStatus = 'online' | 'away' | 'busy' | 'offline';
 
-export interface UiAvatarProps {
+/** 属性透传到根 `span`。`children` 被占用：头像内容由 `src` / `fallback` / `icon` 决定。 */
+export interface UiAvatarProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   src?: string;
   alt?: string;
   fallback?: ReactNode;
@@ -19,12 +27,14 @@ export interface UiAvatarProps {
   onError?: (event: SyntheticEvent<HTMLImageElement>) => void;
 }
 
-const STATUS_LABELS: Record<UiAvatarStatus, string> = {
-  online: '在线',
-  away: '离开',
-  busy: '忙碌',
-  offline: '离线'
-};
+function statusLabelFor(status: UiAvatarStatus, strings: UiLocaleStrings): string {
+  return {
+    online: strings.statusOnline,
+    away: strings.statusAway,
+    busy: strings.statusBusy,
+    offline: strings.statusOffline
+  }[status];
+}
 
 function getInitials(name?: string) {
   const words = name?.trim().split(/\s+/).filter(Boolean) ?? [];
@@ -45,8 +55,10 @@ export function UiAvatar({
   status,
   statusLabel,
   className,
-  onError
+  onError,
+  ...rest
 }: UiAvatarProps) {
+  const { strings } = useLocale();
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const reportedFailureSrc = useRef<string | null>(null);
   const showImage = Boolean(src) && failedSrc !== src;
@@ -56,15 +68,16 @@ export function UiAvatar({
   const customSize =
     typeof size === 'number' && Number.isFinite(size) ? `${size}px` : undefined;
   const style = customSize
-    ? ({ '--ui-avatar-size': customSize } as CSSProperties)
-    : undefined;
+    ? ({ ...rest.style, '--ui-avatar-size': customSize } as CSSProperties)
+    : rest.style;
   const fallbackText =
     (typeof fallback === 'string' || typeof fallback === 'number') &&
     String(fallback).trim()
       ? String(fallback).trim()
       : undefined;
-  const accessibleName = alt?.trim() || fallbackText || '用户头像';
+  const accessibleName = alt?.trim() || fallbackText || strings.avatarFallback;
   const fallbackContent = fallback ?? icon ?? getInitials(alt);
+  const resolvedStatusLabel = statusLabel ?? (status ? statusLabelFor(status, strings) : undefined);
 
   function handleError(event: SyntheticEvent<HTMLImageElement>) {
     if (!src || reportedFailureSrc.current === src) return;
@@ -75,6 +88,7 @@ export function UiAvatar({
 
   return (
     <span
+      {...rest}
       className={cx(
         'ui-avatar',
         `ui-avatar--${shape}`,
@@ -103,8 +117,8 @@ export function UiAvatar({
         <span
           className={cx('ui-avatar__status', `ui-avatar__status--${status}`)}
           role="status"
-          aria-label={statusLabel ?? STATUS_LABELS[status]}
-          title={statusLabel ?? STATUS_LABELS[status]}
+          aria-label={resolvedStatusLabel}
+          title={resolvedStatusLabel}
         />
       )}
     </span>

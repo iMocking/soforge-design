@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils.js';
+import type { UiSemanticTone } from '../utils.js';
 
-export type UiTimelineTone = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+export type UiTimelineTone = UiSemanticTone;
 export type UiTimelineMode = 'left' | 'right' | 'alternate';
 
 export interface UiTimelineItem {
@@ -14,7 +15,8 @@ export interface UiTimelineItem {
   onClick?: () => void;
 }
 
-export interface UiTimelineProps {
+/** 属性透传到根 `ol`。`children` 被占用：条目由 `items` / `pending` 渲染。 */
+export interface UiTimelineProps extends Omit<HTMLAttributes<HTMLOListElement>, 'children'> {
   items: readonly UiTimelineItem[];
   mode?: UiTimelineMode;
   reverse?: boolean;
@@ -31,7 +33,8 @@ export function UiTimeline({
   mode = 'left',
   reverse = false,
   pending,
-  className
+  className,
+  ...rest
 }: UiTimelineProps) {
   const visibleItems = reverse ? [...items].reverse() : items;
 
@@ -55,6 +58,7 @@ export function UiTimeline({
 
   return (
     <ol
+      {...rest}
       className={cx('ui-timeline', `ui-timeline--${mode}`, reverse && 'ui-timeline--reverse', className)}
     >
       {visibleItems.map((item) => (

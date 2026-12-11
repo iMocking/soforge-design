@@ -1,5 +1,4 @@
 :root {
-  color-scheme: dark;
   --ui-color-primary: #f0a030;
   --ui-color-primary-light: #f5be6a;
   --ui-color-primary-hover: #c07820;
@@ -18,12 +17,12 @@
   --ui-color-text-tertiary: #8a8478;
   --ui-color-border: #444040;
   --ui-color-focus: #f0a030;
-  --ui-color-success: #27ae60;
+  --ui-color-success: #2ecc71;
   --ui-color-warning: #f39c12;
-  --ui-color-danger: #c0392b;
+  --ui-color-danger: #ff8f8f;
   --ui-color-info: #f0a030;
   --ui-color-overlay: rgb(10 10 10 / 72%);
-  --ui-color-on-overlay: #fff;
+  --ui-color-on-overlay: #1a1a1a;
   --ui-radius-control: 4px;
   --ui-radius-card: 6px;
   --ui-radius-dialog: 10px;
@@ -37,21 +36,20 @@
   --ui-shadow-popover: 0 12px 32px rgb(0 0 0 / 28%);
   --ui-font-body: "HarmonyOS Sans SC", "Noto Sans SC", "Rajdhani", "Segoe UI", sans-serif;
   --ui-font-display: "Rajdhani", "Oswald", "Impact", sans-serif;
-  --ui-decoration: rivet;
   --ui-color-hover-overlay: color-mix(in srgb, var(--ui-color-text) 6%, transparent);
-  --ui-color-pressed-overlay: color-mix(in srgb, var(--ui-color-text) 10%, transparent);
   --ui-color-disabled-bg: color-mix(in srgb, var(--ui-color-bg-muted) 45%, var(--ui-color-bg-surface));
   --ui-color-disabled-text: color-mix(in srgb, var(--ui-color-text-secondary) 55%, var(--ui-color-bg-surface));
   --ui-focus-ring: 0 0 0 2px var(--ui-color-bg-page), 0 0 0 4px var(--ui-color-focus);
   --ui-control-height: 34px;
   --ui-control-height-small: 28px;
   --ui-control-height-large: 40px;
+  --ui-space-gap: 8px;
   --ui-touch-target: 44px;
   --ui-font-size: 12.5px;
   --ui-z-dropdown: 60;
   --ui-z-modal: 80;
   --ui-z-message: 100;
-  --ui-drawer-duration: 240ms;
+  --ui-overlay-duration: 240ms;
 }
 
 html[data-theme-style="nexus"] {
@@ -76,10 +74,10 @@ html[data-theme-style="nexus"] {
   --ui-color-focus: #00f0ff;
   --ui-color-success: #22c55e;
   --ui-color-warning: #f59e0b;
-  --ui-color-danger: #ef4444;
+  --ui-color-danger: #f87171;
   --ui-color-info: #00f0ff;
   --ui-color-overlay: rgb(0 0 0 / 62%);
-  --ui-color-on-overlay: #fff;
+  --ui-color-on-overlay: #0a0a14;
   --ui-radius-control: 6px;
   --ui-radius-card: 10px;
   --ui-radius-dialog: 16px;
@@ -92,16 +90,15 @@ html[data-theme-style="nexus"] {
   --ui-shadow-button-hover: 0 0 20px color-mix(in srgb, var(--ui-color-primary) 35%, transparent), 0 0 40px color-mix(in srgb, var(--ui-color-primary) 10%, transparent);
   --ui-font-body: "HarmonyOS Sans SC", "Rajdhani", "Share Tech Mono", "Segoe UI", sans-serif;
   --ui-font-display: "Orbitron", "Rajdhani", monospace;
-  --ui-decoration: hud;
   --ui-focus-ring: 0 0 0 2px var(--ui-color-bg-page), 0 0 0 4px var(--ui-color-focus), 0 0 12px color-mix(in srgb, var(--ui-color-primary) 25%, transparent);
 }
 
 html[data-theme-style="daylight"] {
   color-scheme: light;
-  --ui-color-primary: #0e7490;
+  --ui-color-primary: #155e75;
   --ui-color-primary-light: #22a6c3;
-  --ui-color-primary-hover: #0b5c73;
-  --ui-color-primary-active: #084c60;
+  --ui-color-primary-hover: #114e62;
+  --ui-color-primary-active: #0e4153;
   --ui-color-on-primary: #fff;
   --ui-color-secondary: #c2186a;
   --ui-color-on-secondary: #fff;
@@ -115,11 +112,11 @@ html[data-theme-style="daylight"] {
   --ui-color-text-secondary: #5b6b7c;
   --ui-color-text-tertiary: #5b6b7c;
   --ui-color-border: #d8e1eb;
-  --ui-color-focus: #0e7490;
-  --ui-color-success: #15803d;
-  --ui-color-warning: #b45309;
-  --ui-color-danger: #dc2626;
-  --ui-color-info: #0e7490;
+  --ui-color-focus: #155e75;
+  --ui-color-success: #166534;
+  --ui-color-warning: #92400e;
+  --ui-color-danger: #991b1b;
+  --ui-color-info: #155e75;
   --ui-color-overlay: rgb(23 32 43 / 40%);
   --ui-color-on-overlay: #fff;
   --ui-radius-control: 8px;
@@ -135,16 +132,18 @@ html[data-theme-style="daylight"] {
   --ui-shadow-popover: 0 12px 30px rgb(15 23 42 / 12%);
   --ui-font-body: "HarmonyOS Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --ui-font-display: "Rajdhani", "HarmonyOS Sans SC", sans-serif;
-  --ui-decoration: none;
   --ui-focus-ring: 0 0 0 2px var(--ui-color-bg-surface), 0 0 0 4px var(--ui-color-focus);
 }
 
 html[data-theme-style="ironcore"][data-theme-mode="light"] {
   color-scheme: light;
-  --ui-color-primary: #985600;
-  --ui-color-primary-light: color-mix(in srgb, var(--ui-color-primary) 78%, white);
-  --ui-color-primary-hover: #7d4600;
-  --ui-color-primary-active: #683a00;
+  --ui-color-primary: #854d0e;
+  /* 84% 而非 78%：`--ui-color-primary-light` 唯一的消费者是 ironcore 主按钮渐变的 0% 停点
+     （`src/styles/styles.css:238`），那里 `--ui-color-on-primary`（白）压在混合色上，78% 时极值只有 4.14。
+     下面 nexus/light 用同一比例，避免两套 light 皮肤走岔。 */
+  --ui-color-primary-light: color-mix(in srgb, var(--ui-color-primary) 84%, white);
+  --ui-color-primary-hover: #6d3f0b;
+  --ui-color-primary-active: #5b3409;
   --ui-color-on-primary: #fff;
   --ui-color-secondary: #0f766e;
   --ui-color-on-secondary: #fff;
@@ -158,9 +157,13 @@ html[data-theme-style="ironcore"][data-theme-mode="light"] {
   --ui-color-text-secondary: #52616b;
   --ui-color-text-tertiary: #687782;
   --ui-color-border: #bcc5cc;
-  --ui-color-focus: #985600;
+  --ui-color-focus: #854d0e;
+  --ui-color-success: #166534;
+  --ui-color-warning: #92400e;
+  --ui-color-danger: #991b1b;
   --ui-color-overlay: rgb(31 41 51 / 48%);
-  --ui-color-info: #985600;
+  --ui-color-info: #854d0e;
+  --ui-color-on-overlay: #fff;
   --ui-shadow-card: inset 0 2px 8px rgb(15 23 42 / 7%);
   --ui-shadow-card-hover: inset 0 2px 8px rgb(15 23 42 / 7%), 0 0 12px color-mix(in srgb, var(--ui-color-primary) 12%, transparent);
   --ui-shadow-button: 0 2px 6px rgb(15 23 42 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
@@ -170,10 +173,10 @@ html[data-theme-style="ironcore"][data-theme-mode="light"] {
 
 html[data-theme-style="nexus"][data-theme-mode="light"] {
   color-scheme: light;
-  --ui-color-primary: #007a86;
-  --ui-color-primary-light: color-mix(in srgb, var(--ui-color-primary) 78%, white);
-  --ui-color-primary-hover: #00646e;
-  --ui-color-primary-active: #00515a;
+  --ui-color-primary: #005b66;
+  --ui-color-primary-light: color-mix(in srgb, var(--ui-color-primary) 84%, white);
+  --ui-color-primary-hover: #004a54;
+  --ui-color-primary-active: #003d46;
   --ui-color-on-primary: #fff;
   --ui-color-secondary: #a3155b;
   --ui-color-bg-page: #f1f5fa;
@@ -186,9 +189,13 @@ html[data-theme-style="nexus"][data-theme-mode="light"] {
   --ui-color-text-secondary: #46516a;
   --ui-color-text-tertiary: #64708a;
   --ui-color-border: #c9d3e5;
-  --ui-color-focus: #007a86;
+  --ui-color-focus: #005b66;
+  --ui-color-success: #166534;
+  --ui-color-warning: #92400e;
+  --ui-color-danger: #991b1b;
   --ui-color-overlay: rgb(18 24 43 / 45%);
-  --ui-color-info: #007a86;
+  --ui-color-info: #005b66;
+  --ui-color-on-overlay: #fff;
   --ui-shadow-card: none;
   --ui-shadow-card-hover: 0 0 15px color-mix(in srgb, var(--ui-color-primary) 12%, transparent);
   --ui-shadow-button: 0 0 10px color-mix(in srgb, var(--ui-color-primary) 12%, transparent);

@@ -1,0 +1,373 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { contrastRatio, isColor, mixColors, parseColor } from './color.js';
+import { PRESET_TOKENS } from './preset-tokens.js';
+import { createTheme, getPresetVars, resolveThemeVars } from './theme-config.js';
+import type { UiThemeColors, UiRawTokens } from './theme-config.js';
+import type { UiTheme, UiThemeMode } from './theme.js';
+
+/**
+ * P0-5 regression gate. These are the five real palettes the library ships; every
+ * value is read from `PRESET_TOKENS` at runtime so a token edit moves the gate with
+ * it — no hex is re-copied here on purpose.
+ */
+const PALETTES = ['ironcore:dark', 'ironcore:light', 'nexus:dark', 'nexus:light', 'daylight:light'] as const;
+
+/**
+ * Inks styles.css paints with `color:` on a tinted or plain host surface. Not the
+ * three "semantic" tokens only:
+ * - `--ui-color-info`: `.ui-tag--info` (:1113), `.ui-alert--info .ui-alert__icon`
+ *   (:1632), `.ui-message__icon` (:1913), `.ui-result__icon` (:2206);
+ * - `--ui-color-primary`: `.ui-tag--primary` (:1089), `.ui-step[data-status='current']`
+ *   (:1016), `.ui-dropdown__item[aria-checked] .ui-dropdown__check` (:1057),
+ *   `.ui-icon-button:hover` (:201).
+ * `--ui-color-secondary`/`--ui-color-on-secondary` stay out: no `color:` reference
+ * exists for them in styles.css (P1-12).
+ */
+const SEMANTIC_INKS = [
+  '--ui-color-success',
+  '--ui-color-warning',
+  '--ui-color-danger',
+  '--ui-color-info',
+  '--ui-color-primary'
+] as const;
+
+/**
+ * Opaque hosting surfaces a semantic ink can land on. `--ui-color-bg-muted` is
+ * deliberately out of scope: no semantic text is painted on it.
+ */
+const HOST_SURFACES = [
+  '--ui-color-bg-page',
+  '--ui-color-bg-surface',
+  '--ui-color-bg-elevated',
+  '--ui-color-bg-popover'
+] as const;
+
+/**
+ * Tint weights the real consumers use under the same ink: `.ui-tag--*` mixes 12%,
+ * `.ui-button--danger` mixes 14%, 10% is the lighter hover/tag family. 0 is the
+ * untinted surface itself.
+ */
+const TEXT_TINTS = [0, 10, 12, 14] as const;
+const AA_TEXT = 4.5;
+/**
+ * `.ui-button--danger:hover` (styles.css:157) mixes the ink at 24% under the same
+ * ink text. docs/RELEASE-GAPS.md P0-5 adjudicates that pressed state as a
+ * non-text-level surface, so it is gated at 3:1 — deliberately NOT the AA text bar.
+ */
+const PRESS_TINT = 24;
+const AA_NON_TEXT = 3;
+
+type Palette = Record<string, string>;
+
+/**
+ * `color-mix(in srgb, ink N%, transparent)` composited onto an opaque host surface is
+ * the same linear blend as mixColors(ink, surface, N/100) — alpha compositing over an
+ * opaque backdrop collapses to the weighted channel mix.
+ *
+ * `weight` is the share of the ink, i.e. an already-divided `N / 100`. The two call
+ * sites pass `percent / 100` on purpose: an earlier revision divided here as well and
+ * silently measured 0.14% instead of 14%, which made every tinted tier a no-op.
+ */
+function tintedBase(ink: string, surface: string, weight: number) {
+  return mixColors(parseColor(ink), parseColor(surface), weight);
+}
+
+function gate(palette: Palette, inkToken: string, surfaceToken: string, percent: number) {
+  const ink = palette[inkToken];
+  const surface = palette[surfaceToken];
+  const ratio = percent === 0 ? contrastRatio(ink, surface) : contrastRatio(ink, tintedBase(ink, surface, percent / 100));
+  return `${inkToken}(${ink}) on ${surfaceToken}${percent ? `+${percent}% tint` : ''} = ${ratio.toFixed(2)}`;
+}
+
+function lineOf(source: string, index: number) {
+  return source.slice(0, index).split('\n').length;
+}
+
+/**
+ * The AA text gate as one reusable function, so a resolved custom-theme map is measured
+ * by exactly the same pairs as a bundled palette (see the `custom theme` block).
+ */
+function textInkFailures(palette: Palette, label: string) {
+  const failures: string[] = [];
+  for (const ink of SEMANTIC_INKS) {
+    for (const surface of HOST_SURFACES) {
+      for (const percent of TEXT_TINTS) {
+        const ratio =
+          percent === 0
+            ? contrastRatio(palette[ink], palette[surface])
+            : contrastRatio(palette[ink], tintedBase(palette[ink], palette[surface], percent / 100));
+        if (ratio < AA_TEXT) failures.push(`${label}: ${gate(palette, ink, surface, percent)}`);
+      }
+    }
+  }
+  return failures;
+}
+
+/** Nearest declaration start, so we can tell *which* property carries a color literal. */
+function propertyOf(source: string, index: number): string {
+  const boundary = Math.max(
+    source.lastIndexOf(';', index),
+    source.lastIndexOf('{', index),
+    source.lastIndexOf('}', index)
+  );
+  const decl = /([-a-z]+)\s*:\s*[^;{}]*$/i.exec(source.slice(boundary + 1, index));
+  return decl ? decl[1].toLowerCase() : '';
+}
+
+function enclosingSelector(source: string, index: number): string {
+  const open = source.lastIndexOf('{', index);
+  const previous = Math.max(source.lastIndexOf('}', open), source.lastIndexOf('{', open - 1));
+  return source.slice(previous + 1, open).replace(/\s+/g, ' ').trim();
+}
+
+function readStyleRule(source: string, selector: string): string {
+  const start = source.indexOf(selector);
+  expect(start, `missing selector: ${selector}`).toBeGreaterThanOrEqual(0);
+  return source.slice(source.indexOf('{', start) + 1, source.indexOf('}', start));
+}
+
+function atRuleBody(source: string, header: string): string {
+  const start = source.indexOf(header);
+  expect(start, `missing at-rule: ${header}`).toBeGreaterThanOrEqual(0);
+  let i = source.indexOf('{', start) + 1;
+  const from = i;
+  let depth = 1;
+  while (i < source.length && depth > 0) {
+    if (source[i] === '{') depth += 1;
+    else if (source[i] === '}') depth -= 1;
+    i += 1;
+  }
+  return source.slice(from, i - 1);
+}
+
+function stylesSource() {
+  return readFileSync(resolve(process.cwd(), 'src/styles/styles.css'), 'utf8');
+}
+
+function tokensSource() {
+  return readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8');
+}
+
+describe('semantic ink contrast (P0-5 gate)', () => {
+  it('keeps success/warning/danger/info/primary readable on every hosting surface and its own 10/12/14% tint', () => {
+    const failures: string[] = [];
+
+    for (const paletteKey of PALETTES) {
+      failures.push(...textInkFailures(PRESET_TOKENS[paletteKey], paletteKey));
+    }
+
+    // 5 palettes x 5 inks x 4 surfaces x 4 weights = 400 measured pairs.
+    expect(failures).toEqual([]);
+  });
+
+  it('holds the 24% pressed/hover tint at the audit 3:1 non-text bar', () => {
+    const failures: string[] = [];
+
+    for (const paletteKey of PALETTES) {
+      const palette = PRESET_TOKENS[paletteKey];
+      for (const ink of SEMANTIC_INKS) {
+        for (const surface of HOST_SURFACES) {
+          const ratio = contrastRatio(palette[ink], tintedBase(palette[ink], palette[surface], PRESS_TINT / 100));
+          if (ratio < AA_NON_TEXT) failures.push(`${paletteKey}: ${gate(palette, ink, surface, PRESS_TINT)}`);
+        }
+      }
+    }
+
+    // Measured status quo with the tint math fixed: the binding pair is 3.83
+    // (ironcore:dark danger on the 24% tint of bg-popover), then 4.19 (nexus:dark danger)
+    // and 4.23-4.52 on the three light skins — below AA text, above the 3:1 bar the audit
+    // signed off for the pressed surface.
+    expect(failures).toEqual([]);
+  });
+
+  it('keeps the knockout on-overlay ink readable on solid success/danger badges', () => {
+    const failures: string[] = [];
+
+    for (const paletteKey of PALETTES) {
+      const palette = PRESET_TOKENS[paletteKey];
+      for (const solid of ['--ui-color-success', '--ui-color-danger'] as const) {
+        const ratio = contrastRatio(palette['--ui-color-on-overlay'], palette[solid]);
+        if (ratio < AA_TEXT) {
+          failures.push(
+            `${paletteKey}: --ui-color-on-overlay(${palette['--ui-color-on-overlay']}) on ${solid}(${palette[solid]}) = ${ratio.toFixed(2)}`
+          );
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+});
+
+describe('custom theme coverage', () => {
+  /**
+   * A `createTheme` definition resolves to inline custom properties written onto the
+   * document element over its `extends` preset block, so the values a browser paints
+   * with are `{ ...getPresetVars(base, mode), ...resolveThemeVars(def) }`. Feeding that
+   * merged map to the same checker is what "the gate covers custom themes" means: the
+   * library cannot pre-validate colors a consumer invents, but the pairs are identical.
+   */
+  function liveVars(
+    label: string,
+    base: UiTheme,
+    mode: UiThemeMode | undefined,
+    colors: UiThemeColors,
+    tokens?: UiRawTokens
+  ): Palette {
+    const def = createTheme({ name: label, extends: base, mode, colors, tokens });
+    return { ...getPresetVars(base, mode), ...resolveThemeVars(def) };
+  }
+
+  const CUSTOM_THEMES: Array<[string, UiTheme, UiThemeMode | undefined, UiThemeColors, UiRawTokens?]> = [
+    // Bright brand hue on a dark skin: `--ui-color-info` follows primary by rule, so it
+    // inherits the same readable-ink requirement as the bundled dark presets.
+    ['gate-nexus-sky', 'nexus', undefined, { primary: '#38bdf8' }],
+    ['gate-iron-amber', 'ironcore', undefined, { primary: '#fbbf24' }],
+    // Deep hue on a light skin, plus the darkened ramp this round shipped in the presets.
+    ['gate-day-brand', 'daylight', 'light', { primary: '#155e75' }],
+    ['gate-iron-light', 'ironcore', 'light', { primary: '#854d0e' }],
+    // Explicit semantic overrides + a moved page surface: the gate re-reads surfaces too.
+    [
+      'gate-day-full',
+      'daylight',
+      'light',
+      { primary: '#6d28d9', info: '#155e75', success: '#166534', warning: '#92400e', danger: '#991b1b' },
+      { '--ui-color-bg-page': '#eef2f7' }
+    ]
+  ];
+
+  it('holds the AA text bar for the documented custom-theme authoring shapes', () => {
+    const failures: string[] = [];
+    for (const [label, base, mode, colors, tokens] of CUSTOM_THEMES) {
+      failures.push(...textInkFailures(liveVars(label, base, mode, colors, tokens), label));
+    }
+
+    // 5 fixtures x 5 inks x 4 surfaces x 4 weights = 400 measured pairs.
+    expect(failures).toEqual([]);
+  });
+
+  it('still fails a custom map whose ink is not readable (gate is not a no-op)', () => {
+    const midTone = textInkFailures(liveVars('gate-mid', 'nexus', undefined, { primary: '#4f7cff' }), 'mid-tone primary');
+    const deepOnDark = textInkFailures(
+      liveVars('gate-deep', 'ironcore', undefined, { primary: '#b91c1c', info: '#f0a030' }),
+      'deep danger-family primary'
+    );
+
+    // Measured status quo: #4f7cff on nexus bottoms out at 3.84 (--ui-color-info, which
+    // follows primary by rule, on the 14% tint of bg-elevated), and a dark-red primary
+    // reaches 1.96 on the 14% tint of ironcore's bg-popover.
+    expect(midTone.length).toBeGreaterThan(0);
+    expect(midTone.join('\n')).toMatch(/--ui-color-info/);
+    expect(deepOnDark.length).toBeGreaterThan(0);
+    expect(deepOnDark.join('\n')).toMatch(/--ui-color-primary/);
+  });
+});
+
+describe('stylesheet source contract', () => {
+  it('ships no bare hex color literal in styles.css', () => {
+    const styles = stylesSource();
+    const hits: string[] = [];
+    const hexRe = /#[0-9a-f]{3,8}\b/gi;
+    let match: RegExpExecArray | null;
+    while ((match = hexRe.exec(styles)) !== null) {
+      if (/\(\s*#/.test(styles.slice(Math.max(0, match.index - 2), match.index))) continue; // url(#fragment)
+      hits.push(`line ${lineOf(styles, match.index)}: ${match[0]}`);
+    }
+
+    expect(hits).toEqual([]);
+  });
+
+  it('limits rgb()/hsl() literals to box-shadow colors and the two documented decorative sheens', () => {
+    const styles = stylesSource();
+    const shadow: string[] = [];
+    const sheen: string[] = [];
+    const violations: string[] = [];
+    const literalRe = /(?:rgba?|hsla?)\([^)]*\)/gi;
+    let match: RegExpExecArray | null;
+
+    while ((match = literalRe.exec(styles)) !== null) {
+      const where = `line ${lineOf(styles, match.index)} in "${propertyOf(styles, match.index)}"`;
+      const property = propertyOf(styles, match.index);
+      const isWhiteSheen = /^rgb\(\s*255\s+255\s+255\s*\//i.test(match[0]);
+      if (property === 'box-shadow') {
+        shadow.push(where);
+      } else if (property.startsWith('background') && isWhiteSheen && enclosingSelector(styles, match.index).includes('::after')) {
+        // Decorative sweep on top of a solid primary button: theme-independent white gloss.
+        sheen.push(`${where} -> ${enclosingSelector(styles, match.index)}`);
+      } else {
+        violations.push(`${where}: ${match[0]} in ${enclosingSelector(styles, match.index)}`);
+      }
+    }
+
+    // Endorsed status quo at the time of writing: 9 color-function literals in
+    // styles.css = 7 box-shadow colors + 2 `::after` white-sheen gradients
+    // (styles.css:214 nexus, :249 ironcore). Anything text/background otherwise fails.
+    expect(shadow).toHaveLength(7);
+    expect(sheen).toHaveLength(2);
+    expect(violations).toEqual([]);
+  });
+
+  it('drives .ui-space gap from the spacing token instead of a hardcoded 8px', () => {
+    const rule = readStyleRule(stylesSource(), '.ui-space {');
+
+    expect(rule).toMatch(/gap:\s*var\(--ui-space-gap/);
+    expect(rule).not.toMatch(/gap:\s*\d/);
+  });
+
+  it('lists every animated primitive in the reduced-motion whitelist', () => {
+    const body = atRuleBody(stylesSource(), '@media (prefers-reduced-motion: reduce)');
+    const selectors = new Set(
+      body
+        .slice(0, body.indexOf('{'))
+        .split(',')
+        .map((s) => s.trim())
+    );
+    const required = [
+      '.ui-control',
+      '.ui-textarea',
+      '.ui-select__caret',
+      '.ui-switch__track',
+      '.ui-switch__thumb',
+      '.ui-card',
+      '.ui-modal',
+      '.ui-modal-overlay',
+      '.ui-drawer',
+      '.ui-drawer-overlay'
+    ];
+
+    const missing = required.filter((selector) => !selectors.has(selector));
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps color-scheme out of :root where P0-2 moved it to the theme blocks', () => {
+    const tokens = tokensSource();
+
+    expect(readStyleRule(tokens, ':root {')).not.toMatch(/color-scheme/);
+    for (const selector of [
+      'html[data-theme-style="nexus"] {',
+      'html[data-theme-style="daylight"] {',
+      'html[data-theme-style="ironcore"][data-theme-mode="light"] {',
+      'html[data-theme-style="nexus"][data-theme-mode="light"] {'
+    ]) {
+      expect(readStyleRule(tokens, selector), selector).toMatch(/color-scheme:\s*(dark|light)/);
+    }
+  });
+});
+
+describe('gate inputs are readable colors', () => {
+  it('resolves every ink and surface the gate indexes', () => {
+    const unreadable: string[] = [];
+
+    for (const paletteKey of PALETTES) {
+      const palette = PRESET_TOKENS[paletteKey];
+      for (const token of [...SEMANTIC_INKS, ...HOST_SURFACES]) {
+        if (!isColor(palette[token])) unreadable.push(`${paletteKey} ${token} = "${palette[token]}"`);
+      }
+    }
+
+    // A token switched to color-mix()/var() would silently produce NaN ratios above.
+    expect(unreadable).toEqual([]);
+  });
+});

@@ -1,17 +1,25 @@
 import { useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { useOverlay } from '../overlay.js';
-import { cx, Portal } from '../utils.js';
+import { useOverlayLifecycle } from '../overlay.js';
+import { cx, mergeIds, Portal, useControllableState } from '../utils.js';
+import { useLocale } from '../locale.js';
 import { UiButton } from './UiButton.js';
 
-export interface UiModalProps {
-  open: boolean;
-  onOpenChange: (next: boolean) => void;
-  title: ReactNode;
+export type UiModalSize = 'small' | 'default' | 'large' | 'fullscreen';
+
+/**
+ * 容器属性透传到面板节点（`role="dialog"`）。`title` 在本组件里是面板标题（ReactNode），
+ * 与原生 `title` 提示同名不同义，因此 `Omit` 掉；`children` 沿用 `HTMLAttributes` 的可选声明。
+ */
+export interface UiModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
+  open?: boolean;
+  /** Initial state for uncontrolled use; pair with `onOpenChange`. */
+  defaultOpen?: boolean;
+  onOpenChange?: (next: boolean) => void;
+  title?: ReactNode;
   description?: ReactNode;
-  size?: 'small' | 'default' | 'large' | 'fullscreen';
-  children: ReactNode;
+  size?: UiModalSize;
   footer?: ReactNode;
   confirmText?: string;
   cancelText?: string;
@@ -22,20 +30,26 @@ export interface UiModalProps {
   closeOnBackdrop?: boolean;
   showClose?: boolean;
   onConfirm?: () => void | Promise<void>;
+  /**
+   * P1-6：`onConfirm` 抛错或拒绝时的出口。按钮的 `onClick` 不会等待这个 Promise，
+   * 没有 `catch` 就会留下未处理的 rejection，所以这里兜住并转成回调。
+   */
+  onConfirmError?: (error: unknown) => void;
   onCancel?: () => void;
   className?: string;
 }
 
 export function UiModal({
   open,
+  defaultOpen = false,
   onOpenChange,
   title,
   description,
   size = 'default',
   children,
   footer,
-  confirmText = '确定',
-  cancelText = '取消',
+  confirmText,
+  cancelText,
   showFooter = true,
   confirmLoading = false,
   confirmDisabled = false,
@@ -43,26 +57,39 @@ export function UiModal({
   closeOnBackdrop = true,
   showClose = true,
   onConfirm,
+  onConfirmError,
   onCancel,
-  className
+  className,
+  onKeyDown,
+  'aria-describedby': ariaDescribedBy,
+  ...rest
 }: UiModalProps) {
   const id = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const [confirming, setConfirming] = useState(false);
   const confirmingRef = useRef(false);
-  const titleId = `${id}-title`;
-  const descriptionId = `${id}-description`;
-  const requestClose = () => onOpenChange(false);
-  const { zIndex, handleKeyDown } = useOverlay(open, panelRef, {
-    closeOnEsc,
-    onEscape: requestClose
+  const { strings } = useLocale();
+  const [isOpen, setIsOpen] = useControllableState<boolean>({
+    value: open,
+    defaultValue: defaultOpen,
+    onChange: onOpenChange
   });
+  const requestClose = () => setIsOpen(false);
+  const { mounted, expanded, zIndex, handleKeyDown, handleTransitionEnd } = useOverlayLifecycle(
+    isOpen,
+    panelRef,
+    { closeOnEsc, onEscape: requestClose, exitProperties: ['opacity', 'transform'] }
+  );
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const loading = confirmLoading || confirming;
   const hasCustomFooter = footer !== undefined && footer !== null;
   const showHeader = title !== undefined && title !== null;
+  const titleId = `${id}-title`;
+  const descriptionId = `${id}-description`;
+  const resolvedConfirmText = confirmText ?? strings.confirm;
+  const resolvedCancelText = cancelText ?? strings.cancel;
 
   const handleConfirm = async () => {
     if (!onConfirm || confirmingRef.current || confirmLoading || confirmDisabled) return;
@@ -74,6 +101,8 @@ export function UiModal({
         setConfirming(true);
         await result;
       }
+    } catch (error) {
+      onConfirmError?.(error);
     } finally {
       confirmingRef.current = false;
       setConfirming(false);
@@ -90,12 +119,15 @@ export function UiModal({
       <div
         className="ui-modal-overlay"
         role="presentation"
+        data-state={expanded ? 'open' : 'closed'}
+        aria-hidden={isOpen ? undefined : true}
         style={zIndex > 0 ? { zIndex } : undefined}
         onClick={(event) => {
           if (event.target === event.currentTarget && closeOnBackdrop) requestClose();
         }}
       >
         <div
+          {...rest}
           ref={panelRef}
           className={cx(
             'ui-modal',
@@ -106,10 +138,16 @@ export function UiModal({
           aria-modal="true"
           aria-labelledby={showHeader ? titleId : undefined}
           aria-describedby={
-            description !== undefined && description !== null ? descriptionId : undefined
+            description !== undefined && description !== null
+              ? mergeIds(descriptionId, ariaDescribedBy)
+              : ariaDescribedBy
           }
           tabIndex={-1}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (!event.defaultPrevented) handleKeyDown(event);
+          }}
+          onTransitionEnd={handleTransitionEnd}
         >
           {(showHeader || (description !== undefined && description !== null) || showClose) && (
             <header className="ui-modal__header">
@@ -129,7 +167,7 @@ export function UiModal({
                 <button
                   type="button"
                   className="ui-icon-button ui-modal__close"
-                  aria-label="关闭弹窗"
+                  aria-label={strings.closeModal}
                   onClick={requestClose}
                 >
                   <X size={16} aria-hidden="true" />
@@ -147,7 +185,7 @@ export function UiModal({
               ) : (
                 <>
                   <UiButton variant="secondary" size="small" onClick={handleCancel}>
-                    {cancelText}
+                    {resolvedCancelText}
                   </UiButton>
                   <UiButton
                     variant="primary"
@@ -156,7 +194,7 @@ export function UiModal({
                     loading={loading}
                     onClick={handleConfirm}
                   >
-                    {confirmText}
+                    {resolvedConfirmText}
                   </UiButton>
                 </>
               )}

@@ -3,6 +3,7 @@ import type { Placement } from '@floating-ui/react';
 import { CircleAlert } from 'lucide-react';
 import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
+  AriaAttributes,
   HTMLProps,
   KeyboardEvent,
   MouseEvent,
@@ -10,19 +11,26 @@ import type {
   ReactNode,
   Ref
 } from 'react';
-import { cx, Portal, useControllableState } from '../utils.js';
+import { cx, mergeIds, Portal, useControllableState } from '../utils.js';
+import { useLocale } from '../locale.js';
 import { UiButton } from './UiButton.js';
 
 export type UiPopconfirmPlacement = Placement;
 
-export interface UiPopconfirmProps {
+/**
+ * 本组件没有自己的根元素（触发器是 `children`，面板走 Portal），因此只开
+ * `AriaAttributes` 的一小口子，落到面板（`role="dialog"`）上：`aria-label` 给无可见标题的
+ * 面板命名，`aria-labelledby`/`aria-describedby` 与内部 id 合并而不是替换。
+ */
+export interface UiPopconfirmProps
+  extends Pick<AriaAttributes, 'aria-label' | 'aria-describedby' | 'aria-labelledby'> {
   children: ReactElement;
   title: ReactNode;
   description?: ReactNode;
   okText?: string;
   cancelText?: string;
   okVariant?: 'primary' | 'danger';
-  placement?: Placement;
+  placement?: UiPopconfirmPlacement;
   disabled?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
@@ -46,8 +54,8 @@ export function UiPopconfirm({
   children,
   title,
   description,
-  okText = '确定',
-  cancelText = '取消',
+  okText,
+  cancelText,
   okVariant = 'primary',
   placement = 'top',
   disabled = false,
@@ -57,7 +65,10 @@ export function UiPopconfirm({
   onConfirm,
   onConfirmError,
   onCancel,
-  className
+  className,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy
 }: UiPopconfirmProps) {
   const child = children as PopconfirmChild;
   const childProps = child.props;
@@ -66,6 +77,9 @@ export function UiPopconfirm({
     Object.getOwnPropertyDescriptor(child, 'ref')?.value
   ) as Ref<Element> | undefined;
   const id = useId();
+  const { strings } = useLocale();
+  const resolvedOkText = okText ?? strings.confirm;
+  const resolvedCancelText = cancelText ?? strings.cancel;
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
   const triggerRef = useRef<Element | null>(null);
@@ -204,8 +218,12 @@ export function UiPopconfirm({
             className={cx('ui-popconfirm', 'ui-popover', className)}
             role="dialog"
             aria-modal={false}
-            aria-labelledby={titleId}
-            aria-describedby={description !== undefined && description !== null ? descriptionId : undefined}
+            aria-label={ariaLabel}
+            aria-labelledby={mergeIds(titleId, ariaLabelledBy)}
+            aria-describedby={mergeIds(
+              description !== undefined && description !== null ? descriptionId : undefined,
+              ariaDescribedBy
+            )}
             style={floatingStyles}
             onKeyDown={(event) => {
               if (event.key !== 'Escape') return;
@@ -234,7 +252,7 @@ export function UiPopconfirm({
                   disabled={confirming}
                   onClick={handleCancel}
                 >
-                  {cancelText}
+                  {resolvedCancelText}
                 </UiButton>
                 <UiButton
                   variant={okVariant}
@@ -242,7 +260,7 @@ export function UiPopconfirm({
                   loading={confirming}
                   onClick={handleConfirm}
                 >
-                  {okText}
+                  {resolvedOkText}
                 </UiButton>
               </footer>
             </div>

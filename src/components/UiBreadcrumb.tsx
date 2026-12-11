@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { HTMLAttributes, MouseEventHandler, ReactNode } from 'react';
 import { cx } from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export interface UiBreadcrumbItem {
   key: string;
@@ -12,7 +13,9 @@ export interface UiBreadcrumbItem {
   disabled?: boolean;
 }
 
-export interface UiBreadcrumbProps {
+/** 属性透传到根 `nav`。`children` 被占用：条目由 `items` 渲染。 */
+export interface UiBreadcrumbProps
+  extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
   items: readonly UiBreadcrumbItem[];
   separator?: ReactNode;
   maxItems?: number;
@@ -33,8 +36,10 @@ export function UiBreadcrumb({
   separator = defaultSeparator,
   maxItems,
   ariaLabel,
-  className
+  className,
+  ...rest
 }: UiBreadcrumbProps) {
+  const { strings } = useLocale();
   const currentKey = items[items.length - 1]?.key;
   const visibleLimit = maxItems === undefined ? items.length : Math.max(2, Math.floor(maxItems));
   const shouldCollapse = maxItems !== undefined && items.length > visibleLimit;
@@ -101,7 +106,11 @@ export function UiBreadcrumb({
   };
 
   return (
-    <nav className={cx('ui-breadcrumb', className)} aria-label={ariaLabel}>
+    <nav
+      {...rest}
+      className={cx('ui-breadcrumb', className)}
+      aria-label={ariaLabel ?? rest['aria-label'] ?? strings.breadcrumb}
+    >
       <ol className="ui-breadcrumb__list">
         {entries.map((entry, index) => (
           <li key={entry.key} className="ui-breadcrumb__item">

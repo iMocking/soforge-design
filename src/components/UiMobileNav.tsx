@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export interface UiMobileNavItem {
   key: string;
@@ -9,11 +10,15 @@ export interface UiMobileNavItem {
   disabled?: boolean;
 }
 
-export interface UiMobileNavProps {
+/** 属性透传到根 `nav`。`onChange` 是原生事件，本组件用 `onValueChange` 的别名 `onChange` 承担值变更。 */
+export interface UiMobileNavProps
+  extends Omit<HTMLAttributes<HTMLElement>, 'onChange'> {
   items: UiMobileNavItem[];
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: string) => void;
   fixed?: boolean;
   className?: string;
 }
@@ -23,21 +28,26 @@ export function UiMobileNav({
   value,
   defaultValue,
   onValueChange,
+  onChange,
   fixed = true,
-  className
+  className,
+  ...rest
 }: UiMobileNavProps) {
+  const { strings } = useLocale();
   const firstEnabledKey = items.find((item) => !item.disabled)?.key ?? '';
+  const handleValueChange = useChangeAlias<string>(onValueChange, onChange);
   const [activeKey, setActiveKey] = useControllableState<string>({
     value,
     defaultValue: defaultValue ?? firstEnabledKey,
-    onChange: onValueChange
+    onChange: handleValueChange
   });
 
   return (
     <nav
+      {...rest}
       className={cx('ui-mobile-nav', className)}
-      aria-label="移动导航"
-      style={fixed ? undefined : { position: 'static' }}
+      aria-label={rest['aria-label'] ?? strings.mobileNav}
+      style={fixed ? rest.style : { ...rest.style, position: 'static' }}
     >
       {items.map((item) => {
         const active = item.key === activeKey;

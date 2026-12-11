@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState } from '../utils.js';
 import UiCheckbox from './UiCheckbox.js';
 
 export type UiCheckboxValue = string | number;
@@ -20,6 +20,8 @@ export interface UiCheckboxGroupProps
   value?: UiCheckboxValue[];
   defaultValue?: UiCheckboxValue[];
   onValueChange?: (value: UiCheckboxValue[]) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: UiCheckboxValue[]) => void;
   disabled?: boolean;
   orientation?: UiCheckboxGroupOrientation;
   name?: string;
@@ -30,16 +32,18 @@ export function UiCheckboxGroup({
   value,
   defaultValue = [],
   onValueChange,
+  onChange,
   disabled = false,
   orientation = 'horizontal',
   name,
   className,
   ...rest
 }: UiCheckboxGroupProps) {
+  const handleValueChange = useChangeAlias<UiCheckboxValue[]>(onValueChange, onChange);
   const [selectedValues, setSelectedValues] = useControllableState<UiCheckboxValue[]>({
     value,
     defaultValue,
-    onChange: onValueChange
+    onChange: handleValueChange
   });
 
   const toggle = (optionValue: UiCheckboxValue, checked: boolean) => {

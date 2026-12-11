@@ -30,20 +30,21 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('count')).toHaveTextContent('1');
     expect(document.documentElement).toHaveAttribute('data-theme-style', 'nexus');
     expect(document.documentElement).toHaveAttribute('data-theme-mode', 'light');
-    expect(document.documentElement).toHaveAttribute('color-scheme', 'light');
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('light');
   });
 
   it('restores pre-existing root attributes on unmount', () => {
     document.documentElement.setAttribute('data-theme-style', 'daylight');
     document.documentElement.setAttribute('data-ui-theme', 'existing');
-    document.documentElement.setAttribute('color-scheme', 'light');
+    document.documentElement.style.setProperty('color-scheme', 'light');
     const view = render(<ThemeProvider defaultTheme="ironcore"><div /></ThemeProvider>);
 
     expect(document.documentElement).toHaveAttribute('data-theme-style', 'ironcore');
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('dark');
     view.unmount();
     expect(document.documentElement).toHaveAttribute('data-theme-style', 'daylight');
     expect(document.documentElement).toHaveAttribute('data-ui-theme', 'existing');
-    expect(document.documentElement).toHaveAttribute('color-scheme', 'light');
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('light');
   });
 
   it('falls back to light mode for daylight', () => {
@@ -52,7 +53,7 @@ describe('ThemeProvider', () => {
 
     expect(screen.getByTestId('theme')).toHaveTextContent('daylight:light');
     expect(document.documentElement).toHaveAttribute('data-theme-mode', 'light');
-    expect(document.documentElement).toHaveAttribute('color-scheme', 'light');
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('light');
     expect(localStorage.getItem('spaceforge-react-ui-theme-mode')).toBe('light');
   });
 

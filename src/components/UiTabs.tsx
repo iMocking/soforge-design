@@ -1,6 +1,6 @@
 import { useId, useRef } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import type { HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
+import { cx, useChangeAlias, useControllableState } from '../utils.js';
 
 export interface UiTabItem {
   key: string;
@@ -9,11 +9,15 @@ export interface UiTabItem {
   disabled?: boolean;
 }
 
-export interface UiTabsProps {
+/** 属性透传到根节点。`children` 被占用：它在本组件里可以是「渲染函数」；`onChange` 承担值变更。 */
+export interface UiTabsProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'> {
   items: UiTabItem[];
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  /** Alias of `onValueChange`; both fire once per change. */
+  onChange?: (value: string) => void;
   stretch?: boolean;
   children?: ReactNode | ((activeKey: string) => ReactNode);
   className?: string;
@@ -24,16 +28,19 @@ export function UiTabs({
   value,
   defaultValue,
   onValueChange,
+  onChange,
   stretch = false,
   children,
-  className
+  className,
+  ...rest
 }: UiTabsProps) {
   const instanceId = useId();
   const firstEnabledKey = items.find((item) => !item.disabled)?.key ?? '';
+  const handleValueChange = useChangeAlias<string>(onValueChange, onChange);
   const [activeKey, setActiveKey] = useControllableState<string>({
     value,
     defaultValue: defaultValue ?? firstEnabledKey,
-    onChange: onValueChange
+    onChange: handleValueChange
   });
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeItem = items.find((item) => item.key === activeKey);
@@ -72,7 +79,7 @@ export function UiTabs({
   }
 
   return (
-    <div className={cx('ui-tabs', stretch && 'ui-tabs--stretch', className)}>
+    <div {...rest} className={cx('ui-tabs', stretch && 'ui-tabs--stretch', className)}>
       <div className="ui-tabs__list" role="tablist" aria-orientation="horizontal">
         {items.map((item, index) => {
           const selected = item.key === activeKey;

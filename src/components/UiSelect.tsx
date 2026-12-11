@@ -1,4 +1,5 @@
 import {
+  forwardRef,
   useCallback,
   useEffect,
   useId,
@@ -23,8 +24,10 @@ import {
 } from '@floating-ui/react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cx, Portal, useControllableState } from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export type UiSelectValue = string | number | null;
+export type UiSelectSize = 'small' | 'default' | 'large';
 
 export interface UiSelectOption {
   label: ReactNode;
@@ -53,13 +56,19 @@ export interface UiSelectProps
   invalid?: boolean;
   error?: ReactNode;
   disabled?: boolean;
-  size?: 'small' | 'default' | 'large';
+  size?: UiSelectSize;
   placeholder?: string;
   name?: string;
   id?: string;
   className?: string;
   renderValue?: (option: UiSelectOption) => ReactNode;
+  /** Alias of `onValueChange`; both fire once per change. */
   onChange?: (value: UiSelectValue) => void;
+  /** Controlled panel state; pair with `onOpenChange`. */
+  open?: boolean;
+  /** Initial panel state for uncontrolled use. */
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function getSearchText(node: ReactNode): string {
@@ -105,7 +114,7 @@ function firstEnabledIndex(options: UiSelectOption[], fromEnd = false) {
   return options.findIndex((option) => !option.disabled);
 }
 
-export function UiSelect({
+export const UiSelect = forwardRef<HTMLButtonElement, UiSelectProps>(function UiSelect({
   options,
   value,
   defaultValue = null,
@@ -116,21 +125,30 @@ export function UiSelect({
   error,
   disabled = false,
   size = 'default',
-  placeholder = '请选择',
+  placeholder,
   name,
   id,
   className,
   renderValue,
   onChange,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
   'aria-label': ariaLabel
-}: UiSelectProps) {
+}, forwardedRef) {
   const autoId = useId();
   const selectId = id ?? `ui-select-${autoId}`;
   const menuId = `${selectId}-listbox`;
   const errorId = `${selectId}-error`;
-  const [open, setOpen] = useState(false);
+  const { strings } = useLocale();
+  const resolvedPlaceholder = placeholder ?? strings.selectPlaceholder;
+  const [open, setOpen] = useControllableState<boolean>({
+    value: openProp,
+    defaultValue: defaultOpen,
+    onChange: onOpenChange
+  });
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -225,8 +243,10 @@ export function UiSelect({
     (node: HTMLButtonElement | null) => {
       triggerRef.current = node;
       refs.setReference(node);
+      if (typeof forwardedRef === 'function') forwardedRef(node);
+      else if (forwardedRef) (forwardedRef as { current: HTMLButtonElement | null }).current = node;
     },
-    [refs]
+    [refs, forwardedRef]
   );
   const setMenuRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -256,7 +276,7 @@ export function UiSelect({
       ? renderValue(selectedOption)
       : selectedOption.label
     : selectedValue === null
-      ? placeholder
+      ? resolvedPlaceholder
       : String(selectedValue);
   const showClear = clearable && selectedValue !== null && !disabled;
   const hasError = invalid || Boolean(error) || ariaInvalid === true || ariaInvalid === 'true';
@@ -465,7 +485,7 @@ export function UiSelect({
         <button
           type="button"
           className="ui-control__clear ui-select__clear"
-          aria-label="清空选择"
+          aria-label={strings.clearSelect}
           style={{
             position: 'absolute',
             top: '50%',
@@ -491,7 +511,7 @@ export function UiSelect({
             ref={setMenuRef}
             id={menuId}
             role="listbox"
-            aria-label="选项"
+            aria-label={strings.options}
             className="ui-popover ui-select__menu"
             style={{
               ...floatingStyles,
@@ -506,13 +526,13 @@ export function UiSelect({
                   ref={searchRef}
                   type="text"
                   className="ui-control__input"
-                  aria-label="搜索选项"
+                  aria-label={strings.searchOptions}
                   aria-controls={menuId}
                   aria-activedescendant={activeDescendant}
                   aria-autocomplete="list"
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="搜索..."
+                  placeholder={strings.searchPlaceholder}
                   value={query}
                   onChange={(event) => {
                     const nextQuery = event.target.value;
@@ -571,7 +591,7 @@ export function UiSelect({
             })}
             {!filteredOptions.length ? (
               <div className="ui-option" role="status">
-                无匹配选项
+                {strings.noMatch}
               </div>
             ) : null}
           </div>
@@ -579,6 +599,6 @@ export function UiSelect({
       ) : null}
     </div>
   );
-}
+});
 
 export default UiSelect;

@@ -1,11 +1,14 @@
 import { CircleCheck, CircleX, Info, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from '../utils.js';
+import { useLocale } from '../locale.js';
 
 export type UiAlertType = 'info' | 'success' | 'warning' | 'error';
 
-export interface UiAlertProps {
+/** 属性透传到根 `div[role="alert"]`。`children` / `title` 被占用：内容走 `title` / `description` / `action`。 */
+export interface UiAlertProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title'> {
   type?: UiAlertType;
   title?: ReactNode;
   description?: ReactNode;
@@ -29,15 +32,21 @@ export function UiAlert({
   closable = false,
   onClose,
   action,
-  className
+  className,
+  ...rest
 }: UiAlertProps) {
+  const { strings } = useLocale();
   const StatusIcon = STATUS_ICONS[type];
   const [closed, setClosed] = useState(false);
 
   if (closed) return null;
 
   return (
-    <div className={cx('ui-alert', `ui-alert--${type}`, className)} role="alert">
+    <div
+      {...rest}
+      className={cx('ui-alert', `ui-alert--${type}`, className)}
+      role="alert"
+    >
       <StatusIcon className="ui-alert__icon" size={16} aria-hidden="true" />
       <div className="ui-alert__content">
         {title != null && <div className="ui-alert__title">{title}</div>}
@@ -50,7 +59,7 @@ export function UiAlert({
         <button
           type="button"
           className="ui-icon-button ui-alert__close"
-          aria-label="关闭提示"
+          aria-label={strings.closeAlert}
           onClick={() => {
             setClosed(true);
             onClose?.();

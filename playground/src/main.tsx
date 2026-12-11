@@ -113,7 +113,13 @@ function DemoField({
   );
 }
 
-function Playground() {
+function Playground({
+  brand,
+  onBrandChange
+}: {
+  brand: string;
+  onBrandChange: (value: string) => void;
+}) {
   const { theme, setTheme, mode, setMode } = useTheme();
   const [loading, setLoading] = useState(false);
   const [checked, setChecked] = useState(['notify']);
@@ -146,29 +152,45 @@ function Playground() {
             <span>三主题通用组件框架 · v0.1.0</span>
           </div>
         </div>
-        <div className="playground__theme-switch" aria-label="主题选择">
-          {themes.map((item) => (
+        <div className="playground__controls">
+          <div className="playground__theme-switch" aria-label="主题选择">
+            {themes.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                data-active={theme === item.key}
+                onClick={() => {
+                  setTheme(item.key);
+                  setMode(item.key === 'daylight' ? 'light' : 'dark');
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
             <button
-              key={item.key}
               type="button"
-              data-active={theme === item.key}
-              onClick={() => {
-                setTheme(item.key);
-                setMode(item.key === 'daylight' ? 'light' : 'dark');
-              }}
+              className="playground__mode"
+              disabled={theme === 'daylight'}
+              title={theme === 'daylight' ? 'DAYLIGHT 仅支持浅色模式' : undefined}
+              onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}
             >
-              {item.label}
+              {mode === 'dark' ? '深色' : '浅色'}
             </button>
-          ))}
-          <button
-            type="button"
-            className="playground__mode"
-            disabled={theme === 'daylight'}
-            title={theme === 'daylight' ? 'DAYLIGHT 仅支持浅色模式' : undefined}
-            onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}
-          >
-            {mode === 'dark' ? '深色' : '浅色'}
-          </button>
+          </div>
+          {theme === 'custom' && (
+            <label className="playground__brand-color">
+              <input
+                type="color"
+                value={brand}
+                onChange={(event) => onBrandChange(event.target.value)}
+                aria-label="自定义主色"
+              />
+              <span>
+                <b>CUSTOM TOKEN</b>
+                <code>{brand}</code>
+              </span>
+            </label>
+          )}
         </div>
       </header>
 
@@ -631,9 +653,15 @@ function Playground() {
 }
 
 export default function App() {
+  const [brand, setBrand] = useState('#e0567a');
+  const customThemes = useMemo(
+    () => [createTheme({ name: 'custom', extends: 'ironcore', colors: { primary: brand } })],
+    [brand]
+  );
+
   return (
-    <ThemeProvider defaultTheme="ironcore">
-      <Playground />
+    <ThemeProvider defaultTheme="ironcore" themes={customThemes}>
+      <Playground brand={brand} onBrandChange={setBrand} />
     </ThemeProvider>
   );
 }

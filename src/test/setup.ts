@@ -8,7 +8,6 @@ afterEach(() => {
     document.documentElement.removeAttribute('data-theme-style');
     document.documentElement.removeAttribute('data-theme-mode');
     document.documentElement.removeAttribute('data-ui-theme');
-    document.documentElement.removeAttribute('color-scheme');
     document.documentElement.style.cssText = '';
   }
   if (typeof localStorage !== 'undefined') localStorage.clear();
