@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { UiCheckbox, UiCollapse, UiInput, UiSegmented, UiTabs } from './index.js';
+import { SoCheckbox, SoCollapse, SoInput, SoSegmented, SoTabs } from './index.js';
 
 /**
  * P0-3 的别名契约在组件层的接线断言：`onChange` 是 `onValueChange` 的别名，同传时两个名字
  * 各自随一次变更触发、拿到同一个值（`src/utils.ts` 的 `useChangeAlias` 是共享实现，但它是
- * 一个纯 hook，改坏它不会让任何既有测试变红）。`UiCheckbox` 走的是同一条规则的另一行：
+ * 一个纯 hook，改坏它不会让任何既有测试变红）。`SoCheckbox` 走的是同一条规则的另一行：
  * `onChange` 别名对应 `onCheckedChange`。
  */
 describe('value callback aliases', () => {
@@ -17,8 +17,8 @@ describe('value callback aliases', () => {
 
     render(
       <>
-        <UiInput aria-label="名称" onValueChange={inputPair[0]} onChange={inputPair[1]} />
-        <UiSegmented
+        <SoInput aria-label="名称" onValueChange={inputPair[0]} onChange={inputPair[1]} />
+        <SoSegmented
           aria-label="视图"
           defaultValue="a"
           onValueChange={segmentedPair[0]}
@@ -28,7 +28,7 @@ describe('value callback aliases', () => {
             { label: 'C', value: 'c' }
           ]}
         />
-        <UiTabs
+        <SoTabs
           aria-label="分区"
           defaultValue="one"
           onValueChange={tabsPair[0]}
@@ -38,7 +38,7 @@ describe('value callback aliases', () => {
             { key: 'two', title: '二' }
           ]}
         />
-        <UiCollapse
+        <SoCollapse
           ariaLabel="面板"
           onValueChange={collapsePair[0]}
           onChange={collapsePair[1]}
@@ -74,7 +74,7 @@ describe('value callback aliases', () => {
     const checked = vi.fn();
     const changed = vi.fn();
 
-    render(<UiCheckbox aria-label="同意" onCheckedChange={checked} onChange={changed} />);
+    render(<SoCheckbox aria-label="同意" onCheckedChange={checked} onChange={changed} />);
     fireEvent.click(screen.getByRole('checkbox', { name: '同意' }));
 
     expect(checked).toHaveBeenCalledTimes(1);

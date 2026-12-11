@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { isColor, parseColor, relativeLuminance } from './color.js';
 import { PRESET_TOKENS } from './preset-tokens.js';
 import { createTheme, getPresetVars, resolveThemeVars } from './theme-config.js';
-import type { UiTheme, UiThemeMode } from './theme.js';
+import type { SoTheme, SoThemeMode } from './theme.js';
 
-type PresetKey = `${UiTheme}:${UiThemeMode}`;
+type PresetKey = `${SoTheme}:${SoThemeMode}`;
 type TokenTable = Record<string, Record<string, string>>;
 
 /**
@@ -24,20 +24,20 @@ const PRESET_KEYS = [
 
 /** Keys the a11y gates in `src/contrast.test.ts` index blindly — kept honest here. */
 const REQUIRED_TOKENS = [
-  '--ui-color-success',
-  '--ui-color-warning',
-  '--ui-color-danger',
-  '--ui-color-on-overlay',
-  '--ui-color-bg-page',
-  '--ui-color-bg-surface',
-  '--ui-color-bg-elevated',
-  '--ui-color-bg-popover',
-  '--ui-color-text'
+  '--so-color-success',
+  '--so-color-warning',
+  '--so-color-danger',
+  '--so-color-on-overlay',
+  '--so-color-bg-page',
+  '--so-color-bg-surface',
+  '--so-color-bg-elevated',
+  '--so-color-bg-popover',
+  '--so-color-text'
 ] as const;
 
 /**
  * Mirrors scripts/gen-preset-tokens.mjs deliberately: same block regex, same
- * `--ui-*` declaration regex, same cascade merge order (later blocks override the
+ * `--so-*` declaration regex, same cascade merge order (later blocks override the
  * same token name). Editing the generator means editing this too — the coupling is
  * the point: the checked-in table must stay reproducible with `npm run gen:tokens`.
  */
@@ -50,7 +50,7 @@ function parseTokensCss(css: string): TokenTable {
     if (!selector || selector.startsWith('@')) continue;
     const vars: Record<string, string> = {};
     for (const line of match[2].split('\n')) {
-      const decl = /^\s*(--ui-[a-z0-9-]+)\s*:\s*(.+?);\s*$/.exec(line);
+      const decl = /^\s*(--so-[a-z0-9-]+)\s*:\s*(.+?);\s*$/.exec(line);
       if (decl) vars[decl[1]] = decl[2].trim();
     }
     blocks.push({ selector, vars });
@@ -148,16 +148,16 @@ describe('PRESET_TOKENS shape', () => {
 
 describe('getPresetVars', () => {
   it('returns a defensive copy that cannot poison the generated table', () => {
-    const original = PRESET_TOKENS['ironcore:dark']['--ui-color-danger'];
+    const original = PRESET_TOKENS['ironcore:dark']['--so-color-danger'];
     const copy = getPresetVars('ironcore');
 
     expect(copy).not.toBe(PRESET_TOKENS['ironcore:dark']);
-    copy['--ui-color-danger'] = '#123456';
-    copy['--ui-invented-token'] = 'yes';
+    copy['--so-color-danger'] = '#123456';
+    copy['--so-invented-token'] = 'yes';
 
-    expect(PRESET_TOKENS['ironcore:dark']['--ui-color-danger']).toBe(original);
-    expect(PRESET_TOKENS['ironcore:dark']['--ui-invented-token']).toBeUndefined();
-    expect(getPresetVars('ironcore')['--ui-color-danger']).toBe(original);
+    expect(PRESET_TOKENS['ironcore:dark']['--so-color-danger']).toBe(original);
+    expect(PRESET_TOKENS['ironcore:dark']['--so-invented-token']).toBeUndefined();
+    expect(getPresetVars('ironcore')['--so-color-danger']).toBe(original);
   });
 
   it('defaults to each preset own mode', () => {
@@ -186,7 +186,7 @@ describe('P0-4 argument validation', () => {
   });
 
   it('rejects a mode that is neither dark nor light', () => {
-    const bogus = 'sideways' as UiThemeMode;
+    const bogus = 'sideways' as SoThemeMode;
     expect(() => getPresetVars('ironcore', bogus)).toThrow(/mode must be "dark" or "light"/);
     expect(() => getPresetVars('ironcore', bogus)).toThrow(/sideways/);
     expect(() => resolveThemeVars('nexus', bogus)).toThrow(/mode must be "dark" or "light"/);
@@ -197,8 +197,8 @@ describe('P0-4 argument validation', () => {
 
     expect(vars).toEqual(PRESET_TOKENS['daylight:light']);
     // Light-mode proof without re-copying hex: page is lighter than body text.
-    expect(relativeLuminance(parseColor(vars['--ui-color-bg-page']))).toBeGreaterThan(
-      relativeLuminance(parseColor(vars['--ui-color-text']))
+    expect(relativeLuminance(parseColor(vars['--so-color-bg-page']))).toBeGreaterThan(
+      relativeLuminance(parseColor(vars['--so-color-text']))
     );
   });
 
@@ -216,18 +216,18 @@ describe('P0-4 argument validation', () => {
       name: 'acme',
       extends: 'nexus',
       colors: { primary: '#123456', danger: '#654321' },
-      tokens: { '--ui-color-primary-light': '#010203', '--ui-color-bg-page': '#0f0f0f' }
+      tokens: { '--so-color-primary-light': '#010203', '--so-color-bg-page': '#0f0f0f' }
     });
 
     const vars = resolveThemeVars(definition);
 
-    expect(vars['--ui-color-primary']).toBe('#123456');
-    expect(vars['--ui-color-danger']).toBe('#654321');
-    expect(vars['--ui-color-primary-light']).toBe('#010203');
-    expect(vars['--ui-color-bg-page']).toBe('#0f0f0f');
+    expect(vars['--so-color-primary']).toBe('#123456');
+    expect(vars['--so-color-danger']).toBe('#654321');
+    expect(vars['--so-color-primary-light']).toBe('#010203');
+    expect(vars['--so-color-bg-page']).toBe('#0f0f0f');
     // Only overrides are returned; the untouched remainder keeps coming from tokens.css.
     expect(Object.keys(vars).length).toBeLessThan(40);
-    expect(vars['--ui-color-border']).toBeUndefined();
-    expect(PRESET_TOKENS['nexus:dark']['--ui-color-bg-page']).not.toBe('#0f0f0f');
+    expect(vars['--so-color-border']).toBeUndefined();
+    expect(PRESET_TOKENS['nexus:dark']['--so-color-bg-page']).not.toBe('#0f0f0f');
   });
 });

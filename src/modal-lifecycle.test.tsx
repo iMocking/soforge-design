@@ -1,21 +1,21 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { UiModal } from './components/UiModal.js';
+import { SoModal } from './components/SoModal.js';
 
-function modal(props: Partial<Parameters<typeof UiModal>[0]> = {}) {
+function modal(props: Partial<Parameters<typeof SoModal>[0]> = {}) {
   const onOpenChange = vi.fn();
   return {
     onOpenChange,
     element: (
-      <UiModal open title="确认" onOpenChange={onOpenChange} {...props}>
+      <SoModal open title="确认" onOpenChange={onOpenChange} {...props}>
         弹窗内容
-      </UiModal>
+      </SoModal>
     )
   };
 }
 
-describe('UiModal 开合生命周期', () => {
+describe('SoModal 开合生命周期', () => {
   it('关闭状态下不渲染任何节点', () => {
     const { element } = modal({ open: false });
     render(element);
@@ -27,7 +27,7 @@ describe('UiModal 开合生命周期', () => {
     const { container } = render(element);
     expect(screen.getByText('弹窗内容')).toBeInTheDocument();
     await waitFor(() => {
-      expect(container.ownerDocument.querySelector('.ui-modal-overlay')).toHaveAttribute(
+      expect(container.ownerDocument.querySelector('.so-modal-overlay')).toHaveAttribute(
         'data-state',
         'open'
       );
@@ -39,18 +39,18 @@ describe('UiModal 开合生命周期', () => {
     const { rerender, container } = render(element);
     const doc = container.ownerDocument;
     await waitFor(() => {
-      expect(doc.querySelector('.ui-modal-overlay')).toHaveAttribute('data-state', 'open');
+      expect(doc.querySelector('.so-modal-overlay')).toHaveAttribute('data-state', 'open');
     });
-    const openedZIndex = (doc.querySelector('.ui-modal-overlay') as HTMLElement).style.zIndex;
+    const openedZIndex = (doc.querySelector('.so-modal-overlay') as HTMLElement).style.zIndex;
     expect(openedZIndex).not.toBe('');
 
     rerender(
-      <UiModal open={false} title="确认" onOpenChange={onOpenChange}>
+      <SoModal open={false} title="确认" onOpenChange={onOpenChange}>
         弹窗内容
-      </UiModal>
+      </SoModal>
     );
 
-    const overlay = doc.querySelector('.ui-modal-overlay') as HTMLElement;
+    const overlay = doc.querySelector('.so-modal-overlay') as HTMLElement;
     expect(screen.getByText('弹窗内容')).toBeInTheDocument();
     expect(overlay).toHaveAttribute('data-state', 'closed');
     expect(overlay).toHaveAttribute('aria-hidden', 'true');
@@ -73,24 +73,24 @@ describe('UiModal 开合生命周期', () => {
     const doc = container.ownerDocument;
 
     rerender(
-      <UiModal open={false} title="确认" onOpenChange={onOpenChange}>
+      <SoModal open={false} title="确认" onOpenChange={onOpenChange}>
         弹窗内容
-      </UiModal>
+      </SoModal>
     );
     rerender(element);
 
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(screen.getByText('弹窗内容')).toBeInTheDocument();
-    expect(doc.querySelector('.ui-modal-overlay')).toHaveAttribute('data-state', 'open');
+    expect(doc.querySelector('.so-modal-overlay')).toHaveAttribute('data-state', 'open');
   });
 
   it('不传 open/onOpenChange 时自持开合，取消按钮关闭并上报', async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     render(
-      <UiModal title="确认" defaultOpen onOpenChange={onOpenChange}>
+      <SoModal title="确认" defaultOpen onOpenChange={onOpenChange}>
         弹窗内容
-      </UiModal>
+      </SoModal>
     );
     expect(screen.getByText('弹窗内容')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '取消' }));
@@ -106,9 +106,9 @@ describe('UiModal 开合生命周期', () => {
     const rejecting = () => Promise.reject(new Error('boom'));
 
     const { rerender } = render(
-      <UiModal open title="确认" onConfirm={rejecting} onConfirmError={onConfirmError}>
+      <SoModal open title="确认" onConfirm={rejecting} onConfirmError={onConfirmError}>
         弹窗内容
-      </UiModal>
+      </SoModal>
     );
     await user.click(screen.getByRole('button', { name: '确定' }));
     expect(onConfirmError).toHaveBeenCalledTimes(1);
@@ -119,9 +119,9 @@ describe('UiModal 开合生命周期', () => {
 
     // 没有 onConfirmError 时也必须吞掉 rejection（否则整轮测试会被 Unhandled Rejection 判红）
     rerender(
-      <UiModal open title="确认" onConfirm={rejecting}>
+      <SoModal open title="确认" onConfirm={rejecting}>
         弹窗内容
-      </UiModal>
+      </SoModal>
     );
     await user.click(screen.getByRole('button', { name: '确定' }));
     await waitFor(() => {
@@ -131,7 +131,7 @@ describe('UiModal 开合生命周期', () => {
 
   it('容器属性透传到面板节点', () => {
     render(
-      <UiModal
+      <SoModal
         open
         title="确认"
         data-testid="modal-panel"
@@ -139,7 +139,7 @@ describe('UiModal 开合生命周期', () => {
         id="modal-node"
       >
         弹窗内容
-      </UiModal>
+      </SoModal>
     );
     expect(screen.getByTestId('modal-panel')).toHaveAttribute('role', 'dialog');
     expect(screen.getByTestId('modal-panel')).toHaveAttribute('id', 'modal-node');

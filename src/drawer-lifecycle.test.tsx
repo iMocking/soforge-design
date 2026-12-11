@@ -1,21 +1,21 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { UiDrawer } from './components/UiDrawer.js';
+import { SoDrawer } from './components/SoDrawer.js';
 
-function drawer(props: Partial<Parameters<typeof UiDrawer>[0]> = {}) {
+function drawer(props: Partial<Parameters<typeof SoDrawer>[0]> = {}) {
   const onOpenChange = vi.fn();
   return {
     onOpenChange,
     element: (
-      <UiDrawer open title="高级" onOpenChange={onOpenChange} {...props}>
+      <SoDrawer open title="高级" onOpenChange={onOpenChange} {...props}>
         抽屉内容
-      </UiDrawer>
+      </SoDrawer>
     )
   };
 }
 
-describe('UiDrawer 开合生命周期', () => {
+describe('SoDrawer 开合生命周期', () => {
   it('关闭状态下不渲染任何节点', () => {
     const { onOpenChange, element } = drawer({ open: false });
     render(element);
@@ -28,7 +28,7 @@ describe('UiDrawer 开合生命周期', () => {
     const { container } = render(element);
     expect(screen.getByText('抽屉内容')).toBeInTheDocument();
     await waitFor(() => {
-      expect(container.ownerDocument.querySelector('.ui-drawer-overlay')).toHaveAttribute(
+      expect(container.ownerDocument.querySelector('.so-drawer-overlay')).toHaveAttribute(
         'data-state',
         'open'
       );
@@ -40,17 +40,17 @@ describe('UiDrawer 开合生命周期', () => {
     const { rerender, container } = render(element);
     const doc = container.ownerDocument;
     await waitFor(() => {
-      expect(doc.querySelector('.ui-drawer-overlay')).toHaveAttribute('data-state', 'open');
+      expect(doc.querySelector('.so-drawer-overlay')).toHaveAttribute('data-state', 'open');
     });
 
     rerender(
-      <UiDrawer open={false} title="高级" onOpenChange={onOpenChange}>
+      <SoDrawer open={false} title="高级" onOpenChange={onOpenChange}>
         抽屉内容
-      </UiDrawer>
+      </SoDrawer>
     );
 
     // 退场期间面板仍在 DOM 里，但已切成收起态并退出无障碍树
-    const overlay = doc.querySelector('.ui-drawer-overlay');
+    const overlay = doc.querySelector('.so-drawer-overlay');
     expect(screen.getByText('抽屉内容')).toBeInTheDocument();
     expect(overlay).toHaveAttribute('data-state', 'closed');
     expect(overlay).toHaveAttribute('aria-hidden', 'true');
@@ -69,19 +69,19 @@ describe('UiDrawer 开合生命周期', () => {
     const doc = container.ownerDocument;
 
     rerender(
-      <UiDrawer open={false} title="高级" onOpenChange={onOpenChange}>
+      <SoDrawer open={false} title="高级" onOpenChange={onOpenChange}>
         抽屉内容
-      </UiDrawer>
+      </SoDrawer>
     );
     rerender(
-      <UiDrawer open title="高级" onOpenChange={onOpenChange}>
+      <SoDrawer open title="高级" onOpenChange={onOpenChange}>
         抽屉内容
-      </UiDrawer>
+      </SoDrawer>
     );
 
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(screen.getByText('抽屉内容')).toBeInTheDocument();
-    expect(doc.querySelector('.ui-drawer-overlay')).toHaveAttribute('data-state', 'open');
+    expect(doc.querySelector('.so-drawer-overlay')).toHaveAttribute('data-state', 'open');
   });
 
   it('Esc 与遮罩点击仍然只上报一次关闭', async () => {
@@ -90,13 +90,13 @@ describe('UiDrawer 开合生命周期', () => {
     const { container } = render(element);
     const doc = container.ownerDocument;
     await waitFor(() => {
-      expect(doc.querySelector('.ui-drawer-overlay')).toHaveAttribute('data-state', 'open');
+      expect(doc.querySelector('.so-drawer-overlay')).toHaveAttribute('data-state', 'open');
     });
 
     await user.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledTimes(1);
 
-    const overlay = doc.querySelector('.ui-drawer-overlay');
+    const overlay = doc.querySelector('.so-drawer-overlay');
     expect(overlay).not.toBeNull();
     await user.click(overlay as HTMLElement);
     expect(onOpenChange).toHaveBeenCalledTimes(2);

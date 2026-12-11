@@ -1,9 +1,9 @@
 .playground {
   min-height: 100vh;
   background:
-    linear-gradient(var(--ui-color-hover-overlay) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ui-color-hover-overlay) 1px, transparent 1px),
-    var(--ui-color-bg-page);
+    linear-gradient(var(--so-color-hover-overlay) 1px, transparent 1px),
+    linear-gradient(90deg, var(--so-color-hover-overlay) 1px, transparent 1px),
+    var(--so-color-bg-page);
   background-size: 40px 40px;
 }
 
@@ -17,8 +17,8 @@
   gap: 16px;
   min-height: 58px;
   padding: 10px 24px;
-  border-bottom: 1px solid var(--ui-color-border);
-  background: color-mix(in srgb, var(--ui-color-bg-page) 92%, transparent);
+  border-bottom: 1px solid var(--so-color-border);
+  background: color-mix(in srgb, var(--so-color-bg-page) 92%, transparent);
   backdrop-filter: blur(12px);
 }
 
@@ -33,10 +33,10 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--ui-color-primary);
-  border-radius: var(--ui-radius-control);
-  color: var(--ui-color-primary);
-  background: color-mix(in srgb, var(--ui-color-primary) 8%, transparent);
+  border: 1px solid var(--so-color-primary);
+  border-radius: var(--so-radius-control);
+  color: var(--so-color-primary);
+  background: color-mix(in srgb, var(--so-color-primary) 8%, transparent);
 }
 
 .playground__brand div {
@@ -46,13 +46,13 @@
 }
 
 .playground__brand strong {
-  font-family: var(--ui-font-display);
+  font-family: var(--so-font-display);
   font-size: 12px;
   letter-spacing: .12em;
 }
 
 .playground__brand span:last-child {
-  color: var(--ui-color-text-tertiary);
+  color: var(--so-color-text-tertiary);
   font-size: 10px;
 }
 
@@ -61,18 +61,18 @@
   align-items: center;
   gap: 3px;
   padding: 3px;
-  border: 1px solid var(--ui-color-border);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-color-bg-surface);
+  border: 1px solid var(--so-color-border);
+  border-radius: var(--so-radius-control);
+  background: var(--so-color-bg-surface);
 }
 
 .playground__theme-switch button {
   min-height: 26px;
   padding: 0 9px;
   border: 0;
-  border-radius: var(--ui-radius-small);
+  border-radius: var(--so-radius-small);
   background: transparent;
-  color: var(--ui-color-text-tertiary);
+  color: var(--so-color-text-tertiary);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .05em;
@@ -81,12 +81,12 @@
 
 .playground__theme-switch button[data-active='true'],
 .playground__theme-switch button:hover {
-  color: var(--ui-color-primary);
-  background: color-mix(in srgb, var(--ui-color-primary) 10%, transparent);
+  color: var(--so-color-primary);
+  background: color-mix(in srgb, var(--so-color-primary) 10%, transparent);
 }
 
 .playground__theme-switch .playground__mode {
-  border-left: 1px solid var(--ui-color-border);
+  border-left: 1px solid var(--so-color-border);
   border-radius: 0;
 }
 
@@ -107,9 +107,9 @@
   gap: 7px;
   min-height: 32px;
   padding: 0 9px 0 3px;
-  border: 1px solid var(--ui-color-border);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-color-bg-surface);
+  border: 1px solid var(--so-color-border);
+  border-radius: var(--so-radius-control);
+  background: var(--so-color-bg-surface);
   cursor: pointer;
 }
 
@@ -118,7 +118,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: var(--ui-radius-small);
+  border-radius: var(--so-radius-small);
   background: transparent;
   cursor: pointer;
 }
@@ -129,7 +129,7 @@
 
 .playground__brand-color input[type='color']::-webkit-color-swatch {
   border: 0;
-  border-radius: var(--ui-radius-small);
+  border-radius: var(--so-radius-small);
 }
 
 .playground__brand-color span {
@@ -139,14 +139,14 @@
 }
 
 .playground__brand-color b {
-  color: var(--ui-color-text-tertiary);
+  color: var(--so-color-text-tertiary);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: .08em;
 }
 
 .playground__brand-color code {
-  color: var(--ui-color-primary);
+  color: var(--so-color-primary);
   font-size: 10px;
   letter-spacing: .04em;
 }
@@ -168,7 +168,7 @@
 .playground__hero h1 {
   max-width: 720px;
   margin: 14px 0 10px;
-  font-family: var(--ui-font-display);
+  font-family: var(--so-font-display);
   font-size: clamp(28px, 4vw, 46px);
   line-height: 1.08;
   letter-spacing: -.02em;
@@ -177,7 +177,7 @@
 .playground__hero p {
   max-width: 650px;
   margin: 0 0 18px;
-  color: var(--ui-color-text-secondary);
+  color: var(--so-color-text-secondary);
   font-size: 14px;
   line-height: 1.8;
 }
@@ -185,16 +185,16 @@
 .playground__install {
   display: inline-flex;
   padding: 8px 12px;
-  border: 1px solid var(--ui-color-border);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-color-bg-surface);
-  color: var(--ui-color-secondary);
+  border: 1px solid var(--so-color-border);
+  border-radius: var(--so-radius-control);
+  background: var(--so-color-bg-surface);
+  color: var(--so-color-secondary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
 
 .playground__system-card {
-  background: color-mix(in srgb, var(--ui-color-bg-surface) 92%, transparent);
+  background: color-mix(in srgb, var(--so-color-bg-surface) 92%, transparent);
 }
 
 .playground__system-row {
@@ -203,8 +203,8 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 32px;
-  border-bottom: 1px solid var(--ui-color-border);
-  color: var(--ui-color-text-secondary);
+  border-bottom: 1px solid var(--so-color-border);
+  color: var(--so-color-text-secondary);
   font-size: 10px;
   letter-spacing: .05em;
 }
@@ -220,7 +220,7 @@
 }
 
 .playground__system-row b {
-  color: var(--ui-color-primary);
+  color: var(--so-color-primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -236,15 +236,15 @@
 }
 
 .playground__section-title > span {
-  color: var(--ui-color-primary);
-  font-family: var(--ui-font-display);
+  color: var(--so-color-primary);
+  font-family: var(--so-font-display);
   font-size: 11px;
   letter-spacing: .12em;
 }
 
 .playground__section-title h2 {
   margin: 0;
-  font-family: var(--ui-font-display);
+  font-family: var(--so-font-display);
   font-size: 15px;
   letter-spacing: .03em;
 }
@@ -293,14 +293,14 @@
   gap: 16px;
   margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px solid var(--ui-color-border);
+  border-top: 1px solid var(--so-color-border);
 }
 
 .playground__switch-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--ui-color-text-secondary);
+  color: var(--so-color-text-secondary);
   font-size: 11px;
 }
 
@@ -322,10 +322,10 @@
   justify-content: center;
   gap: 10px;
   min-height: 88px;
-  border: 1px dashed var(--ui-color-border);
-  border-radius: var(--ui-radius-control);
-  color: var(--ui-color-text-tertiary);
-  font-family: var(--ui-font-display);
+  border: 1px dashed var(--so-color-border);
+  border-radius: var(--so-radius-control);
+  color: var(--so-color-text-tertiary);
+  font-family: var(--so-font-display);
   font-size: 11px;
   letter-spacing: .08em;
 }
@@ -333,7 +333,7 @@
 .playground__tab-panel {
   min-height: 44px;
   padding: 14px 0;
-  color: var(--ui-color-text-secondary);
+  color: var(--so-color-text-secondary);
 }
 
 .playground__steps {
@@ -354,8 +354,8 @@
   gap: 8px;
   margin-top: 20px;
   padding-top: 14px;
-  border-top: 1px solid var(--ui-color-border);
-  color: var(--ui-color-text-tertiary);
+  border-top: 1px solid var(--so-color-border);
+  color: var(--so-color-text-tertiary);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -364,7 +364,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--ui-color-warning);
+  color: var(--so-color-warning);
 }
 
 .playground__mobile-preview {
@@ -372,14 +372,14 @@
   width: min(390px, 100%);
   min-height: 620px;
   margin: 0 auto;
-  border: 1px solid var(--ui-color-border);
+  border: 1px solid var(--so-color-border);
   border-radius: 22px;
-  background: var(--ui-color-bg-page);
-  box-shadow: var(--ui-shadow-card-hover);
+  background: var(--so-color-bg-page);
+  box-shadow: var(--so-shadow-card-hover);
   overflow: hidden;
 }
 
-.playground__mobile-preview .ui-mobile-nav {
+.playground__mobile-preview .so-mobile-nav {
   position: absolute;
 }
 
@@ -389,7 +389,7 @@
   justify-content: space-between;
   height: 34px;
   padding: 0 18px;
-  color: var(--ui-color-text-secondary);
+  color: var(--so-color-text-secondary);
   font-size: 10px;
   font-weight: 700;
 }
@@ -418,8 +418,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 18px 24px;
-  border-top: 1px solid var(--ui-color-border);
-  color: var(--ui-color-text-tertiary);
+  border-top: 1px solid var(--so-color-border);
+  color: var(--so-color-text-tertiary);
   font-size: 10px;
   letter-spacing: .05em;
 }

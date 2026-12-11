@@ -44,6 +44,13 @@ function scanRules(css: string): ScannedRule[] {
 
   for (let i = 0; i < css.length; i += 1) {
     const ch = css[i];
+    // A top-level `;` ends a statement (`@import`, `@charset`). Without this flush the next
+    // rule's prelude inherits it, starts with `@` and silently drops out of the census —
+    // which is how `html[data-so-theme]` right after `@import './tokens.css'` went unseen.
+    if (ch === ';' && stack.length === 0) {
+      buffer = '';
+      continue;
+    }
     if (ch === '{') {
       const leading = buffer.length - buffer.replace(/^\s+/, '').length;
       stack.push({ prelude: buffer.trim(), selectorStart: i - buffer.length + leading, bodyStart: i });
@@ -90,9 +97,16 @@ function splitSelectorList(prelude: string): string[] {
   return parts.filter(Boolean);
 }
 
-/** `[data-ui-theme]` / `[data-theme-style=…]` / `[data-theme-mode=…]` gate the host out. */
+/**
+ * `[data-so-theme]` / `[data-theme-style=…]` / `[data-theme-mode=…]` gate the host out.
+ *
+ * Deliberately the shipped prefix only: the rename moved the whole namespace, so a rule gated
+ * on the retired attribute would paint a host that never opted in. Treating it as a gate would
+ * hide exactly the bug the census exists to find — the retired spelling is asserted as a leak
+ * below, assembled at runtime so this file carries no old-name literal of its own.
+ */
 function isThemeQualified(segment: string): boolean {
-  return /\[data-(ui-theme|theme-style|theme-mode)\b/i.test(segment);
+  return /\[data-(so-theme|theme-style|theme-mode)\b/i.test(segment);
 }
 
 /** Reaches an element the host owns: `:root`, bare `html` / `body`, or an unscoped `*`. */
@@ -113,14 +127,170 @@ const KEYFRAME_STEP = /^(?:from|to|\d+(?:\.\d+)?%)$/i;
 
 const lineOf = (css: string, index: number) => css.slice(0, index).split('\n').length;
 
-/** Every selector segment in a stylesheet that a host page can be matched by. */
+/* ------------------------------------------------------------------ *
+ * Round-2 hardening.
+ *
+ * `isHostReachable` above only knew about `html` / `body` / `*` / `:root`, and it let a
+ * segment off the hook as soon as the literal `[data-so-theme` appeared *anywhere* in it.
+ * Two leak shapes walked straight through:
+ *   1. `button { color: red }` — a bare type selector retargets every host `<button>`;
+ *   2. `html:not([data-so-theme]) body { … }` — the theme attribute sits inside a
+ *      negation, so the rule fires precisely on hosts that did NOT opt in.
+ *
+ * The census below replaces that check. Stated as a rule:
+ *
+ *   A selector segment is a violation when its TARGET compound (the rightmost one, which
+ *   is what the rule actually paints) can match a node the library does not own — a bare
+ *   element type, `*`, a bare attribute or a bare pseudo-element — and no compound in the
+ *   segment carries a POSITIVE theme gate (`[data-so-theme]`, `[data-theme-style=…]`,
+ *   `[data-theme-mode=…]`) or a `so-`-namespaced class.
+ *
+ * Details that keep it honest:
+ *   - Negation-ish functions (`:not`, `:has`, `:nth-*`, `:lang`, `:dir`) have their
+ *     argument dropped before the gate test, so they can never shield anything.
+ *   - `:where()` / `:is()` are transparent to matching, so they are unwrapped to reach the
+ *     element list inside; `:where(html[data-so-theme])` still gates, `:where(button)` still
+ *     leaks.
+ *   - A `so-` class anywhere in the segment scopes the target to a subtree the library
+ *     renders, which is the convention the 640 namespaced segments rely on (asserted by
+ *     `selectorCensus` below, so the figure cannot rot again).
+ *   - `@keyframes` steps and `@font-face` descriptors are exempt (they never match an
+ *     element). `@media` and `@supports` are NOT exemptions: a conditional at-rule guards
+ *     when a declaration applies, not which node it can reach, so `@supports (…) { button {
+ *     … } }` still leaks. A properly gated rule nested in either yields no finding, so
+ *     neither produces a false positive.
+ * ------------------------------------------------------------------ */
+
+/** Functions whose argument must not be read as a positive theme gate. */
+const NEGATING = [':not', ':has', ':nth-child', ':nth-last-child', ':nth-of-type', ':nth-last-of-type', ':lang', ':dir'];
+
+/** `:where` / `:is` / `:matches` / `:any` match exactly their argument list. */
+const TRANSPARENT = /^:(?:where|is|matches|any)\(([\s\S]*)\)$/i;
+
+/** Blanks the argument of each negating function, keeping the function itself. */
+function dropNegationArguments(segment: string): string {
+  let out = '';
+  let i = 0;
+
+  while (i < segment.length) {
+    const rest = segment.slice(i).toLowerCase();
+    const hit = NEGATING.find((name) => rest.startsWith(name) && rest[name.length] === '(');
+
+    if (!hit) {
+      out += segment[i];
+      i += 1;
+      continue;
+    }
+
+    let depth = 0;
+    let k = i + hit.length;
+    for (; k < segment.length; k += 1) {
+      if (segment[k] === '(') depth += 1;
+      else if (segment[k] === ')') {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    out += `${hit}()`;
+    i = k + 1;
+  }
+
+  return out;
+}
+
+/** Split a complex selector into compounds on combinators that sit at depth zero. */
+function splitCompounds(segment: string): string[] {
+  const compounds: string[] = [];
+  let depth = 0;
+  let current = '';
+
+  for (const ch of segment) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+
+    if (depth === 0 && /[\s>+~]/.test(ch)) {
+      if (current.trim()) compounds.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) compounds.push(current.trim());
+  return compounds;
+}
+
+/** Element names the target compound can paint; `*` for anything not class-scoped. */
+function targetedElements(compound: string): string[] {
+  const inner = compound.match(TRANSPARENT);
+  const parts = inner ? splitSelectorList(inner[1]) : [compound];
+  const names: string[] = [];
+
+  for (const part of parts) {
+    const type = part.match(/^([a-z][a-z0-9-]*)/i);
+    // `.so-x`, `#id`, `:hover` lead with punctuation, so they own nothing global.
+    if (type) names.push(type[1].toLowerCase());
+    else if (/^\*/.test(part) || /^::[a-z-]/i.test(part) || /^\[/.test(part)) names.push('*');
+  }
+  return names;
+}
+
+const SO_NAMESPACE = /\.so-[a-z0-9_-]/i;
+
+interface HostTarget {
+  line: number;
+  segment: string;
+  elements: string[];
+  /** `theme` = positive attribute gate, `namespace` = a `so-` class scopes the subtree. */
+  gatedBy: 'theme' | 'namespace' | null;
+}
+
+/** Every segment that paints a node by element name / universal / attribute selector. */
+function hostTargets(css: string): { targets: HostTarget[]; leaks: HostTarget[] } {
+  const stripped = stripComments(css);
+  const targets: HostTarget[] = [];
+  const leaks: HostTarget[] = [];
+
+  for (const rule of scanRules(stripped)) {
+    if (!rule.prelude || rule.prelude.startsWith('@')) continue;
+    // Keyframe steps and @font-face descriptors never match an element.
+    if (
+      rule.ancestors.some((ancestor) => /^@(?:keyframes|font-face)/i.test(ancestor)) ||
+      KEYFRAME_STEP.test(rule.prelude)
+    ) {
+      continue;
+    }
+
+    const line = lineOf(stripped, rule.selectorStart);
+    for (const segment of splitSelectorList(rule.prelude)) {
+      const compounds = splitCompounds(dropNegationArguments(segment));
+      const elements = targetedElements(compounds[compounds.length - 1] ?? '');
+      if (elements.length === 0) continue;
+
+      const gatedBy = compounds.some((c) => isThemeQualified(c))
+        ? 'theme' as const
+        : compounds.some((c) => SO_NAMESPACE.test(c))
+          ? 'namespace' as const
+          : null;
+
+      const target: HostTarget = { line, segment: segment.replace(/\s+/g, ' '), elements, gatedBy };
+      targets.push(target);
+      if (!gatedBy) leaks.push(target);
+    }
+  }
+
+  return { targets, leaks };
+}
+
+const describeTarget = (source: string, t: HostTarget) =>
+  `${source} line ${t.line}: [${t.elements.join(',')}] ${t.segment}`;
+
+/** Legacy shim: the original `html`/`body`/`*`/`:root` census, now on top of the new engine. */
 function hostLeaks(css: string): string[] {
   const stripped = stripComments(css);
   const hits: string[] = [];
 
   for (const rule of scanRules(stripped)) {
     if (!rule.prelude || rule.prelude.startsWith('@')) continue;
-    // `from` / `to` / `50%` belong to @keyframes, they never match an element.
     if (rule.ancestors.some((ancestor) => /^@keyframes/i.test(ancestor)) || KEYFRAME_STEP.test(rule.prelude)) continue;
 
     const media = rule.ancestors.filter((ancestor) => ancestor.startsWith('@')).join(' ');
@@ -133,6 +303,55 @@ function hostLeaks(css: string): string[] {
 
   return hits;
 }
+
+/** The nine host-reachable segments the shipped stylesheet deliberately keeps, in file order. */
+const STYLESHEET_BASELINE = [
+  'html|html[data-so-theme]',
+  'body|html[data-so-theme] body',
+  '*|html[data-so-theme] *',
+  '*|html[data-so-theme] *::before',
+  '*|html[data-so-theme] *::after',
+  'button,input,textarea,select|:where(html[data-so-theme]) :where(button, input, textarea, select)',
+  'button|:where(html[data-so-theme]) :where(button)',
+  'svg|.so-popconfirm__warning > svg',
+  'body|html[data-so-theme] body'
+];
+
+/**
+ * Selector census on the shipped `so-` vocabulary. `segments` counts every selector segment
+ * the file declares (at-rule preludes and keyframe steps excluded), `namespaced` the ones
+ * carrying a `.so-` class, `themeGated` the ones carrying a positive theme attribute gate,
+ * `hostPainting` / `leaks` the ones reaching a node the host owns.
+ */
+function selectorCensus(css: string) {
+  const stripped = stripComments(css);
+  let segments = 0;
+  let namespaced = 0;
+  let themeGated = 0;
+
+  for (const rule of scanRules(stripped)) {
+    if (!rule.prelude || rule.prelude.startsWith('@')) continue;
+    if (
+      rule.ancestors.some((ancestor) => /^@(?:keyframes|font-face)/i.test(ancestor)) ||
+      KEYFRAME_STEP.test(rule.prelude)
+    ) {
+      continue;
+    }
+
+    for (const segment of splitSelectorList(dropNegationArguments(rule.prelude))) {
+      segments += 1;
+      const compounds = splitCompounds(segment);
+      if (compounds.some((c) => isThemeQualified(c))) themeGated += 1;
+      if (compounds.some((c) => SO_NAMESPACE.test(c))) namespaced += 1;
+    }
+  }
+
+  const { targets, leaks } = hostTargets(css);
+  return { segments, namespaced, themeGated, hostPainting: targets.length, leaks: leaks.length };
+}
+
+const SRC_STYLESHEET_CENSUS = { segments: 648, namespaced: 640, themeGated: 32, hostPainting: 9, leaks: 0 };
+const DIST_STYLESHEET_CENSUS = { segments: 648, namespaced: 640, themeGated: 32, hostPainting: 9, leaks: 0 };
 
 function readSource(rel: string): string | undefined {
   const abs = resolve(process.cwd(), rel);
@@ -156,6 +375,76 @@ describe('host selector isolation (P0-2)', () => {
     expect(leaks).toEqual([]);
   });
 
+  it('flags bare element selectors and negated-theme leaks (round-2 sensitivity)', () => {
+    // Shape 1: a bare element block retargets every matching host node.
+    expect(hostTargets('button { color: red }').leaks.map((t) => t.segment)).toEqual(['button']);
+    expect(hostTargets('a { color: red }').leaks.map((t) => t.segment)).toEqual(['a']);
+    expect(hostTargets('input { color: red }').leaks.map((t) => t.segment)).toEqual(['input']);
+    expect(hostTargets('svg { color: red }').leaks.map((t) => t.segment)).toEqual(['svg']);
+    expect(hostTargets('div.host-thing { color: red }').leaks.map((t) => t.elements)).toEqual([['div']]);
+    // A `so-` class anywhere scopes the target to a subtree the library renders, which is
+    // the convention the 640 namespaced segments rely on — so this one is deliberately not
+    // a leak, and dropping the prefix turns it back into one.
+    expect(hostTargets('div.so-thing { color: red }').leaks).toEqual([]);
+    expect(hostTargets('div.thing { color: red }').leaks.map((t) => t.elements)).toEqual([['div']]);
+    expect(hostTargets('.so-x, a, .so-y { color: red }').leaks.map((t) => t.segment)).toEqual(['a']);
+    // :where / :is are transparent, so they neither add nor remove a gate.
+    expect(hostTargets(':where(button, input) { color: red }').leaks.map((t) => t.elements)).toEqual([
+      ['button', 'input']
+    ]);
+    expect(hostTargets(':is(html[data-so-theme]) input { color: red }').leaks).toEqual([]);
+
+    // Migration guard: only the shipped `so-` theme attribute qualifies a rule. Any other
+    // spelling — the retired prefix or a foreign one — leaves the rule unscoped, so a
+    // half-renamed stylesheet reports as the leak it is. The retired prefix is assembled at
+    // runtime so the rename census has no old-name literal to except in this file.
+    const RETIRED_PREFIX = 'ui-';
+    const retiredAttr = `data-${RETIRED_PREFIX}theme`;
+    expect(hostTargets(`html[${retiredAttr}] body { color: red }`).leaks.map((t) => t.segment)).toEqual([
+      `html[${retiredAttr}] body`
+    ]);
+    expect(hostTargets(`div.${RETIRED_PREFIX}thing { color: red }`).leaks.map((t) => t.elements)).toEqual([['div']]);
+    for (const attr of ['data-x-theme', 'data-theme']) {
+      expect(hostTargets(`html[${attr}] body { color: red }`).leaks.map((t) => t.segment)).toEqual([
+        `html[${attr}] body`
+      ]);
+    }
+    // Positive control: the shipped attribute does gate the same shape off.
+    expect(hostTargets('html[data-so-theme] body { color: red }').leaks).toEqual([]);
+
+    // Shape 2: the theme attribute sits inside a negation, so it matches hosts that opted OUT.
+    expect(hostTargets('html:not([data-so-theme]) body { color: red }').leaks.map((t) => t.segment)).toEqual([
+      'html:not([data-so-theme]) body'
+    ]);
+    expect(hostTargets('html:not([data-so-theme]) .so-x, html:not([data-so-theme]) a { c: 1 }').leaks.map((t) => t.segment)).toEqual([
+      'html:not([data-so-theme]) a'
+    ]);
+
+    // Both shapes used to pass the round-1 gate; assert that explicitly so the blind spot
+    // cannot come back with the old helper.
+    expect(hostLeaks('button { color: red }')).toEqual([]);
+    expect(hostLeaks('html:not([data-so-theme]) body { color: red }')).toEqual([]);
+  });
+
+  it('leaves legitimate constructs alone (no false positives)', () => {
+    const legal = [
+      // The @media shape the file actually ships.
+      '@media (pointer: coarse), (max-width: 640px) { html[data-so-theme] body { font-size: 14px } }',
+      '@keyframes so-spin { from { transform: rotate(0) } 50% { opacity: .5 } to { transform: rotate(360deg) } }',
+      '@font-face { font-family: "X"; src: url(a.woff2) format("woff2") }',
+      '@supports (display: grid) { html[data-so-theme] .so-x > button { display: block } }',
+      // Pseudo-element-only compound under a namespaced class.
+      '.so-button::before { content: "" }',
+      // Plain component rules — the bulk of the file.
+      '.so-button { color: red }',
+      '.so-icon-button:hover:not(:disabled) { color: red }'
+    ];
+
+    for (const css of legal) {
+      expect(hostTargets(css).leaks, css).toEqual([]);
+    }
+  });
+
   it('keeps :root out of styles.css, including inside media blocks', () => {
     const css = readSource('src/styles/styles.css');
     expect(css, 'src/styles/styles.css missing').toBeDefined();
@@ -169,7 +458,7 @@ describe('host selector isolation (P0-2)', () => {
     expect(rootSegments).toEqual([]);
   });
 
-  it('limits tokens.css :root to --ui-* custom properties only', () => {
+  it('limits tokens.css :root to --so-* custom properties only', () => {
     for (const source of ['src/styles/tokens.css', 'dist/tokens.css']) {
       const css = readSource(source);
       if (css === undefined) continue;
@@ -181,11 +470,12 @@ describe('host selector isolation (P0-2)', () => {
         .split(';')
         .map((decl) => decl.trim())
         .filter(Boolean);
-      const nonToken = declarations.filter((decl) => !/^--ui-[a-z0-9-]+\s*:/i.test(decl));
+      const nonToken = declarations.filter((decl) => !/^--so-[a-z0-9-]+\s*:/i.test(decl));
 
       // Host-affecting properties (color-scheme, font-size…) belong to the theme blocks.
       expect(nonToken, `${source}: ${nonToken.join(' | ')}`).toEqual([]);
-      expect(declarations.length, `${source} token declarations`).toBeGreaterThan(40);
+      // Exact, not "> 40": the rename is byte-neutral and must not add or drop a key.
+      expect(declarations.length, `${source} token declarations`).toBe(51);
     }
   });
 
@@ -195,7 +485,7 @@ describe('host selector isolation (P0-2)', () => {
     const leaky = [
       '@media (pointer: coarse), (max-width: 640px) {',
       '  :root,',
-      '  html[data-ui-theme] body {',
+      '  html[data-so-theme] body {',
       '    font-size: 14px;',
       '  }',
       '}'
@@ -204,10 +494,39 @@ describe('host selector isolation (P0-2)', () => {
     expect(hostLeaks(leaky)).toEqual(['line 2 in @media (pointer: coarse), (max-width: 640px): :root']);
 
     // The scoped rewrite of the same rule is clean, and bare host selectors still trip it.
-    expect(hostLeaks('@media (max-width: 640px) {\n  html[data-ui-theme] body { font-size: 14px }\n}')).toEqual([]);
-    expect(hostLeaks('body { margin: 0 }\n*, html:not([data-ui-theme]) * { box-sizing: border-box }')).toEqual([
+    expect(hostLeaks('@media (max-width: 640px) {\n  html[data-so-theme] body { font-size: 14px }\n}')).toEqual([]);
+    expect(hostLeaks('body { margin: 0 }\n*, html:not([data-so-theme]) * { box-sizing: border-box }')).toEqual([
       'line 1: body',
       'line 2: *'
     ]);
+  });
+
+  it('counts every host-painting segment in both stylesheets against the audited baseline', () => {
+    const signature = (t: HostTarget) => `${t.elements.join(',')}|${t.segment}`;
+
+    for (const source of ['src/styles/styles.css', 'dist/styles.css']) {
+      const css = readSource(source);
+      if (css === undefined) continue;
+
+      const { targets, leaks } = hostTargets(css);
+
+      // Nine, derived from the source rather than tuned to a green run: the theme root (line
+      // 3), the two body rules (13 and the @media one at 3345), the border-box trio (22),
+      // the two :where form-control resets (28, 32) and the popconfirm icon (3263). Every
+      // one carries a positive gate; nothing else in the 3,497-line file paints a host node.
+      expect(leaks.map((t) => describeTarget(source, t)), `${source} unscoped leaks`).toEqual([]);
+      expect(targets.length, `${source} host-painting segments`).toBe(9);
+      expect(targets.map(signature).sort(), source).toEqual([...STYLESHEET_BASELINE].sort());
+      expect(targets.every((t) => t.gatedBy !== null), source).toBe(true);
+
+      // Census recomputed for the `so-` vocabulary after the Ui -> So identity rename. These
+      // are the numbers the gate is really standing on: without the namespace count the
+      // baseline above would pass even if every component rule lost its qualifier, because a
+      // bare `.foo { }` paints nothing host-reachable.
+      const counted = selectorCensus(css);
+      expect(counted, source).toEqual(
+        source === 'src/styles/styles.css' ? SRC_STYLESHEET_CENSUS : DIST_STYLESHEET_CENSUS
+      );
+    }
   });
 });

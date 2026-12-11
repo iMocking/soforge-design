@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, isColor, mixColors, parseColor } from './color.js';
 import { PRESET_TOKENS } from './preset-tokens.js';
 import { createTheme, getPresetVars, resolveThemeVars } from './theme-config.js';
-import type { UiThemeColors, UiRawTokens } from './theme-config.js';
-import type { UiTheme, UiThemeMode } from './theme.js';
+import type { SoThemeColors, SoRawTokens } from './theme-config.js';
+import type { SoTheme, SoThemeMode } from './theme.js';
 
 /**
  * P0-5 regression gate. These are the five real palettes the library ships; every
@@ -17,42 +17,42 @@ const PALETTES = ['ironcore:dark', 'ironcore:light', 'nexus:dark', 'nexus:light'
 /**
  * Inks styles.css paints with `color:` on a tinted or plain host surface. Not the
  * three "semantic" tokens only:
- * - `--ui-color-info`: `.ui-tag--info` (:1113), `.ui-alert--info .ui-alert__icon`
- *   (:1632), `.ui-message__icon` (:1913), `.ui-result__icon` (:2206);
- * - `--ui-color-primary`: `.ui-tag--primary` (:1089), `.ui-step[data-status='current']`
- *   (:1016), `.ui-dropdown__item[aria-checked] .ui-dropdown__check` (:1057),
- *   `.ui-icon-button:hover` (:201).
- * `--ui-color-secondary`/`--ui-color-on-secondary` stay out: no `color:` reference
+ * - `--so-color-info`: `.so-tag--info` (:1113), `.so-alert--info .so-alert__icon`
+ *   (:1632), `.so-message__icon` (:1913), `.so-result__icon` (:2206);
+ * - `--so-color-primary`: `.so-tag--primary` (:1089), `.so-step[data-status='current']`
+ *   (:1016), `.so-dropdown__item[aria-checked] .so-dropdown__check` (:1057),
+ *   `.so-icon-button:hover` (:201).
+ * `--so-color-secondary`/`--so-color-on-secondary` stay out: no `color:` reference
  * exists for them in styles.css (P1-12).
  */
 const SEMANTIC_INKS = [
-  '--ui-color-success',
-  '--ui-color-warning',
-  '--ui-color-danger',
-  '--ui-color-info',
-  '--ui-color-primary'
+  '--so-color-success',
+  '--so-color-warning',
+  '--so-color-danger',
+  '--so-color-info',
+  '--so-color-primary'
 ] as const;
 
 /**
- * Opaque hosting surfaces a semantic ink can land on. `--ui-color-bg-muted` is
+ * Opaque hosting surfaces a semantic ink can land on. `--so-color-bg-muted` is
  * deliberately out of scope: no semantic text is painted on it.
  */
 const HOST_SURFACES = [
-  '--ui-color-bg-page',
-  '--ui-color-bg-surface',
-  '--ui-color-bg-elevated',
-  '--ui-color-bg-popover'
+  '--so-color-bg-page',
+  '--so-color-bg-surface',
+  '--so-color-bg-elevated',
+  '--so-color-bg-popover'
 ] as const;
 
 /**
- * Tint weights the real consumers use under the same ink: `.ui-tag--*` mixes 12%,
- * `.ui-button--danger` mixes 14%, 10% is the lighter hover/tag family. 0 is the
+ * Tint weights the real consumers use under the same ink: `.so-tag--*` mixes 12%,
+ * `.so-button--danger` mixes 14%, 10% is the lighter hover/tag family. 0 is the
  * untinted surface itself.
  */
 const TEXT_TINTS = [0, 10, 12, 14] as const;
 const AA_TEXT = 4.5;
 /**
- * `.ui-button--danger:hover` (styles.css:157) mixes the ink at 24% under the same
+ * `.so-button--danger:hover` (styles.css:157) mixes the ink at 24% under the same
  * ink text. docs/RELEASE-GAPS.md P0-5 adjudicates that pressed state as a
  * non-text-level surface, so it is gated at 3:1 — deliberately NOT the AA text bar.
  */
@@ -187,11 +187,11 @@ describe('semantic ink contrast (P0-5 gate)', () => {
 
     for (const paletteKey of PALETTES) {
       const palette = PRESET_TOKENS[paletteKey];
-      for (const solid of ['--ui-color-success', '--ui-color-danger'] as const) {
-        const ratio = contrastRatio(palette['--ui-color-on-overlay'], palette[solid]);
+      for (const solid of ['--so-color-success', '--so-color-danger'] as const) {
+        const ratio = contrastRatio(palette['--so-color-on-overlay'], palette[solid]);
         if (ratio < AA_TEXT) {
           failures.push(
-            `${paletteKey}: --ui-color-on-overlay(${palette['--ui-color-on-overlay']}) on ${solid}(${palette[solid]}) = ${ratio.toFixed(2)}`
+            `${paletteKey}: --so-color-on-overlay(${palette['--so-color-on-overlay']}) on ${solid}(${palette[solid]}) = ${ratio.toFixed(2)}`
           );
         }
       }
@@ -211,17 +211,17 @@ describe('custom theme coverage', () => {
    */
   function liveVars(
     label: string,
-    base: UiTheme,
-    mode: UiThemeMode | undefined,
-    colors: UiThemeColors,
-    tokens?: UiRawTokens
+    base: SoTheme,
+    mode: SoThemeMode | undefined,
+    colors: SoThemeColors,
+    tokens?: SoRawTokens
   ): Palette {
     const def = createTheme({ name: label, extends: base, mode, colors, tokens });
     return { ...getPresetVars(base, mode), ...resolveThemeVars(def) };
   }
 
-  const CUSTOM_THEMES: Array<[string, UiTheme, UiThemeMode | undefined, UiThemeColors, UiRawTokens?]> = [
-    // Bright brand hue on a dark skin: `--ui-color-info` follows primary by rule, so it
+  const CUSTOM_THEMES: Array<[string, SoTheme, SoThemeMode | undefined, SoThemeColors, SoRawTokens?]> = [
+    // Bright brand hue on a dark skin: `--so-color-info` follows primary by rule, so it
     // inherits the same readable-ink requirement as the bundled dark presets.
     ['gate-nexus-sky', 'nexus', undefined, { primary: '#38bdf8' }],
     ['gate-iron-amber', 'ironcore', undefined, { primary: '#fbbf24' }],
@@ -234,7 +234,7 @@ describe('custom theme coverage', () => {
       'daylight',
       'light',
       { primary: '#6d28d9', info: '#155e75', success: '#166534', warning: '#92400e', danger: '#991b1b' },
-      { '--ui-color-bg-page': '#eef2f7' }
+      { '--so-color-bg-page': '#eef2f7' }
     ]
   ];
 
@@ -255,13 +255,13 @@ describe('custom theme coverage', () => {
       'deep danger-family primary'
     );
 
-    // Measured status quo: #4f7cff on nexus bottoms out at 3.84 (--ui-color-info, which
+    // Measured status quo: #4f7cff on nexus bottoms out at 3.84 (--so-color-info, which
     // follows primary by rule, on the 14% tint of bg-elevated), and a dark-red primary
     // reaches 1.96 on the 14% tint of ironcore's bg-popover.
     expect(midTone.length).toBeGreaterThan(0);
-    expect(midTone.join('\n')).toMatch(/--ui-color-info/);
+    expect(midTone.join('\n')).toMatch(/--so-color-info/);
     expect(deepOnDark.length).toBeGreaterThan(0);
-    expect(deepOnDark.join('\n')).toMatch(/--ui-color-primary/);
+    expect(deepOnDark.join('\n')).toMatch(/--so-color-primary/);
   });
 });
 
@@ -309,10 +309,10 @@ describe('stylesheet source contract', () => {
     expect(violations).toEqual([]);
   });
 
-  it('drives .ui-space gap from the spacing token instead of a hardcoded 8px', () => {
-    const rule = readStyleRule(stylesSource(), '.ui-space {');
+  it('drives .so-space gap from the spacing token instead of a hardcoded 8px', () => {
+    const rule = readStyleRule(stylesSource(), '.so-space {');
 
-    expect(rule).toMatch(/gap:\s*var\(--ui-space-gap/);
+    expect(rule).toMatch(/gap:\s*var\(--so-space-gap/);
     expect(rule).not.toMatch(/gap:\s*\d/);
   });
 
@@ -325,16 +325,16 @@ describe('stylesheet source contract', () => {
         .map((s) => s.trim())
     );
     const required = [
-      '.ui-control',
-      '.ui-textarea',
-      '.ui-select__caret',
-      '.ui-switch__track',
-      '.ui-switch__thumb',
-      '.ui-card',
-      '.ui-modal',
-      '.ui-modal-overlay',
-      '.ui-drawer',
-      '.ui-drawer-overlay'
+      '.so-control',
+      '.so-textarea',
+      '.so-select__caret',
+      '.so-switch__track',
+      '.so-switch__thumb',
+      '.so-card',
+      '.so-modal',
+      '.so-modal-overlay',
+      '.so-drawer',
+      '.so-drawer-overlay'
     ];
 
     const missing = required.filter((selector) => !selectors.has(selector));

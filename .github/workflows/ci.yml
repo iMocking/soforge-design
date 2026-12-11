@@ -1,0 +1,96 @@
+# Release gates for soforge-design, run on every push and pull request.
+#
+# ---------------------------------------------------------------------------
+# STATUS: never executed. This file was authored in a checkout that cannot run
+# GitHub Actions, so nothing below is proven green by CI — only the commands it
+# calls were run by hand on THIS machine, on Node v24.21.0 / npm 11.x:
+#
+#   npm run typecheck        clean
+#   npm test                 22 files / 217 tests passed
+#   npm run build            vite + tsc declaration emit succeeded
+#   npm run pack:check -- --skip-registry   passed (see the flag note below)
+#   npm run verify:peer      verdict PASS (React 18.2 types)
+#   npm run gen:tokens       regenerated src/preset-tokens.ts byte-identical
+#
+# NOT verified here, and therefore unclaimed:
+#   * the node 18 / node 22 matrix. Only Node 24 is installed locally, so
+#     `pack:check` (and the rest) has never been observed to pass on 18 or 22.
+#   * `npm ci` itself: node_modules was installed before this workflow existed.
+#     package-lock.json IS committed (lockfileVersion 3), so `npm ci` is the
+#     correct install command rather than `npm install`.
+#   * any behaviour that only a real GitHub runner can show (caching, runner
+#     images, action versions).
+# ---------------------------------------------------------------------------
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: typecheck / test / build / pack (${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # package.json declares `engines.node: ">=18"`, so 18 is the floor the
+        # published package actually promises and 22 is the current LTS. Both
+        # are asserted by this matrix; neither has been run from this checkout
+        # (see STATUS above).
+        node: ['18', '22']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      # package-lock.json is committed, so the install is reproducible.
+      - name: Install
+        run: npm ci
+
+      # gen:tokens WRITES src/preset-tokens.ts (it mirrors tokens.css into the
+      # DOM-free export table). Run it, then fail on drift — this is the only
+      # gate in the file that mutates the checkout, so it must stay ahead of
+      # the pack:check working-tree assertion below.
+      - name: Generated tokens are in sync with tokens.css
+        run: |
+          npm run gen:tokens
+          git diff --exit-code src/preset-tokens.ts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # --skip-registry is required, not cosmetic: 0.1.0 is published, and
+      # check-package.mjs throws "already exists on the registry — bump the
+      # version" for any spec it can resolve. The rest of the audit (file list,
+      # export targets, size ceiling, runtime export contract, component count)
+      # runs unchanged.
+      - name: Package check
+        run: npm run pack:check -- --skip-registry
+
+      # React 18.2 peer types against the packed .d.ts. Needs network access to
+      # install the throwaway consumer.
+      - name: Peer contract
+        run: npm run verify:peer

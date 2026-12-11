@@ -4,10 +4,10 @@ import type { ForwardedRef, ReactNode, RefCallback } from 'react';
 
 /**
  * 语义色的公开名：`tone` 系组件（Tag/Timeline/Badge/Progress…）都从这条轴上取子集，
- * 于是「危险色」在组件之间是同一个字面量（P1-5）。`UiAlert` 的历史名 `error` 属既有契约，
+ * 于是「危险色」在组件之间是同一个字面量（P1-5）。`SoAlert` 的历史名 `error` 属既有契约，
  * 不在此轴上（见 README 的例外说明）。
  */
-export type UiSemanticTone = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+export type SoSemanticTone = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
 
 export function cx(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(' ');
@@ -64,6 +64,9 @@ interface ControlledStateOptions<T> {
   onChange?: (value: T) => void;
 }
 
+/** Marker for "no request is waiting on the consumer". `undefined` is a legal value. */
+const NO_PENDING = Symbol('soforge-design:no-pending');
+
 export function useControllableState<T>({
   value,
   defaultValue,
@@ -73,6 +76,11 @@ export function useControllableState<T>({
   const controlled = value !== undefined;
   const currentValue = controlled ? value : uncontrolledValue;
   const valueRef = useRef(currentValue);
+  /**
+   * The last value we published plus the displayed value it was requested against. A repeat
+   * of that request is the same request still in flight, not a new change.
+   */
+  const pendingRef = useRef<{ display: T; value: T } | typeof NO_PENDING>(NO_PENDING);
 
   valueRef.current = currentValue;
 
@@ -85,6 +93,32 @@ export function useControllableState<T>({
           : nextValue;
 
       if (Object.is(previousValue, resolvedValue)) return;
+
+      // P2-1: the `Object.is` guard above reads two different things depending on the branch.
+      // Uncontrolled writes the new value into `valueRef` synchronously, so it deduplicates
+      // against the last *request*; controlled lets the ref follow the prop, so a parent that
+      // has not applied the value yet made every repeat look like a fresh change (three
+      // requests in one handler = three notifications, where uncontrolled gave one). This
+      // clause makes the two branches agree: a repeat of a request we already published from
+      // the same displayed value is the same transition, not a new one.
+      //
+      // The marker is task-scoped on purpose. `queueMicrotask` below clears it before the next
+      // user gesture runs, so a consumer that has not moved the prop still hears about every
+      // independent close/open request — the behaviour SoModal/SoDrawer rely on when Esc and an
+      // overlay click both have to report. Only bursts inside a single task collapse.
+      if (
+        pendingRef.current !== NO_PENDING &&
+        Object.is(pendingRef.current.value, resolvedValue) &&
+        Object.is(pendingRef.current.display, previousValue)
+      ) {
+        return;
+      }
+
+      const pending = { display: previousValue, value: resolvedValue };
+      pendingRef.current = pending;
+      queueMicrotask(() => {
+        if (pendingRef.current === pending) pendingRef.current = NO_PENDING;
+      });
 
       if (!controlled) {
         // 只有非受控才把新值留在 ref 里：受控时值归调用方所有，ref 必须跟着 prop 走。

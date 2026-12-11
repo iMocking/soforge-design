@@ -5,7 +5,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const skipRegistry = process.argv.includes('--skip-registry');
-/** Known cost: `dist/index.js.map` alone is roughly half of the unpacked size. */
+/**
+ * Known cost: `dist/index.js.map` alone is half of the unpacked size — measured 394,849 B of
+ * 785,850 B = 50.2% at the 0.2.0 candidate (that candidate ships `CHANGELOG.md` in `files`, so
+ * the total includes the changelog itself: 23,588 B of it). The ceiling is that reading plus
+ * ~15% headroom (900,000 / 785,850 = 1.145), so a change that ships new bytes without a stated
+ * reason trips it instead of sliding under an unmotivated round number.
+ */
 const UNPACKED_LIMIT = 900_000;
 
 function git(command) {
@@ -94,46 +100,46 @@ const runtimeExports = [
   'MessageProvider',
   'PRESET_THEMES',
   'ThemeProvider',
-  'UiAlert',
-  'UiAvatar',
-  'UiBadge',
-  'UiBreadcrumb',
-  'UiButton',
-  'UiCard',
-  'UiCheckbox',
-  'UiCheckboxGroup',
-  'UiCollapse',
-  'UiDatePicker',
-  'UiDescriptions',
-  'UiDivider',
-  'UiDrawer',
-  'UiDropdown',
-  'UiEmpty',
-  'UiField',
-  'UiInput',
-  'UiMenu',
-  'UiMessageHost',
-  'UiMobileNav',
-  'UiModal',
-  'UiPagination',
-  'UiPopconfirm',
-  'UiProgress',
-  'UiRadio',
-  'UiRadioGroup',
-  'UiResult',
-  'UiSegmented',
-  'UiSelect',
-  'UiSkeleton',
-  'UiSpace',
-  'UiSpin',
-  'UiSteps',
-  'UiSwitch',
-  'UiTable',
-  'UiTabs',
-  'UiTag',
-  'UiTextarea',
-  'UiTimeline',
-  'UiTooltip',
+  'SoAlert',
+  'SoAvatar',
+  'SoBadge',
+  'SoBreadcrumb',
+  'SoButton',
+  'SoCard',
+  'SoCheckbox',
+  'SoCheckboxGroup',
+  'SoCollapse',
+  'SoDatePicker',
+  'SoDescriptions',
+  'SoDivider',
+  'SoDrawer',
+  'SoDropdown',
+  'SoEmpty',
+  'SoField',
+  'SoInput',
+  'SoMenu',
+  'SoMessageHost',
+  'SoMobileNav',
+  'SoModal',
+  'SoPagination',
+  'SoPopconfirm',
+  'SoProgress',
+  'SoRadio',
+  'SoRadioGroup',
+  'SoResult',
+  'SoSegmented',
+  'SoSelect',
+  'SoSkeleton',
+  'SoSpace',
+  'SoSpin',
+  'SoSteps',
+  'SoSwitch',
+  'SoTable',
+  'SoTabs',
+  'SoTag',
+  'SoTextarea',
+  'SoTimeline',
+  'SoTooltip',
   'contrastRatio',
   'createTheme',
   'defineLocale',
@@ -161,8 +167,8 @@ if (unregistered.length > 0) {
   );
 }
 
-// The advertised component count must equal the `Ui*` exports of the built bundle.
-const componentCount = actualExports.filter((name) => /^Ui[A-Z]/.test(name)).length;
+// The advertised component count must equal the `So*` exports of the built bundle.
+const componentCount = actualExports.filter((name) => /^So[A-Z]/.test(name)).length;
 const claims = [
   ['package.json description', manifest.description],
   ['README.md', readFileSync(resolve(root, 'README.md'), 'utf8')]
@@ -177,7 +183,7 @@ for (const [source, text] of claims) {
   for (const count of counts) {
     if (count !== componentCount) {
       throw new Error(
-        `${source} claims ${count} accessible components, but the bundle exports ${componentCount} Ui* symbols`
+        `${source} claims ${count} accessible components, but the bundle exports ${componentCount} So* symbols`
       );
     }
   }

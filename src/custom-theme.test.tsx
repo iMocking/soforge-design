@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createTheme, resolveThemeVars } from './theme-config.js';
 import { ThemeProvider, useTheme } from './theme.js';
-import type { UiThemeDefinition } from './theme-config.js';
+import type { SoThemeDefinition } from './theme-config.js';
 
 const brand = createTheme({
   name: 'brand-blue',
@@ -51,9 +51,9 @@ describe('createTheme', () => {
   });
 
   it('rejects raw tokens that are not plain custom properties', () => {
-    expect(() => createTheme({ name: 'ok', tokens: { 'ui-color-primary': 'red' } })).toThrow(/custom property/);
-    expect(() => createTheme({ name: 'ok', tokens: { '--ui-color-primary': 'red};x{' } })).toThrow(/quotes, braces/);
-    expect(() => createTheme({ name: 'ok', tokens: { '--ui-radius-card': '3px' } })).not.toThrow();
+    expect(() => createTheme({ name: 'ok', tokens: { 'so-color-primary': 'red' } })).toThrow(/custom property/);
+    expect(() => createTheme({ name: 'ok', tokens: { '--so-color-primary': 'red};x{' } })).toThrow(/quotes, braces/);
+    expect(() => createTheme({ name: 'ok', tokens: { '--so-radius-card': '3px' } })).not.toThrow();
   });
 
   it('drops empty colour entries so the base preset stays in charge', () => {
@@ -66,29 +66,29 @@ describe('createTheme', () => {
 describe('resolveThemeVars', () => {
   it('builds a primary ramp and the on-colours it needs', () => {
     const vars = resolveThemeVars(brand);
-    expect(vars['--ui-color-primary']).toBe('#4f7cff');
-    expect(vars['--ui-color-primary-light']).toBe('#84a3ff');
-    expect(vars['--ui-color-primary-hover']).toBe('#3f63cc');
-    expect(vars['--ui-color-primary-active']).toBe('#3654ad');
-    expect(vars['--ui-color-on-primary']).toBe('#1a1a1a');
-    expect(vars['--ui-color-secondary']).toBe('#ff2d95');
-    expect(vars['--ui-color-on-secondary']).toBe('#1a1a1a');
-    expect(vars['--ui-color-focus']).toBe('#4f7cff');
-    expect(vars['--ui-color-info']).toBe('#4f7cff');
+    expect(vars['--so-color-primary']).toBe('#4f7cff');
+    expect(vars['--so-color-primary-light']).toBe('#84a3ff');
+    expect(vars['--so-color-primary-hover']).toBe('#3f63cc');
+    expect(vars['--so-color-primary-active']).toBe('#3654ad');
+    expect(vars['--so-color-on-primary']).toBe('#1a1a1a');
+    expect(vars['--so-color-secondary']).toBe('#ff2d95');
+    expect(vars['--so-color-on-secondary']).toBe('#1a1a1a');
+    expect(vars['--so-color-focus']).toBe('#4f7cff');
+    expect(vars['--so-color-info']).toBe('#4f7cff');
   });
 
   it('leaves tokens the user did not touch undefined', () => {
     const vars = resolveThemeVars(amber);
     expect(Object.keys(vars).sort()).toEqual([
-      '--ui-color-focus',
-      '--ui-color-info',
-      '--ui-color-on-primary',
-      '--ui-color-primary',
-      '--ui-color-primary-active',
-      '--ui-color-primary-hover',
-      '--ui-color-primary-light'
+      '--so-color-focus',
+      '--so-color-info',
+      '--so-color-on-primary',
+      '--so-color-primary',
+      '--so-color-primary-active',
+      '--so-color-primary-hover',
+      '--so-color-primary-light'
     ]);
-    expect(vars['--ui-color-on-primary']).toBe('#1a1a1a');
+    expect(vars['--so-color-on-primary']).toBe('#1a1a1a');
   });
 
   it('lets explicit colours and raw tokens win over the derived values', () => {
@@ -96,14 +96,14 @@ describe('resolveThemeVars', () => {
       createTheme({
         name: 'wins',
         colors: { primary: '#4f7cff', onPrimary: '#001030', info: '#123456' },
-        tokens: { '--ui-color-primary-hover': '#000', '--ui-radius-card': '0px' }
+        tokens: { '--so-color-primary-hover': '#000', '--so-radius-card': '0px' }
       })
     );
-    expect(vars['--ui-color-on-primary']).toBe('#001030');
-    expect(vars['--ui-color-info']).toBe('#123456');
-    expect(vars['--ui-color-focus']).toBe('#4f7cff');
-    expect(vars['--ui-color-primary-hover']).toBe('#000');
-    expect(vars['--ui-radius-card']).toBe('0px');
+    expect(vars['--so-color-on-primary']).toBe('#001030');
+    expect(vars['--so-color-info']).toBe('#123456');
+    expect(vars['--so-color-focus']).toBe('#4f7cff');
+    expect(vars['--so-color-primary-hover']).toBe('#000');
+    expect(vars['--so-radius-card']).toBe('0px');
   });
 });
 
@@ -116,10 +116,10 @@ describe('ThemeProvider with custom themes', () => {
     );
     const root = document.documentElement;
 
-    expect(root).toHaveAttribute('data-ui-theme', 'brand-blue');
+    expect(root).toHaveAttribute('data-so-theme', 'brand-blue');
     expect(root).toHaveAttribute('data-theme-style', 'nexus');
-    expect(root.style.getPropertyValue('--ui-color-primary')).toBe('#4f7cff');
-    expect(root.style.getPropertyValue('--ui-color-primary-hover')).toBe('#3f63cc');
+    expect(root.style.getPropertyValue('--so-color-primary')).toBe('#4f7cff');
+    expect(root.style.getPropertyValue('--so-color-primary-hover')).toBe('#3f63cc');
     expect(screen.getByTestId('theme')).toHaveTextContent('brand-blue');
   });
 
@@ -128,7 +128,7 @@ describe('ThemeProvider with custom themes', () => {
     const root = document.documentElement;
 
     expect(root).toHaveAttribute('data-theme-style', 'nexus');
-    expect(root.style.getPropertyValue('--ui-color-primary')).toBe('');
+    expect(root.style.getPropertyValue('--so-color-primary')).toBe('');
   });
 
   it('clears the custom properties when switching back to a preset', () => {
@@ -137,32 +137,32 @@ describe('ThemeProvider with custom themes', () => {
         <Reader />
       </ThemeProvider>
     );
-    expect(document.documentElement.style.getPropertyValue('--ui-color-primary')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--so-color-primary')).toBe('');
 
     fireEvent.click(screen.getByText('use brand'));
-    expect(document.documentElement.style.getPropertyValue('--ui-color-primary')).toBe('#4f7cff');
+    expect(document.documentElement.style.getPropertyValue('--so-color-primary')).toBe('#4f7cff');
 
     fireEvent.click(screen.getByText('use preset'));
-    expect(document.documentElement.style.getPropertyValue('--ui-color-primary')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--so-color-primary')).toBe('');
     expect(document.documentElement).toHaveAttribute('data-theme-style', 'nexus');
-    expect(document.documentElement).toHaveAttribute('data-ui-theme', 'nexus');
+    expect(document.documentElement).toHaveAttribute('data-so-theme', 'nexus');
   });
 
   it('applies a custom theme chosen through setTheme and restores an authored var on unmount', () => {
-    document.documentElement.style.setProperty('--ui-color-primary', '#123456');
+    document.documentElement.style.setProperty('--so-color-primary', '#123456');
     const view = render(
       <ThemeProvider themes={[brand, amber]} defaultTheme="ironcore" storageKey="ct-set">
         <Reader />
       </ThemeProvider>
     );
-    expect(document.documentElement.style.getPropertyValue('--ui-color-primary')).toBe('#123456');
+    expect(document.documentElement.style.getPropertyValue('--so-color-primary')).toBe('#123456');
 
     fireEvent.click(screen.getByText('use brand'));
     expect(screen.getByTestId('theme')).toHaveTextContent('brand-blue');
-    expect(document.documentElement.style.getPropertyValue('--ui-color-primary')).toBe('#4f7cff');
+    expect(document.documentElement.style.getPropertyValue('--so-color-primary')).toBe('#4f7cff');
 
     view.unmount();
-    expect(document.documentElement.style.getPropertyValue('--ui-color-primary')).toBe('#123456');
+    expect(document.documentElement.style.getPropertyValue('--so-color-primary')).toBe('#123456');
   });
 
   it('honours a pinned mode and a light-only base', () => {
@@ -195,7 +195,7 @@ describe('ThemeProvider with custom themes', () => {
     view.unmount();
 
     render(
-      <ThemeProvider themes={[{} as UiThemeDefinition]} defaultTheme="nexus"><Reader /></ThemeProvider>
+      <ThemeProvider themes={[{} as SoThemeDefinition]} defaultTheme="nexus"><Reader /></ThemeProvider>
     );
     expect(screen.getByTestId('theme')).toHaveTextContent('nexus');
   });

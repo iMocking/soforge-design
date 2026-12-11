@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
  * `{placeholder}` braces are interpolated: pass values as the second argument of
  * `formatString`, which components use for counted labels such as `selectRow`.
  */
-export interface UiLocaleStrings {
+export interface SoLocaleStrings {
   confirm: string;
   cancel: string;
   done: string;
@@ -76,7 +76,7 @@ export interface UiLocaleStrings {
 }
 
 /** Default set: Simplified Chinese, matching the copy the presets were designed with. */
-export const zhCN: UiLocaleStrings = {
+export const zhCN: SoLocaleStrings = {
   confirm: '确定',
   cancel: '取消',
   done: '完成',
@@ -155,20 +155,20 @@ export const zhCN: UiLocaleStrings = {
   unreadCount: '{count} 条未读消息'
 };
 
-export interface UiLocale {
+export interface SoLocale {
   /** BCP 47 tag, written onto the nearest host element as `lang` by the caller if wanted. */
   locale: string;
-  strings: UiLocaleStrings;
+  strings: SoLocaleStrings;
 }
 
-const DEFAULT_LOCALE: UiLocale = { locale: 'zh-CN', strings: zhCN };
-const LocaleContext = createContext<UiLocale>(DEFAULT_LOCALE);
+const DEFAULT_LOCALE: SoLocale = { locale: 'zh-CN', strings: zhCN };
+const LocaleContext = createContext<SoLocale>(DEFAULT_LOCALE);
 
 /**
  * Merge a partial string set over `zhCN`. Unknown keys are rejected at compile time, so
  * a stale translation file cannot silently shadow a renamed string.
  */
-export function defineLocale(input: { locale?: string } & Partial<UiLocaleStrings>): UiLocale {
+export function defineLocale(input: { locale?: string } & Partial<SoLocaleStrings>): SoLocale {
   const { locale, ...strings } = input;
   return {
     locale: locale?.trim() || DEFAULT_LOCALE.locale,
@@ -185,7 +185,7 @@ function stripUndefined<T extends object>(value: T): Partial<T> {
 }
 
 export interface LocaleProviderProps {
-  locale?: UiLocale;
+  locale?: SoLocale;
   children?: ReactNode;
 }
 
@@ -195,7 +195,7 @@ export function LocaleProvider({ locale = DEFAULT_LOCALE, children }: LocaleProv
 }
 
 /** Falls back to the built-in Simplified Chinese set outside a `LocaleProvider`. */
-export function useLocale(): UiLocale {
+export function useLocale(): SoLocale {
   return useContext(LocaleContext);
 }
 

@@ -62,7 +62,7 @@ const consumer = join(work, 'consumer');
 const baseline = new Set();
 let failed = false;
 
-/** `some/path/UiAlert.d.ts(4,18): error TS2430: msg` -> `UiAlert|TS2430|msg` */
+/** `some/path/SoAlert.d.ts(4,18): error TS2430: msg` -> `SoAlert|TS2430|msg` */
 function diagnosticKey(line) {
   const match = /^(.*?)\((\d+),(\d+)\):\s*(error TS\d+):\s*(.*)$/.exec(line.trim());
   if (!match) return line.trim();
@@ -156,13 +156,13 @@ try {
   writeFileSync(
     join(consumer, 'src', 'button.tsx'),
     `import { useRef } from 'react';
-import { UiButton } from '${repoPkg.name}';
-import type { UiButtonProps } from '${repoPkg.name}';
+import { SoButton } from '${repoPkg.name}';
+import type { SoButtonProps } from '${repoPkg.name}';
 
-export function SaveButton({ extra, ...rest }: UiButtonProps & { extra?: string }) {
+export function SaveButton({ extra, ...rest }: SoButtonProps & { extra?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   return (
-    <UiButton
+    <SoButton
       {...rest}
       ref={ref}
       loading
@@ -171,7 +171,7 @@ export function SaveButton({ extra, ...rest }: UiButtonProps & { extra?: string 
       onClick={() => ref.current?.focus()}
     >
       {extra ?? '保存'}
-    </UiButton>
+    </SoButton>
   );
 }
 `
@@ -179,8 +179,8 @@ export function SaveButton({ extra, ...rest }: UiButtonProps & { extra?: string 
 
   writeFileSync(
     join(consumer, 'src', 'table.tsx'),
-    `import { UiTable } from '${repoPkg.name}';
-import type { UiTableColumn } from '${repoPkg.name}';
+    `import { SoTable } from '${repoPkg.name}';
+import type { SoTableColumn } from '${repoPkg.name}';
 
 interface AssetRow {
   id: string;
@@ -189,7 +189,7 @@ interface AssetRow {
   state: 'ok' | 'risk';
 }
 
-const columns: UiTableColumn<AssetRow>[] = [
+const columns: SoTableColumn<AssetRow>[] = [
   { key: 'name', title: '名称', sortable: true },
   { key: 'amount', title: '金额', align: 'right' },
   {
@@ -207,7 +207,7 @@ const data: AssetRow[] = [{ id: 'a-1', name: 'edge', amount: 12, state: 'ok' }];
 
 export function AssetTable() {
   return (
-    <UiTable<AssetRow>
+    <SoTable<AssetRow>
       columns={columns}
       data={data}
       rowKey="id"
@@ -227,18 +227,18 @@ export function AssetTable() {
   writeFileSync(
     join(consumer, 'src', 'select.tsx'),
     `import { useState } from 'react';
-import { UiSelect } from '${repoPkg.name}';
-import type { UiSelectOption, UiSelectValue } from '${repoPkg.name}';
+import { SoSelect } from '${repoPkg.name}';
+import type { SoSelectOption, SoSelectValue } from '${repoPkg.name}';
 
-const options: UiSelectOption[] = [
+const options: SoSelectOption[] = [
   { label: '在线', value: 'online' },
   { label: '离线', value: 'offline', disabled: true }
 ];
 
 export function StatusSelect() {
-  const [value, setValue] = useState<UiSelectValue>(null);
+  const [value, setValue] = useState<SoSelectValue>(null);
   return (
-    <UiSelect
+    <SoSelect
       aria-label="状态"
       options={options}
       value={value}
@@ -254,38 +254,38 @@ export function StatusSelect() {
 
   writeFileSync(
     join(consumer, 'src', 'public-types.tsx'),
-    `import { UiMessageHost, UiModal, UiPagination } from '${repoPkg.name}';
+    `import { SoMessageHost, SoModal, SoPagination } from '${repoPkg.name}';
 import type {
-  UiCheckboxGroupOption,
-  UiDropdownPlacement,
-  UiInputSize,
-  UiMessageHostProps,
-  UiPaginationRange,
-  UiSemanticTone,
-  UiStepStatus,
-  UiTextareaResize
+  SoCheckboxGroupOption,
+  SoDropdownPlacement,
+  SoInputSize,
+  SoMessageHostProps,
+  SoPaginationRange,
+  SoSemanticTone,
+  SoStepStatus,
+  SoTextareaResize
 } from '${repoPkg.name}';
 
 // P1-4: every restored public type must be importable from the published d.ts, and
 // P1-2: a widened container must still accept native attributes (\`data-testid\`) that the
 // library does not name as a prop. Both are compiled here against React 18 types.
-const sizes: UiInputSize[] = ['small', 'default', 'large'];
-const statuses: UiStepStatus[] = ['complete', 'current', 'pending'];
-const tones: UiSemanticTone[] = ['primary', 'danger'];
-const options: UiCheckboxGroupOption[] = [{ label: 'A', value: 'a' }];
-const resize: UiTextareaResize = 'vertical';
-const placement: UiDropdownPlacement = 'bottom-start';
-const range: UiPaginationRange = [1, 5];
-const hostProps: UiMessageHostProps = { id: 'host', style: { position: 'fixed' } };
+const sizes: SoInputSize[] = ['small', 'default', 'large'];
+const statuses: SoStepStatus[] = ['complete', 'current', 'pending'];
+const tones: SoSemanticTone[] = ['primary', 'danger'];
+const options: SoCheckboxGroupOption[] = [{ label: 'A', value: 'a' }];
+const resize: SoTextareaResize = 'vertical';
+const placement: SoDropdownPlacement = 'bottom-start';
+const range: SoPaginationRange = [1, 5];
+const hostProps: SoMessageHostProps = { id: 'host', style: { position: 'fixed' } };
 
 export function TypeSurface() {
   return (
     <>
-      <UiMessageHost {...hostProps} data-testid="host" />
-      <UiModal open data-testid="modal" aria-labelledby="host" onOpenChange={() => {}}>
+      <SoMessageHost {...hostProps} data-testid="host" />
+      <SoModal open data-testid="modal" aria-labelledby="host" onOpenChange={() => {}}>
         panel
-      </UiModal>
-      <UiPagination
+      </SoModal>
+      <SoPagination
         total={40}
         showTotal={(total, next) => String(total) + ':' + String(next[0]) + '-' + String(next[1])}
         onValueChange={({ page, pageSize }) => page * pageSize}

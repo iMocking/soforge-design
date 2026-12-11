@@ -39,7 +39,7 @@ describe('parseColor', () => {
   it('rejects anything it cannot resolve to rgb', () => {
     expect(() => parseColor('#12')).toThrow(/invalid color/);
     expect(() => parseColor('rebeccapurple')).toThrow(/invalid color/);
-    expect(() => parseColor('var(--ui-color-primary)')).toThrow(/invalid color/);
+    expect(() => parseColor('var(--so-color-primary)')).toThrow(/invalid color/);
     expect(isColor('#12')).toBe(false);
     expect(isColor('hsl(120 30% 40%)')).toBe(true);
     expect(isColor(undefined)).toBe(false);

@@ -1,39 +1,39 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  UiAlert,
-  UiButton,
-  UiCard,
-  UiEmpty,
-  UiMobileNav,
-  UiPagination,
-  UiProgress,
-  UiTable,
-  UiTag,
-  UiTooltip
+  SoAlert,
+  SoButton,
+  SoCard,
+  SoEmpty,
+  SoMobileNav,
+  SoPagination,
+  SoProgress,
+  SoTable,
+  SoTag,
+  SoTooltip
 } from './index.js';
 
 describe('display and feedback components', () => {
   it('closes an uncontrolled alert', () => {
-    render(<UiAlert title="提示" description="内容" closable />);
+    render(<SoAlert title="提示" description="内容" closable />);
     fireEvent.click(screen.getByRole('button', { name: '关闭提示' }));
     expect(screen.queryByText('提示')).not.toBeInTheDocument();
   });
 
   it('exposes determinate and indeterminate progress values', () => {
-    const { rerender } = render(<UiProgress percent={140} showValue />);
+    const { rerender } = render(<SoProgress percent={140} showValue />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
     expect(screen.getByText('100%')).toBeInTheDocument();
 
-    rerender(<UiProgress />);
+    rerender(<SoProgress />);
     expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
-    expect(screen.getByRole('progressbar')).toHaveClass('ui-progress--indeterminate');
+    expect(screen.getByRole('progressbar')).toHaveClass('so-progress--indeterminate');
   });
 
   it('cycles table sorting through ascending, descending and cleared', () => {
     const onSortChange = vi.fn();
     render(
-      <UiTable
+      <SoTable
         columns={[{ key: 'name', title: '名称', sortable: true }]}
         data={[{ name: '资产' }]}
         rowKey="name"
@@ -49,7 +49,7 @@ describe('display and feedback components', () => {
   it('retains uncontrolled sorting and activates rows from the keyboard', () => {
     const onRowClick = vi.fn();
     render(
-      <UiTable
+      <SoTable
         columns={[{ key: 'name', title: '名称', sortable: true }]}
         data={[{ name: '资产' }]}
         rowKey="name"
@@ -72,16 +72,16 @@ describe('display and feedback components', () => {
 
   it('resets to the first page when page size changes', () => {
     const onValueChange = vi.fn();
-    render(<UiPagination total={100} currentPage={4} pageSize={10} onValueChange={onValueChange} />);
+    render(<SoPagination total={100} currentPage={4} pageSize={10} onValueChange={onValueChange} />);
     fireEvent.change(screen.getByLabelText('每页条数'), { target: { value: '20' } });
     expect(onValueChange).toHaveBeenCalledWith({ page: 1, pageSize: 20 });
   });
 
   it('opens a tooltip on keyboard focus', () => {
     render(
-      <UiTooltip content="只读状态检查">
-        <UiButton>状态检查</UiButton>
-      </UiTooltip>
+      <SoTooltip content="只读状态检查">
+        <SoButton>状态检查</SoButton>
+      </SoTooltip>
     );
     fireEvent.focus(screen.getByRole('button', { name: '状态检查' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent('只读状态检查');
@@ -89,7 +89,7 @@ describe('display and feedback components', () => {
 
   it('marks the current mobile navigation item', () => {
     render(
-      <UiMobileNav
+      <SoMobileNav
         value="home"
         items={[
           { key: 'home', label: '首页', icon: <span /> },
@@ -103,7 +103,7 @@ describe('display and feedback components', () => {
 
   it('activates an interactive card from the keyboard', () => {
     const onClick = vi.fn();
-    render(<UiCard interactive onClick={onClick}>资产</UiCard>);
+    render(<SoCard interactive onClick={onClick}>资产</SoCard>);
     fireEvent.keyDown(screen.getByRole('button', { name: '资产' }), { key: 'Enter' });
     expect(onClick).toHaveBeenCalledTimes(1);
   });
@@ -112,8 +112,8 @@ describe('display and feedback components', () => {
     const onClick = vi.fn();
     // P0-3「接受但不生效」class: `onClick` only exists next to `interactive`, so this is a
     // compile error — tsc flags an unused @ts-expect-error if the type ever loosens again.
-    // @ts-expect-error UiCardProps offers onClick only with interactive: true
-    render(<UiCard onClick={onClick}>资产</UiCard>);
+    // @ts-expect-error SoCardProps offers onClick only with interactive: true
+    render(<SoCard onClick={onClick}>资产</SoCard>);
 
     fireEvent.click(screen.getByText('资产'));
     expect(onClick).not.toHaveBeenCalled();
@@ -124,9 +124,9 @@ describe('display and feedback components', () => {
     const onVisibleChange = vi.fn();
     const onClose = vi.fn();
     const { rerender } = render(
-      <UiTag visible closable onVisibleChange={onVisibleChange} onClose={onClose}>
+      <SoTag visible closable onVisibleChange={onVisibleChange} onClose={onClose}>
         可关闭标签
-      </UiTag>
+      </SoTag>
     );
 
     fireEvent.click(screen.getByRole('button', { name: '关闭标签' }));
@@ -135,13 +135,13 @@ describe('display and feedback components', () => {
     expect(screen.getByText('可关闭标签')).toBeInTheDocument();
 
     rerender(
-      <UiTag visible={false} closable onVisibleChange={onVisibleChange}>
+      <SoTag visible={false} closable onVisibleChange={onVisibleChange}>
         可关闭标签
-      </UiTag>
+      </SoTag>
     );
     expect(screen.queryByText('可关闭标签')).not.toBeInTheDocument();
 
-    render(<UiTag disabled closable onClose={onClose}>锁定标签</UiTag>);
+    render(<SoTag disabled closable onClose={onClose}>锁定标签</SoTag>);
     const closeButton = screen.getByRole('button', { name: '关闭标签' });
     expect(closeButton).toBeDisabled();
     fireEvent.click(closeButton);
@@ -150,10 +150,10 @@ describe('display and feedback components', () => {
   });
 
   it('uses empty presets while allowing explicit icon and title overrides', () => {
-    const { rerender } = render(<UiEmpty preset="filter" />);
+    const { rerender } = render(<SoEmpty preset="filter" />);
     expect(screen.getByText('暂无筛选结果')).toBeInTheDocument();
 
-    rerender(<UiEmpty preset="search" icon={<span>自定义图标</span>} title={null} />);
+    rerender(<SoEmpty preset="search" icon={<span>自定义图标</span>} title={null} />);
     expect(screen.getByText('自定义图标')).toBeInTheDocument();
     expect(screen.queryByText('未找到匹配结果')).not.toBeInTheDocument();
   });
@@ -169,7 +169,7 @@ describe('display and feedback components', () => {
     ];
 
     render(
-      <UiTable
+      <SoTable
         columns={[{ key: 'name', title: '名称' }]}
         data={data}
         rowKey="id"
@@ -202,7 +202,7 @@ describe('display and feedback components', () => {
 
   it('renders custom table empty content and preserves sticky headers', () => {
     render(
-      <UiTable
+      <SoTable
         columns={[{ key: 'name', title: '名称' }]}
         data={[]}
         rowKey="id"

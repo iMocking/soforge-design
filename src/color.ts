@@ -1,12 +1,12 @@
-export interface UiRgb {
+export interface SoRgb {
   r: number;
   g: number;
   b: number;
   a: number;
 }
 
-export const BLACK: UiRgb = { r: 0, g: 0, b: 0, a: 1 };
-export const WHITE: UiRgb = { r: 255, g: 255, b: 255, a: 1 };
+export const BLACK: SoRgb = { r: 0, g: 0, b: 0, a: 1 };
+export const WHITE: SoRgb = { r: 255, g: 255, b: 255, a: 1 };
 
 const HEX_RE = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FUNC_RE = /^rgba?\((.+)\)$/i;
@@ -65,7 +65,7 @@ function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: n
   };
 }
 
-export function parseColor(input: string): UiRgb {
+export function parseColor(input: string): SoRgb {
   const value = input.trim();
 
   const hex = HEX_RE.exec(value);
@@ -126,7 +126,7 @@ export function isColor(input: unknown): input is string {
   }
 }
 
-export function toCssColor(color: UiRgb): string {
+export function toCssColor(color: SoRgb): string {
   const hex = `#${[color.r, color.g, color.b].map((c) => clamp255(c).toString(16).padStart(2, '0')).join('')}`;
   if (color.a >= 1) return hex;
   const alpha = clamp255(color.a * 255).toString(16).padStart(2, '0');
@@ -134,7 +134,7 @@ export function toCssColor(color: UiRgb): string {
 }
 
 /** `weight` is the share of `from`; the remainder comes from `to`. */
-export function mixColors(from: UiRgb, to: UiRgb, weight: number): UiRgb {
+export function mixColors(from: SoRgb, to: SoRgb, weight: number): SoRgb {
   const w = clamp(weight, 0, 1);
   return {
     r: from.r * w + to.r * (1 - w),
@@ -144,7 +144,7 @@ export function mixColors(from: UiRgb, to: UiRgb, weight: number): UiRgb {
   };
 }
 
-export function relativeLuminance(color: UiRgb): number {
+export function relativeLuminance(color: SoRgb): number {
   const channel = (raw: number) => {
     const c = raw / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -152,7 +152,7 @@ export function relativeLuminance(color: UiRgb): number {
   return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
 }
 
-export function contrastRatio(a: string | UiRgb, b: string | UiRgb): number {
+export function contrastRatio(a: string | SoRgb, b: string | SoRgb): number {
   const first = typeof a === 'string' ? parseColor(a) : a;
   const second = typeof b === 'string' ? parseColor(b) : b;
   const l1 = relativeLuminance(first);
@@ -167,7 +167,7 @@ export function contrastRatio(a: string | UiRgb, b: string | UiRgb): number {
  * an explicit choice here: both presets and derived ramps ship opaque inks.
  */
 export function readableTextColor(
-  background: string | UiRgb,
+  background: string | SoRgb,
   darkInk = '#1a1a1a',
   lightInk = '#ffffff'
 ): string {

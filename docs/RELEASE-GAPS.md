@@ -659,3 +659,339 @@ node scripts/verify-peer.mjs      # verdict: PASS（react=18.2.0 @types/react=18
 
 
 
+
+## 8. 发布级打磨第二轮（2026-12-12，追加不覆盖 §0–§7.9）
+
+本轮只做三件事，全部来自上一轮记名的未收口项。§6.5 曾把「受控同值」裁决为**不修**（S4），本轮按新的发布要求推翻该裁决并完成修正，改动范围与验证边界如下。
+
+### 8.1 样式普查闸门补盲（`src/style-scope.test.ts`）
+
+上一轮的 `isHostReachable` 只认 `html` / `body` / `*` / `:root`，并且只要整段选择器里**出现过** `[data-ui-theme` 字样就放行。两种泄漏因此直接通过：
+
+1. 裸元素选择器块 `button { … }`（`a{}` / `input{}` / `svg{}` 同理）——它会给宿主页面自己的按钮上色；
+2. `html:not([data-ui-theme]) body { … }`——主题属性写在 `:not()` 里，规则恰好命中**没有**接入主题的宿主。
+
+新口径（写成可陈述的规则）：**一个选择器段是违规，当且仅当它的目标复合体（最右侧那一段，也就是真正被着色的节点）能匹配到库不拥有的节点——裸元素类型名、`*`、纯属性选择器或纯伪元素——并且该段中没有任何复合体携带正向主题闸门（`[data-ui-theme]` / `[data-theme-style=…]` / `[data-theme-mode=…]`）或 `ui-` 类命名空间。** 配套细节：
+
+- `:not()` / `:has()` / `:nth-*()` / `:lang()` / `:dir()` 的参数在判闸门前被剥掉，所以否定式永远不能当作遮罩；
+- `:where()` / `:is()` 对匹配是透明的，会被拆开取其中的元素名——`:where(html[data-ui-theme])` 仍然算闸门，`:where(button)` 仍然算泄漏；
+- `ui-` 类前缀算遮罩（`.ui-popconfirm__warning > svg` 只能命中库自己渲染的子树），这是全文件 615 条组件规则依赖的既有约定；
+- `@keyframes` 步进与 `@font-face` 描述符豁免（它们不匹配元素）；`@media` 与 `@supports` **不豁免**——条件 at-rule 只决定声明何时生效，不决定它能碰到哪些节点，所以 `@supports (…) { button { … } }` 仍然算泄漏。已验证合法构造不误报。
+- 顺带修掉扫描器自身的一个盲区：`scanRules` 不在顶层 `;` 处清空缓冲，导致紧跟 `@import './tokens.css';` 的根规则 `html[data-ui-theme]`（`styles.css:3`）被当成 at-rule 前缀整条跳过。现在顶层分号会刷新缓冲，该规则进入普查。
+
+**按源码逐条枚举的基线（不是调出来的数字）**：`src/styles/styles.css` 与 `dist/styles.css` 各 648 个选择器段，其中命中宿主节点 9 处，全部带正向闸门，违规 0 处。9 处为：`:3` 根规则、`:13` 与 `:3345`（`@media (pointer: coarse), (max-width: 640px)` 内）两条 body、`:22` 的 `*` / `*::before` / `*::after` 三条 border-box、`:28` 与 `:32` 两条 `:where()` 表单控件重置、`:3263` 的 `.ui-popconfirm__warning > svg`。测试同时断言「违规数组为空」和「命中数恰为 9 且逐条签名一致」。
+
+**敏感度自证（红→绿）**：向 `src/styles/styles.css` 末尾追加
+
+```css
+button { color: red; }
+html:not([data-ui-theme]) body { color: blue; }
+```
+
+新普查用例报红并逐条点名：`src/styles/styles.css line 3499: [button] button`、`line 3500: [body] html:not([data-ui-theme]) body`；同一时刻上一轮的 `ships no host-reachable unqualified selector` 仍为 ✓——这正是它盲的证据。还原后（`wc -l` 回到 3497，`git status --porcelain src/styles/` 为空）该文件 7 条用例全绿。
+
+### 8.2 受控同值残留修正（`src/utils.ts:87` 起）
+
+实测口径：`useControllableState` 的 `Object.is(previousValue, resolvedValue)` 早退在两个分支里读的是不同对象——非受控分支同步写 `valueRef`，判的是「上一次请求」；受控分支 ref 跟着 prop 走，判的是「上一次父组件真正应用的值」。父组件未及时回写 prop 时，同一个值的重复请求会被当成新变化。
+
+先用 `src/controllable-state.test.tsx` 取证再动手：受控 + 父组件不回写，连点三次同一个值，修前 `onChange` **3 次**，修后 **1 次**；非受控同样三次始终 1 次（修前即正确，回归保护）。修前该文件为 1 failed / 7 passed，失败项就是这条。
+
+新契约（两分支一致）：请求值等于当前显示值 → 静默；请求值等于**已发出且尚未落地**的同一待决值、且显示值自那次请求以来没动过 → 静默；显示值一旦移动，待决标记作废，后续真实变化一定上报。待决标记用 `queueMicrotask` 在同任务边界清除，因此「两次独立手势各报一次」得以保留——`src/drawer-lifecycle.test.tsx:102`（Esc 与遮罩点击各上报一次关闭，要求 2 次）在改成跨任务去重后曾实测掉到 1 次而报红，故该轮红不是组件缺陷，任务级作用域是这套行为收敛的必要条件；还原注入后该文件 5 条全绿。
+
+`useChangeAlias` 未改动，别名语义保持每次变化恰好各触发一次，并有专门用例覆盖「重复请求时两个别名都静默」。
+
+### 8.3 CI 与 CHANGELOG
+
+新增 `.github/workflows/ci.yml`（push main / pull_request / workflow_dispatch，node 18 与 22 矩阵，步骤为 `npm ci` → gen:tokens 漂移检查 → typecheck → test → build → pack:check → verify:peer）与 `CHANGELOG.md`（单条 0.1.0，含未收口项清单）。两处要点：
+
+- `pack:check` 必须带 `--skip-registry`：`scripts/check-package.mjs:186-205` 对能在 registry 解析到的 spec 直接抛错，而 0.1.0 **已经发布**，所以不带该参数的 CI 一定红。文件清单、导出目标、体积上限、运行时导出契约、组件数核对等审查照旧全跑。
+- `gen:tokens` 会**写** `src/preset-tokens.ts`，所以 CI 里跑完要 `git diff --exit-code`；本轮实测该命令重出后文件与提交态一致（`git status --porcelain src/preset-tokens.ts` 空）。
+
+**工作流本身没有被执行过**：本仓库这台检出跑不了 GitHub Actions，且本轮按约束未 commit / push / tag / publish。机器上只有 Node v24.21.0，没有 18/22，所以矩阵里那两个版本的 `pack:check` 属**未验证声明**；`npm ci` 也没跑过（node_modules 早于该工作流装好），只确认 `package-lock.json` 已提交（lockfileVersion 3），故 CI 用 `npm ci` 而非 `npm install`。`ci.yml` 头部把这条限制原样写在了注释里。
+
+### 8.4 本轮读数
+
+| 项 | 轮次一基线 | 本轮实测 |
+| --- | --- | --- |
+| 测试文件 / 用例 | 18 / 186 | 本轮两条文件贡献 7 + 8 = 15 条（style-scope 4→7，controllable-state 新增 8）；全库读数见下条说明 |
+| 运行时导出 / `Ui*` 组件导出 | 59 / 40 | 59 / 40（未变） |
+| 包内文件 / 解压体积（`pack:check` 口径） | 54 / 749,043 B | 54 / 760,306 B |
+| tarball / shasum | 155,222 B / `c63add03…` | 159,466 B / `5bf14e4e73857c4021501ba7356366b01b7fb26b` |
+
+体积与 shasum 的位移不能全部记在本轮名下：这是一个**与并行工作者共享的工作树**，`git status --porcelain` 同时列出 `README.md`、`src/components/{UiButton,UiDrawer,UiModal,UiTable}.tsx` 以及 `src/overlay-close-channel.test.tsx`、`src/table-alias.test.tsx`，README 会进包。上面每一行都是该混合树下的实测值。
+
+**本轮仍未验证**：Node 18 / 22 下的任何门禁；`npm ci`；工作流的可执行性；真机 `(pointer: coarse)` 与 `prefers-reduced-motion`；axe 与读屏矩阵；React 18.2 运行时冒烟；Node 18 下 `require()` 行为（包无 CJS 入口）。§7.9 记名的宿主页 `getComputedStyle` 真机读数同样照旧未做。
+
+## 9. 消费者直觉命名轮次（2026-12-12 Round 2，追加不覆盖 §0–§8）
+
+**触发证据**：把已发布的 `soforge-design@0.1.0` 装进临时工程（`%TEMP%\consumer-010\`），按 antd / shadcn 的直觉写消费者 TSX，`npx tsc --noEmit` 拒掉五条猜测——`size="md"`、`dataSource`、`dataIndex`、`sorter`、`onClose`。本轮逐条判定「加 documented 别名」还是「只留主名」，并把判定钉进类型注释、测试与 README。
+
+### 9.1 五条判定与取齐规则
+
+| # | 猜测 | 判定 | 理由 | 落点 |
+| --- | --- | --- | --- | --- |
+| 1 | `size="sm" \| "md" \| "lg"` | **不加** | 同一根轴上并列两套词汇比一套更难解释，且 `md` 只能落到 `default`（不是新增一档）；14 个 `Ui*Size` 全部读 `small \| default \| large` | `UiButton.tsx:10-14` 类型注释 + README「Naming the library chooses」+ `src/naming-vocabulary.test.tsx` 编译期锁 |
+| 2 | `dataSource` | **加**为 `data` 的别名 | 纯命名摩擦，与心智模型最冲突的一条；`data` 由必填转可选，两者都不给时落到既有空态（`emptyText` / `emptyContent`） | `UiTable.tsx:52-58`（声明）、`:90-92`+`:185`（取值） |
+| 3 | `dataIndex` | **加**为 `key` 的别名 | 同上：`key` 既是取值字段又是排序身份，antd 用户写 `{title, dataIndex}` 时缺的只是名字 | `UiTable.tsx:13-22`（声明）、`:90-92`（`fieldOf`）、`:313-315`（排序身份） |
+| 4 | `sorter` | **不加** | 这不是名字差异而是契约差异：antd 的 `sorter` 是库来跑的 comparator，`UiTable` 从不比较行。把 `sorter: true` 接成 `sortable` 会「编译通过但悄悄不排序」——正是 P0-3 反对的「接受但不生效」类 | `UiTable.tsx:28`（`sortable` 原样）+ README 给出自行排序配方 + `naming-vocabulary.test.tsx` |
+| 5 | `onClose` | **不加** | `onOpenChange(false)` 已是每条关闭路径的唯一通道；而 `onCancel` 在两个浮层里语义不同：Modal 只在页脚按钮触发（`UiModal.tsx:43`），Drawer 每条关闭路径都触发（`UiDrawer.tsx:35`）。一个 `onClose` 要么与 `onOpenChange(false)` 重复、要么必须改掉已发布的 `onCancel` 行为——两条都不成立 | `UiModal.tsx:19-23`、`UiDrawer.tsx:18-22` 类型注释 + `src/overlay-close-channel.test.tsx` 锁非对称 |
+
+**主名赢的取齐规则**（数据名与回调名的差异，写进 `.d.ts` 可见注释）：回调别名（`onChange` ↔ `onValueChange`）走 `src/utils.ts:49` 的 `useChangeAlias`，同一次变更把值广播给两个名字、各触发一次；数据名只能有一个取值，因此 `data` / `key` 在场即生效、别名整条不被读——不拼接、不合并、不叠加。别名在解构处摘掉（`UiTable.tsx:162`），不会漏进宿主 DOM 节点。`dataIndex` 是扁平字段名，不是路径（嵌套值走 `render`）。
+
+### 9.2 本轮新增测试（3 文件 / 17 用例）
+
+- `src/table-alias.test.tsx`（11，`describe('table data aliases')`）：`renders the same rows through the dataSource alias`、`keeps the canonical data prop in charge when both names are passed`、`reads the cell value through the dataIndex alias`、`hands the aliased field value to render`、`keeps the canonical column key in charge when both names disagree`、`reports the aliased field name once per sort click`、`matches a controlled sortKey against the aliased field name`、`does not offer a sort control for a column without any field name`、`reports selected rows sourced from the aliased dataSource once per click`、`renders the empty state when neither data nor dataSource is passed`、`keeps the aliased prop off the host DOM node`
+- `src/overlay-close-channel.test.tsx`（3）：`fires onCancel and onOpenChange exactly once from the modal footer cancel`、`reports a modal Escape through onOpenChange only, never through onCancel`、`runs the drawer onCancel on the escape and backdrop close paths`——判定 5 的行为依据，也是 README 那段拒绝理由的可执行版本
+- `src/naming-vocabulary.test.tsx`（3，`describe('rejected prop spellings stay compile errors')`）：`has no sm / md / lg spelling on the size axis`、`has no sorter flag on a table column`、`has no onClose on either overlay`——三条 `@ts-expect-error`，名字若被谁加回类型即 `TS2578` 变红（与 `display.test.tsx:115` 守 `UiCard` 的机制同一条）
+
+### 9.3 敏感度自证（8 次注入，逐次 red→green）
+
+| 注入 | 变红用例 | 读数 |
+| --- | --- | --- |
+| I1 `fieldOf` 优先级反转（`dataIndex ?? key`） | `keeps the canonical column key in charge…` | `Tests 1 failed \| 10 passed (11)` |
+| I2 `rows = dataSource ?? data`（别名赢） | `keeps the canonical data prop in charge…` | `1 failed \| 10 passed` |
+| I3 `rows = [...data, ...dataSource]`（叠加） | `keeps the canonical data prop in charge…` | `1 failed \| 10 passed` |
+| I4 `rows` 不读 `dataSource` | `renders the same rows through…`、`reports selected rows sourced from…` | `2 failed \| 9 passed` |
+| I5 解构里删掉 `dataSource`（漏进 DOM） | I4 两条 + `keeps the aliased prop off the host DOM node` | `3 failed \| 8 passed` |
+| I6 `canSort` 去掉字段名判定 | `does not offer a sort control for a column…` | `1 failed \| 10 passed` |
+| I7 Modal 的 `requestClose` 也调 `onCancel` | `…exactly once from the modal footer cancel`、`reports a modal Escape through onOpenChange only…` | `Tests 2 failed \| 1 passed (3)` |
+| I8 把 `md` / `sorter` / `onClose` 加回三个类型 | `npx tsc --noEmit` 报 `src/naming-vocabulary.test.tsx(13,5)(19,5)(26,5): error TS2578: Unused '@ts-expect-error' directive.`（用例数不变，红点在编译期） | 3 条 TS2578 |
+
+八次注入全部撤销：`diff` 与留档副本逐字节一致（`RESTORE_IDENTICAL`），`tsc --noEmit` 回到 0 输出，`npx vitest run` 回到全绿；树内不留任何注入残留。
+
+### 9.4 计数刷新（磁盘态，不改写已发布件指纹）
+
+已发布 `0.1.0`（提交 `9bdceae`）口径保持原样：**18 文件 / 186 用例**、**54 文件 / 749,043 B 解包 / 155,222 B tarball / shasum `c63add03267db3fe2422f16a9c99ab8f5025b390`**、40 `Ui*` 组件、59 运行时导出。
+
+本轮改动落盘后同口径重测（`npx vitest run` / `npm run build` / `ALLOW_DIRTY=1 npm run pack:check -- --skip-registry` / `npm pack --pack-destination <tmp>` + `sha1sum` + `tar tzf | wc -l`）：
+
+| 口径 | 改前 | 改后 | 差与归因 |
+| --- | --- | --- | --- |
+| 测试用例 | 186 | **214** | 本轮 **+17**（`table-alias` 11、`overlay-close-channel` 3、`naming-vocabulary` 3）；另 **+11** 属并行工作流（新 `src/controllable-state.test.tsx` 8、`src/style-scope.test.ts` 4→7），非本流改动 |
+| 测试文件 | 18 | **22** | 本轮 +3、并行 +1 |
+| 解包体积 | 749,043 B | **760,616 B** | +11,573 B，拆账：本轮四个组件文件 **+5,196 B**（把它们逐个回到 `HEAD` 后单独重算得 **755,110 B**）+ 本轮 README 新增段落 **+3,677 B**（14,872 → 18,549 B，README 属 npm 强制打包项）+ 并行 `src/utils.ts` **+2,700 B**（4,395 → 6,263 B 源文） |
+| tarball | 155,222 B | **159,662 B** | +4,440 B |
+| shasum | `c63add03…` | **`eadc5b2c7ba5a9d68ca1f98ae40931aa39bac268`** | 变（sha512 `/zOL1iD/FZtgzV6MiON6x8sf19asad+WIVeFtzcRLOvl5RpRzzC+ClP5TAurM9N+KqlzGWshzao4KYij3EN5Iw==`） |
+| 打包文件数 | 54 | **54** | 不变——新增的都是 `src/*.test.tsx`，不入包；`pack:check` 原样通过。实测包内非 `dist/` 项只有 `LICENSE`(1,084) / `package.json`(2,518) / `README.md`(18,549)，并行轮新增的 `CHANGELOG.md`(3,822) **未进包**（`files: ["dist"]` 下 npm 只强制带上这三件），所以两轮流量的文件数同为 54；`tar tzvf` 求和 = 760,616 B，与 `pack:check` 字面吻合 |
+| `Ui*` / 运行时导出 | 40 / 59 | **40 / 59** | 不变，未新增导出名，`scripts/check-package.mjs` 名单未动 |
+| `dist/index.js` | 204,515 B | **205,444 B** | +929 B（本轮在 `index.js` 上净 +427 B，余为并行 `utils.ts`） |
+| `dist/index.js.map` | 388,696 B | **393,864 B** | +5,168 B（`sourcesContent` 内嵌本轮注释与解析器源文） |
+| `dist/index.d.ts` / `styles.css` / `tokens.css` | 6,552 / 69,630 / 8,671 | **同值** | 不变（barrel 未动，未碰样式；组件级 `.d.ts` 只多注释文本） |
+
+> 上表是**磁盘态**读数：`prepublishOnly` 会在提交态重跑并重新锁数，任何后续改动都会再移动它们；已发布 0.1.0 的 `c63add03…` 指纹不回改。§0 与 §7.8 的历史行按「追加不覆盖」保留。
+>
+> 与本节共享工作树的并行轮次（§8：样式普查补盲 + 受控同值 + CI/CHANGELOG）报出的聚合读数（214 用例、54 文件 / 760,306 B / 159,466 B / `5bf14e4e…`）与本表相差恰好是**本节定稿前最后补写的那段 README**（+310 B 解包 / +196 B tarball）：同一磁盘态、同一时刻的两次抽样，谁先落地提交，谁的重测值成为新基线。用例数按文件逐条拆账见上表，体积按来源拆账见上表解包行——两边都不矛盾。
+
+### 9.5 本轮边界与交接
+
+1. 未 commit / tag / push / publish；未写 `package.json`、`scripts/**`、`.github/**`、`CHANGELOG.md`、`src/utils.ts`、`src/style-scope.test.ts`。
+2. 别名只落在既有导出名（`UiTableProps` / `UiTableColumn`）的形状里，**没有新增顶层导出名**，`public-types.test.ts` 的双向差集仍为 0；因此不需要动 `check-package.mjs` 的 59 名契约。
+3. 收紧代价（交 Leader）：`data` 与 `UiTableColumn.key` 由必填转可选——这是 `dataSource`-only / `dataIndex`-only 能编译通过的必要条件。读 `props.data` 或 `column.key` 的下游现在会看到 `| undefined`；若 0.2 想恢复「必须给一个」的编译期保证，需要联合类型（`{data} | {dataSource}`），属 breaking 窗口。
+4. 未做（越界，登记不修）：把 Modal 的 `onCancel` 与 Drawer 对齐（改成每条关闭路径都触发是**行为变更**，不是别名），本轮只在类型注释与测试里把差异如实钉住；0.2 若统一词汇再动。
+5. 未做：`UiTable` 引入 comparator（`sorter` 的真语义）。那要求排序归属、稳定序、空值策略三项设计，超出命名轮范围。
+
+
+## 10. 身份前缀改名轮次（2026-12-12 Round 3，追加不覆盖 §0–§9）
+
+§0–§9 里的 `Ui*` / `--ui-*` / `[data-ui-theme]` 是**被引用的历史事实**，一字未动；本节是改名轮与其后台账卫生轮的唯一决策与取证记录。结论：0.2.0 = 全量 `Ui`/`ui-` → `So`/`so-` 硬切，**不留 `Ui*` 别名、不 deprecate 0.1.0**（用户拍板，见 `docs/RENAME-SO-PLAN.md` §8 D3），兼容性只由 `CHANGELOG.md` 的迁移表承担。
+
+### 10.1 范围口径
+
+| 面 | 必改 | 实测落点 |
+| --- | --- | --- |
+| 代码 | `src/`（含 `src/styles/*.css`、`src/preset-tokens.ts`）、`playground/`、`scripts/` | 77 个内容文件重写 + 39 个 `src/components/Ui*.tsx` → `So*.tsx`（`mv`，等长 2→2） |
+| 配置 | `vite.config.ts`、`vite.playground.config.ts`、`vitest.config.ts` | 三者的旧名命中只在 `@floating-ui` 旁路上，配置文件本身**无需改名**（见 10.6 推翻预设 ②） |
+| 文档 | `README.md` | 134 处替换 |
+| 禁改 | `docs/RELEASE-GAPS.md` §0–§9、`docs/test-report.md`、`CHANGELOG.md` 的 0.1.0 段、`docs/RENAME-SO-PLAN.md` | 这些文件的旧名命中数只增不减（新台账引用它们），正文未被重写 |
+
+### 10.2 替换模式与保留表
+
+只有两条锚定正则（P1 大小写敏感，P2 需先掩蔽再还原），**禁止** `s/ui/so/` 盲跑：
+
+| # | 正则 | 覆盖 |
+| --- | --- | --- |
+| P1 | `\bUi[A-Z][A-Za-z0-9]*` → `So…` | L1 TS 标识符，158 个不同名，158↔158 双射（当前 `So*` 集反向映射回 `Ui*` 与改前集合做差集，两方向均空） |
+| P2 | `\bui-` → `so-` | L2 `--so-*` token、L3 `.so-*` 类名、L4 `data-so-theme`、L5 `@keyframes so-*` |
+
+掩蔽项（P2 会命中，故显式还原）：`ui-monospace`（CSS 通用字族关键字）与 `spaceforge-react-ui-theme`（见 10.6 D2）。旁路项（两条正则都命中不了）：`menuitem` 14、`Segoe UI` 6、`system-ui` 3、`@floating-ui` 11、`build`/`require`/`built-in`。复算：
+
+```bash
+grep -rEo '\bui-' src playground scripts README.md | wc -l   # 16 = 3 monospace + 9 storage key + 3 双前缀守卫 + 1 退役前缀常量
+```
+
+### 10.3 改名后必然失效、已逐条同步的五类
+
+| 类 | 位置 | 处置 |
+| --- | --- | --- |
+| 生成器口径 | `scripts/gen-preset-tokens.mjs:22` | 采集正则改 `(--so-…)` 后重跑 `npm run gen:tokens`，`src/preset-tokens.ts` 每块 51 键（`ironcore:dark` … `daylight:dark` 全 51） |
+| 隔离闸门 | `src/style-scope.test.ts`：`SO_NAMESPACE`（原 `UI_NAMESPACE`）、`isThemeQualified`、`STYLESHEET_BASELINE` 9 条 | 阈值不放宽：基线计数在新词表上重测并写死 —— 648 段 / 640 `so-` 命名 / 32 主题限定 / 9 host-painting / 0 泄漏，逐样式表 `toEqual`；`toBeGreaterThan(40)` 换成 `toBe(51)`；`isThemeQualified` 只认新前缀（退役前缀规则因此被判泄漏） |
+| 契约清单 | `scripts/check-package.mjs` 59 名双向清单 + `:165` `/^So[A-Z]/` | 名单整体替换、**不扩到 99**、不加别名；`src/public-types.test.ts`、`src/behavior.test.tsx:23`、`src/display-primitives.test.tsx:100,119` 同步 |
+| 跨文件借用 | `src/components/SoDatePicker.tsx` 的 JS 选择器与借用的 `SoSelect` 类名 | 由 `overlay-navigation` / `selection-navigation` / `ssr` 三个套件跑新类名证明，非目视 |
+| 永真化判据 | `src/ssr.test.tsx:192`、`src/interactions.test.tsx:51,64,94` | 见 10.5 |
+
+### 10.4 本轮实测读数（旧 → 新）
+
+口径 = 代码 + README（87 文件），历史台账 4 文件另计。命令统一 `grep -o … | wc -l`（**不用 `grep -c`**：`dist/index.js.map` 是单行文件，`-c` 会把 394 次命中报成 1）。
+
+| 层 | 旧名（改前，`RENAME-SO-PLAN.md` §1.1 全树口径） | 旧名（本轮回扫，代码口径） | 新名（本轮实测，代码口径） |
+| --- | --- | --- | --- |
+| L1 `\bUi[A-Z]` | 2115 | **0** | `\bSo[A-Z]` 1568 |
+| L2 `--ui-` | 1443 | **0** | `--so-` 1300 |
+| L3 `.ui-[a-z0-9_]` | 943 | **0** | `.so-[a-z0-9_]` 836 |
+| L4 `data-ui-theme` | 87 | **0** | `data-so-theme` 51（改名轮为 48，本轮 +3：`src/theme.test.tsx` 新用例 2 处、`src/style-scope.test.ts` 正向对照 1 处） |
+| L5 `\bui-` 全量 | 2969 | 16（全部可归因，见 10.2） | `\bso-` 2645 |
+| 文件名 | 39 个 `Ui*.tsx` | **0**（`git status` = 39 D / 39 ??；`dist/components` 重建后无旧名） | 39 个 `So*.tsx` |
+| 产物层 | — | `dist` 51 文件 / `dist-playground` 3 文件的四条旧名全 0；残留仅 `ui-monospace`、storage key 与第三方 `data-floating-ui-*` | `dist/index.js` 与 `.map` 内 `uiTheme` 0 命中 |
+
+不同名集合：组件值 40、`So*` 导出类型 116、`--so-*` 令牌 59、`.so-*` 类名 349、`@keyframes` 5。闸门读数：`npx tsc --noEmit` rc=0；`npx vitest run` 22 文件 / 215 用例；`ALLOW_DIRTY=1 npm run pack:check -- --skip-registry` = 54 文件 / **761,328 B** / 40 组件 / 59 运行时导出；`npm pack` = 160,181 B / sha1 `f0b924b745d90d3c7a23648c77927cc0d1c21996`。
+
+**体积偏移归因（逐笔）**：纯改名 760,616 B 与 0.1.0 基线**逐字节相等**（等长替换的直接后果，也是改名轮的验收判据）→ README 指针段 +272 B → `src/theme.tsx:35-39` 注释 +440 B（注释不进 `dist/index.js`，但 `sourcesContent` 内嵌源文件，故计入 `.map`）= 761,328 B。`CHANGELOG.md` 与 `docs/**` **不入包**：`tar -tzf` 实测包内只有 `package/LICENSE`、`package/package.json`、`package/README.md`、`package/dist/**`，CHANGELOG 命中 0。
+
+### 10.5 永真化四例的处置与证据
+
+改名会让「断言旧名不存在」这类判据无条件成立。四例一律**扩宽为双前缀**而非替换，扩宽后各补一次证据：
+
+| 位置 | 现判据 | 证据 |
+| --- | --- | --- |
+| `src/ssr.test.tsx:192` | `expect(html).not.toMatch(/data-(?:ui\|so)-theme/)` | 语义探针：输入 `<html data-so-theme="nexus">`，收窄式 `/data-ui-theme/` = false、扩宽式 = true —— 旧写法会漏掉新属性，这正是永真化的形态 |
+| `src/interactions.test.tsx:51` | `for (const p of ['ui-', 'so-'])` 守 `.so-button--loading .so-button__content` | 向 `src/styles/styles.css` 追加同名规则 → `× preserves variant foreground colors for disabled and loading buttons` → `Tests 1 failed`；还原后 `md5sum -c` OK、行数仍 3497 |
+| `src/interactions.test.tsx:64` | 同一循环守 `html[data-so-theme] button` | 模板两侧同检（`html[data-${p}theme] button {`） |
+| `src/interactions.test.tsx:94` | 同一循环守 `outline: 2px solid var(--so-color-focus-ring)` | 同上（`var(--${p}color-focus-ring)`） |
+
+### 10.6 决策与登记债
+
+- **D2（localStorage 键）**：`docs/RENAME-SO-PLAN.md` §8 D2 原文的推荐默认是「**本轮不改键值**，只把常量名/注释同步，并登记为技术债」；§6.2 那条「新增迁移用例」判据自述「仅在 D2 选『改键 + 迁移』时需要」。本轮按 D2 执行：键值不变，`src/theme.tsx:35` 上方注释记录决策与债。工单里「D2 已判为改键 + 迁移写入」的表述与盘上原文不符，已按原文更正。
+- **键值不变不是口头承诺**：`src/theme.test.tsx` 新增用例 `restores the retained key into data-so-theme and writes no other key` —— 预置旧键 → 断言 `data-so-theme` 恢复出来 → 断言 `Object.keys(localStorage)` 恰为那两把键。注入证据：把 `THEME_STORAGE_KEY` 的值改成别的字符串后 `Tests 3 failed | 2 passed`（含本用例），还原 `md5sum -c` OK。它也补上了 §6.2 想立的「老访客能否恢复」门，只是方向相反（键未改，证的是恢复而非迁移）。
+- **D-1（技术债，本轮不修）**：键里的产品 id `spaceforge-react` 与包名 `soforge-design` 不一致（§3 R11 已登记为既存债）。将来真要改键，需分两个版本：先加「读一次旧键写新键」的迁移 + 一条「旧键 → 新键 → `data-so-theme`」用例，下一版才停写旧键；同版既改键又丢状态不做。
+- **`uiTheme` 残留**：普查口径 `\bUi[A-Z]` 抓不到小写开头的 camelCase，`src/theme.tsx:108,115` 的局部字段 `uiTheme` 已改 `soTheme`。全仓重扫 `\bui[A-Z]`、`[a-zA-Z]Ui[A-Z]`、`UI[A-Z][a-z]` 三类，代码口径命中 0（历史台账与 CHANGELOG 0.1.0 段除外）；重建后 `dist/index.js`、`dist/index.js.map` 亦 0。
+- **本轮推翻的工单预设**（以盘上实测为准）：① `scripts/check-package.mjs:33` 并非第三方包名、仓库内无 `--override` 入口，storage key 的真实定义点是 `src/theme.tsx:35`；② 三个 vite/vitest 配置无需改名；③ `src/public-types.test.ts` 没有硬编码的 19 名清单——19 是 59 名契约里**未带前缀**的运行时导出数，导出类型实测 116 个；④ 生成器失配的表现是抛 `Error: ironcore:dark resolved only 0 tokens`，不是静默空表；⑤ `README.md` 没有带版本号的安装示例可改；⑥ 卫生轮工单说 `README.md:241` 的 `color-mix()` 读数陈旧（称实为 60/42/18、`:where()` 实为 10）——**实测不成立**，README 的 57/39/18 与 4 逐条对得上，且工单口径在 8 个候选 scope 下都复现不出来（见 10.9），故 README 那条**未改**；⑦ 工单说 `scripts/check-package.mjs:11` 有「上限 900,000 B ≈ 760,616 B 的 85%」这句注释——盘上不存在（`grep -rn "760,616\|85%" scripts README.md` = 0 命中），`:8` 原文是「roughly half of the unpacked size」且实测成立（51.8%）；本轮按工单**意图**把上限口径写成实测值，只动注释、不动 `UNPACKED_LIMIT` 数值与判据。
+
+### 10.7 台账与标识符卫生轮（八项）
+
+| # | 项 | 处置与实测 |
+| --- | --- | --- |
+| 1 | CHANGELOG 未跟踪而 README 链到它 | 我不能 `git add`。改为在 `CHANGELOG.md` 新增 `### Provenance and tracking state (0.2.0)`，把跟踪状态写成命令与输出（`git ls-files --error-unmatch CHANGELOG.md` → pathspec 报错；`.github/workflows/ci.yml`、`docs/RENAME-SO-PLAN.md` 同；`git ls-files docs` = 2 个文件），并点名：README 链接在仓库页需提交后才可解析，在 npm 页恒断（`files: ["dist"]`）。二选一取「CHANGELOG 为唯一对照表」，未并表到 `docs/` |
+| 2 | CI 写进了 0.1.0 段 | 原 `- **CI workflow added at .github/workflows/ci.yml** — see the caveat below.`（0.1.0 `### Shipped` 内）与 `### Note on the CI workflow` 整节移出 0.1.0、落进 0.2.0 新小节，并注明 authored after 0.1.0 was published。复算依据（留档 = 改名前的工作区 `CHANGELOG.md` 快照）：`awk 'NR<=328 && /^## /{s=$0;l=NR}END{print l, s}' /tmp/CHANGELOG.pre.md` = `283 ## 0.1.0`，该 bullet 在留档第 312 行；同一命令对改后文件 = `6 ## 0.2.0`；`ln=$(grep -n '^## 0.1.0' CHANGELOG.md \| cut -d: -f1); tail -n +"$ln" CHANGELOG.md \| grep -c ci.yml` = **0**；0.1.0 段其余原文逐字未动 |
+| 3 | 改名轮无台账 | 即本节 |
+| 4 | 迁移表不完备 | 令牌面从 51 补到 **59**：`--so-avatar-size` 只在 `styles.css` 声明（7 处消费者，CHANGELOG 原表 0 命中），另有 7 个只被 `var()` 读取、由组件内联写入的键（`--so-badge-offset-x/-y`、`--so-description-span`、`--so-descriptions-columns`、`--so-skeleton-size`、`--so-table-max-height`、`--so-table-min-width`）。双向校表（仓外探针 `so-rename/tok-verify.mjs`、`table-census.mjs`）输出：`src(non-test)=59 dist=59 table=59`，`src − table = []`、`table − src = []`、`dist − table = []`、`table − dist = []`、畸形配对行 0；组件 40/40、类型 116/116 同样双向空。抽集合命令：`grep -rhoE -- '--so-[a-z0-9-]+' dist | sort -u` |
+| 5 | 改名遗留标识符 | `src/theme.tsx:108,115` → `soTheme`（证据见 10.6） |
+| 6 | CI 手跑清单陈旧 | `.github/workflows/ci.yml:9` 由 `21 files / 211 tests passed` 改为 **`22 files / 215 tests passed`**（本轮 `npx vitest run` 实测量）；顶部 `STATUS: never executed` 声明原样保留；该文件仍未跟踪，故 CI 事实上不可能跑过 |
+| 7 | README 数字口径核对 | **未改 README**：`:241` 的 `color-mix()` 57（styles.css 39 + tokens.css 18）与 `:where()` 4 逐条实测成立，`@supports` 0 成立，`:3`「40 a11y-aware components」与 `package.json:4` 描述在**计数口径**上一致（措辞不同：README 用破折号与「design tokens」，两者都写 three-theme / 40），`PRESET_THEMES.length` = 3、运行时导出 59 / `So*` 40 由 `dist/index.js` 实读确认，`:172`「14 个 `So*Size`」实测 14；`src/index.ts` 首行即 `export {` —— 该文件**没有**头部说明，也就不存在需要同步的数字。工单的 60/42/10 见 10.8 的 scope 复算 |
+| 8 | 闸门注释与实测脱钩 | `scripts/check-package.mjs:8-13` 注释重写为实测口径（`.map` 394,304 B / 解包 761,328 B = 51.8%；上限 = 实测 + ~18% 余量），`UNPACKED_LIMIT = 900_000` 与 `:85` 的判据一字未动；该文件不入包（`files: ["dist"]`），改注释不移动任何 shipped 字节 |
+
+### 10.8 README 数字口径的 scope 复算（工单第 7 项的反证）
+
+同一棵树、同一模式，八个口径的实测（`grep -rEo 'PATTERN' <scope> | wc -l`）：
+
+| scope | `color-mix(` | `:where(` |
+| --- | --- | --- |
+| `src/styles`（README 所述「the stylesheets」） | **57** = 39 + 18 | **4** |
+| `dist` 内全部 css | 57 | 4 |
+| `src` + `playground` 全部 css | 61 | 4 |
+| `dist` + `dist-playground` css | 118 | 8 |
+| `src` 全部 css+ts+tsx | 93 | 14 |
+
+即：39 / 18 / 4 在任何口径下都不是 42 / 18 / 10，工单读数无法复现；`src/styles/styles.css` 里 39 处 `color-mix(` **全部**是 `color-mix(in <色域>, var(--so-…))`（`grep -o 'color-mix(in [a-z-]*, *var(--so'` = 39，与总数相等），不存在「把非本包的混色算进来」的问题。结论：README 该行准确，不改；若维护者另有读数，需先给出其 scope 与命令。
+
+### 10.9 未验证（改名轮 + 卫生轮合并，禁止当作已通过）
+
+真机 `getComputedStyle` 读 `--so-*` 内联值；动画在改名后是否真的还在动（CSS 里 keyframes 名不匹配既不报错也不红，需真机 `animationName === 'so-spin'` 且实测位移）；axe 自动扫描与 NVDA/VoiceOver/TalkBack 矩阵；React 18.2 运行时冒烟（`verify:peer` 只编译 `.d.ts`）；Node 18 / 22 矩阵；`npm ci`；GitHub runner 行为；跨键的偏好迁移（键未改故不适用，也确实**没有**迁移路径）；`.github/`、`CHANGELOG.md`、`docs/RENAME-SO-PLAN.md` 三个未跟踪路径是否进入发布提交，取决于维护者。
+
+
+## 11. `SoTable` 必填收回与 CHANGELOG 入包（2026-12-12 Round 4，追加不覆盖 §0–§10）
+
+用户拍板的两项发布前改动，与改名轮正交：① 把 `SoTableProps.data` 与 `SoTableColumn.key` 从「必填转可选」收回为编译期保证；② `package.json` 的 `files` 纳入 `CHANGELOG.md`。§0–§10 的读数一字未动，本节是本轮唯一的决策与取证记录。
+
+### 11.1 ① 的落点
+
+| 面 | 改法 | 读数 / 口径 |
+| --- | --- | --- |
+| 类型 | `SoTableProps` / `SoTableColumn` 由 interface 改为 `base & 联合`；联合的两个 helper（`ColumnField`、`RowsSource`）**都不加 `export`** | 导出名不变；`grep -oE '^export (interface\|type) [A-Za-z0-9_]+' src/components/SoTable.tsx` 的新名集合与改前逐字相同，116 类计数不动 |
+| 取值 | `function fieldOf(column: ColumnField): string`，体为 `if (column.key !== undefined) return column.key; return column.dataIndex;` | 无 `?? undefined` 垫片；`key?: never` 让 else 分支窄化到 `dataIndex: string`，`fieldOf` 的返回类型里没有 `undefined` |
+| 三处判据 | 删掉 `field === undefined`（`toggleSort`）、`field !== undefined`（表头 `canSort`）、`field === undefined ? undefined : …`（单元格取值） | `grep -n 'field === undefined' src/components/SoTable.tsx` = **0**，`field !== undefined` = **0**，`field ?? ` = **0** |
+| React key | `key={field ?? \`column-${columnIndex}\`}` → `key={\`column-${columnIndex}\`}`（表头 + 单元格两处） | 键不落 DOM；`grep -n 'key={` src/components/SoTable.tsx` 只有 index 形式 |
+| 运行时优先级 | `const rows: readonly T[] = data ?? dataSource ?? NO_ROWS;` 一字未动 | `data` 赢、`dataSource` 不被读；列上 `key` 赢 —— 由 `table-alias.test.tsx` 的 `keeps the canonical …` 两条原断言证明 |
+| 未类型化消费者 | 保留 `!field` / `Boolean(field)` 两道真值闸（`string` 上的真值判断，不是 `undefined` 比较） | 见 11.3：两条「故意传错」用例的断言一字未改仍绿 |
+
+`NO_ROWS` 的注释从「两者都不给时的兜底」改写为「未类型化 JavaScript 消费者的兜底」，因为它现在服务的唯一场景就是绕过 `tsc` 的调用方。
+
+末注：`toggleSort` 上方那条 `!field` 注释在本轮改写过一次 —— 初稿写「否则就会读 `row[undefined]`」是错的，单元格路径本来就走 `(row as Record<string, unknown>)[field]`，`field` 为 `undefined` 时取到 `undefined` 再交给 `formatCell` 渲染 `—`，与改前的三元完全等价；现文改为「不要给未类型化消费者提供一个报不出字段名的排序控件」。这次改写不影响运行时代码，只让 `dist/index.js.map` 的 `sourcesContent` 多 4 B（已计入 11.5 链条的 `762,242 → 762,246`）。
+
+### 11.2 反向注入（联合若被放宽必须真红）
+
+注入 = 把两个 helper 退回全可选：`type ColumnField = { key?: string; dataIndex?: string }`、`type RowsSource<T> = { data?: readonly T[]; dataSource?: readonly T[] }`。`npx tsc --noEmit -p tsconfig.json` rc=**2**，五条：
+
+```text
+src/components/SoTable.tsx(93,3): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+src/naming-vocabulary.test.tsx(50,5): error TS2578: Unused '@ts-expect-error' directive.
+src/naming-vocabulary.test.tsx(56,5): error TS2578: Unused '@ts-expect-error' directive.
+src/table-alias.test.tsx(129,5): error TS2578: Unused '@ts-expect-error' directive.
+src/table-alias.test.tsx(155,5): error TS2578: Unused '@ts-expect-error' directive.
+```
+
+第一条独立证伪「`| undefined` 外泄」：联合一松，`fieldOf` 的显式返回类型就拒绝编译，不需要额外断言。后四条是本轮四把锁的敏感度（TS2578 即门）。还原 `cp $TEMP/so-rename/SoTable.tsx.bak` → `md5sum` = `fb24e4118aa1203e8cfb33d9dfcff925`、`tsc` rc=0。
+
+### 11.3 用例面（不删、不加 cast）
+
+| 位置 | 处置 |
+| --- | --- |
+| `src/table-alias.test.tsx:126` `does not offer a sort control for a column without any field name` | 保留，改标题下加 `// @ts-expect-error a column must name its field through \`key\` or \`dataIndex\``；断言一字未改 —— 它现在测的是未类型化消费者的运行时行为 |
+| `src/table-alias.test.tsx:149` `renders the empty state when neither data nor dataSource is passed` | 同上（`rows must arrive through \`data\` or its alias \`dataSource\``），空态断言原样保留 |
+| `src/naming-vocabulary.test.tsx` | 新增 `describe('at-least-one spellings stay required')` 两条编译期锁：`const props: SoTableProps = { columns: [{ key: 'name', title: '名称' }], rowKey: 'id' }` 与 `const column: SoTableColumn = { title: '名称' }`。每条字面量只缺被锁的那一对名字，无旁证错误（沿用该文件 :8 的写法纪律） |
+| 套件计数 | 22 files / 215 → 22 files / **217**（+2 条编译锁；运行时用例一条未增未删） |
+
+### 11.4 消费者影响（实测，不外推）
+
+- **相对已发布的 0.1.0 无回归**：`git show HEAD:src/components/UiTable.tsx` 里 `key: string`（:14）与 `data: readonly T[]`（:44）本就是必填，`git show HEAD:README.md` 的 `dataSource` / `dataIndex` 命中 **0**。本轮撤回的是改名轮工作树里「两个名字都不给也能渲染」的口径（原 README:164 与 CHANGELOG 的旧写法），不是 0.1.0 的能力。
+- **新的编译期代价（实测）**：`SoTableProps` / `SoTableColumn` 不再是 interface，下游 `interface MyProps extends SoTableProps<Row>` 与 `interface MyColumn extends SoTableColumn<Row>` 都报 **TS2312**（探针 `scripts/probe-table-extends.ts`，`--strict --jsx react-jsx` 一次性命令行编译，读数 2×TS2312 + 2×TS2353；文件读后即删，`ls scripts` 复原为 5 个）。规避写法 `type MyProps = SoTableProps<Row> & { extra?: boolean }` 已写进 CHANGELOG 的 Migration。
+- **泛型推断未被联合破坏**：`src/table-alias.test.tsx:29` 的 `<SoTable columns={columns} dataSource={rows} rowKey="id" />`（`rows: AssetRow[]`，`interface` 行模型、无显式实参）仍推断出 `AssetRow`；若退化到默认 `Record<string, unknown>`，interface 行模型会因缺隐式索引签名报 TS2322，`tsc` 实测该文件无错误。
+- **仓内既有消费者**：`npm run typecheck`（`src` + 三个配置）rc=0；`playground/src/main.tsx:378` 传的是 `data` ✓；`scripts/verify-peer.mjs` 的消费者写 `SoTable<AssetRow>` + `data` ✓，`npm run verify:peer` 见 11.6。
+- **playground 的覆盖缺口（既存）**：`tsconfig.json` 的 `include` 只有 `["src", "vite.config.ts", "vite.playground.config.ts", "vitest.config.ts"]`，`playground/` 从不进 `npm run typecheck`。本轮用等价选项单文件编译 `playground/src/main.tsx`，table 用法 0 错误，但撞到 **1 条与本轮无关的既存错误**：`:276` `SoCheckboxGroup` 的 `onValueChange={setChecked}`，`Dispatch<SetStateAction<string[]>>` 不接受 `SoCheckboxValue[]`（`number` 不在 `string` 里）。本轮未修（不在工单范围），登记为遗留 API-Q / 见 11.7。
+
+### 11.5 ② 打包
+
+`package.json` 只动 `files`：`["dist"]` → `["dist", "CHANGELOG.md"]`；`name` / `version` / `exports` / `peerDependencies` / `scripts` / `publishConfig` 逐字段未动（改前后各测一次 `md5sum package.json` = `1b7827a7edbcecba080e7e1c35158883`，与还原读数一致）。
+
+| 读数 | 改名轮（§10.4） | 本轮末态 |
+| --- | --- | --- |
+| `files` | `["dist"]` | `["dist", "CHANGELOG.md"]` |
+| pack:check 文件数 | 54 | **55** |
+| 解包字节 | 761,328 | **785,854** |
+| `npm pack` 压缩字节 | 160,181 | **168,580** |
+| tarball sha1 | `f0b924b745d90d3c7a23648c77927cc0d1c21996` | **`971f4a76ec551159abe768438fa7041899719f31`** |
+| tarball sha256 前 16 | —（§10 未记） | `a4bbca3065a211e5` |
+| `tar -tzf` 条目数 / `grep -c CHANGELOG` | 54 / 0 | **55 / 1** |
+| `UNPACKED_LIMIT` | 900,000 | **未改**（余量 900,000 / 785,854 = 1.145） |
+
+逐笔归因（命令：`npm pack --dry-run --json` 取 `files[].size` 排序成清单，两种 `files` 配置各跑一次后 `diff`）：
+
+```text
+0a1   > CHANGELOG.md      23588
+54c55 < package.json      2518  ---  > package.json  2538
+```
+
+解包总量的链条，每段之间只动过一类文件：`761,328`（§10.4）→ `762,078` = ① 的类型与注释（+750 B）→ `762,242` = README「Data props」段重写（+164 B）→ `762,246` = ① 的 `toggleSort` 注释再措一次（+4 B，见 11.1 末注）→ `785,854` = ②（`wc -c CHANGELOG.md` = 23,588 本体 + 20 B 的被打包 `package.json` 因 `files` 条目文本变长：2,518 → 2,538）。① 合计 +754 B 未逐文件拆开：`dist/index.js.map` 394,304 → 394,853 B（+549 B，注释与类型都进 `sourcesContent`），余 205 B 在声明文本里（`dist/components/SoTable.d.ts` 末态 3,385 B、`dist/index.js` 205,420 B）。旁证 `unpackedSize` 就是条目和：一次中间态 `tar -tzvf` 逐条求和 779,345 B 与当时的 `unpackedSize` 逐字节相等。
+
+**自指警告**：tarball 的压缩字节与 sha1 **不能**写进 `CHANGELOG.md`（它现在在包内，任何写进去的数字都会改变它自己描述的产物），只记在本节 —— `docs/` 不入包。解包总量是唯一的例外：它等于条目和，因此是不动点，只要后续编辑不改变 `CHANGELOG.md` 的长度，读数就继续成立。本轮该文件的最后三次更正（`779,509 → 785,041 → 785,496 → 785,850 → 785,854`、`1.146 → 1.145`、`§11.7 → §11.6`）全部等长，末态 `md5 f0b250cd2cb0c1016f39e5aa6f1b65bb` / `wc -c = 23,588`，复算 `762,246 + 23,588 + 20 = 785,854` 通过。若后续任何编辑改了长度，必须重跑 `pack:check` 并同步这两个数字。
+
+### 11.6 本轮闸门读数（改前 → 改后）
+
+环境：`node -v` = v24.21.0，`npm -v` = 11.19.0（与 §10.4 同机同版本）。
+
+```bash
+npx tsc --noEmit                                        # rc=0 → rc=0（注入态 rc=2 五条，见 11.2）
+npx vitest run                                          # 22 files / 215 tests → 22 files / 217 tests，FAIL 0
+npm run build                                           # 成功；dist/index.js 205,420 B、.map 394,853 B
+ALLOW_DIRTY=1 npm run pack:check -- --skip-registry      # 54 / 761,328 → 55 / 785,854；40 components / 59 exports 不变
+npm pack                                                # 160,181 B → 168,580 B
+sha1sum soforge-design-0.2.0.tgz                        # f0b924b7… → 971f4a76ec551159abe768438fa7041899719f31
+tar -tzf soforge-design-0.2.0.tgz | grep -c CHANGELOG    # 0 → 1
+npm run verify:peer                                     # verdict PASS（react=18.2.0 / @types/react=18.3.32 / ts ^5.8.3；baseline 0、consumer usage clean）
+```
+
+本轮改的文件：`src/components/SoTable.tsx`、`src/table-alias.test.tsx`、`src/naming-vocabulary.test.tsx`、`README.md`、`CHANGELOG.md`、`package.json`（只 `files` 字段）、`scripts/check-package.mjs`（只体积注释）、`.github/workflows/ci.yml`（只 `npm test` 计数注释：215 → 217）、`docs/RELEASE-GAPS.md`（只追加本节）。探针 `scripts/probe-table-extends.ts` 读后即删，`ls scripts` 末态 5 个脚本；`ALLOW_DIRTY=1` 跳的是洁净门，不是内容门；tarball 测完即 `rm`，仓库内无 `*.tgz` 残留。
+
+
+### 11.7 未验证 / 遗留
+
+未验证：`playground/` 无 tsconfig，只做了单文件等价编译，`npm run build:playground` 未跑；真机 `<SoTable>` 渲染与 React 18.2 运行时冒烟仍未做（`verify:peer` 只编译类型）；npm registry 页面如何渲染 README 里指向 `CHANGELOG.md` 的相对链接未观察；联合对 `satisfies` / 复杂条件类型的下游影响只在探针的两种写法上验过，未做全量消费者普查。口径指向：`docs/test-report.md` §9.0 记的是更早一次冻结基线（22 files / **214** tests、54 files / **760,888** B、`npm pack` 159,951 B / sha1 `ee96dc07…`）——那是该轮的证据，不覆盖也不被本节替换，但**不要**拿它当当前候选的闸门读数；当前读数只在 11.6。遗留：`playground/src/main.tsx:276` 的 `SoCheckboxGroup` 类型错误（既存，见 11.4）；`CHANGELOG.md` 已进包但仍**未跟踪**，故从当前工作树 `npm publish` 会发出一份不在 git 发布提交里的 changelog —— 已在 CHANGELOG 的 Provenance 段点名，需维护者在发布提交里 `git add CHANGELOG.md`；`docs/RENAME-SO-PLAN.md` 与 `.github/workflows/ci.yml` 仍未跟踪；D-1（storage key 的 `spaceforge-react` 产品 id）继续挂账，本轮不动。

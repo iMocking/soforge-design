@@ -35,7 +35,7 @@ describe('ThemeProvider', () => {
 
   it('restores pre-existing root attributes on unmount', () => {
     document.documentElement.setAttribute('data-theme-style', 'daylight');
-    document.documentElement.setAttribute('data-ui-theme', 'existing');
+    document.documentElement.setAttribute('data-so-theme', 'existing');
     document.documentElement.style.setProperty('color-scheme', 'light');
     const view = render(<ThemeProvider defaultTheme="ironcore"><div /></ThemeProvider>);
 
@@ -43,7 +43,7 @@ describe('ThemeProvider', () => {
     expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('dark');
     view.unmount();
     expect(document.documentElement).toHaveAttribute('data-theme-style', 'daylight');
-    expect(document.documentElement).toHaveAttribute('data-ui-theme', 'existing');
+    expect(document.documentElement).toHaveAttribute('data-so-theme', 'existing');
     expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('light');
   });
 
@@ -61,5 +61,23 @@ describe('ThemeProvider', () => {
     localStorage.setItem('spaceforge-react-ui-theme', 'daylight');
     render(<ThemeProvider><Harness /></ThemeProvider>);
     expect(screen.getByTestId('theme')).toHaveTextContent('daylight:light');
+  });
+
+  // D2 (docs/RENAME-SO-PLAN.md §8) keeps the persisted key byte-for-byte: rewriting it would
+  // silently reset every existing visitor's selection, and the key carries the pre-rename
+  // product id, which is registered as debt rather than fixed here. The constant is
+  // module-private, so the lock is this test spelling the string out: renaming the value stops
+  // the restore (first two assertions) and shows up as a third key (last one).
+  it('restores the retained key into data-so-theme and writes no other key', () => {
+    localStorage.setItem('spaceforge-react-ui-theme', 'nexus');
+    localStorage.setItem('spaceforge-react-ui-theme-mode', 'light');
+    render(<ThemeProvider><Harness /></ThemeProvider>);
+
+    expect(document.documentElement).toHaveAttribute('data-so-theme', 'nexus');
+    expect(document.documentElement).toHaveAttribute('data-theme-mode', 'light');
+    expect(Object.keys(localStorage).sort()).toEqual([
+      'spaceforge-react-ui-theme',
+      'spaceforge-react-ui-theme-mode'
+    ]);
   });
 });

@@ -62,17 +62,17 @@ describe('public type surface', () => {
 
   it('keeps the P1-4 restorations and the P1-2 host props exported', () => {
     const restored = [
-      'UiCheckboxValue',
-      'UiCheckboxGroupOrientation',
-      'UiCheckboxGroupOption',
-      'UiCheckboxOption',
-      'UiDropdownPlacement',
-      'UiInputSize',
-      'UiPaginationRange',
-      'UiStepStatus',
-      'UiTextareaSize',
-      'UiTextareaResize',
-      'UiMessageHostProps'
+      'SoCheckboxValue',
+      'SoCheckboxGroupOrientation',
+      'SoCheckboxGroupOption',
+      'SoCheckboxOption',
+      'SoDropdownPlacement',
+      'SoInputSize',
+      'SoPaginationRange',
+      'SoStepStatus',
+      'SoTextareaSize',
+      'SoTextareaResize',
+      'SoMessageHostProps'
     ];
     expect(restored.filter((name) => !exported.has(name))).toEqual([]);
   });

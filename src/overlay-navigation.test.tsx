@@ -2,11 +2,11 @@ import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import UiCollapse from './components/UiCollapse.js';
-import type { UiCollapseItem } from './components/UiCollapse.js';
-import UiMenu from './components/UiMenu.js';
-import type { UiMenuItem } from './components/UiMenu.js';
-import UiPopconfirm from './components/UiPopconfirm.js';
+import SoCollapse from './components/SoCollapse.js';
+import type { SoCollapseItem } from './components/SoCollapse.js';
+import SoMenu from './components/SoMenu.js';
+import type { SoMenuItem } from './components/SoMenu.js';
+import SoPopconfirm from './components/SoPopconfirm.js';
 
 function deferred() {
   let resolve!: () => void;
@@ -18,7 +18,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-const menuItems: UiMenuItem[] = [
+const menuItems: SoMenuItem[] = [
   {
     key: 'workspace',
     label: '工作区',
@@ -31,18 +31,18 @@ const menuItems: UiMenuItem[] = [
   { key: 'settings', label: '设置' }
 ];
 
-const collapseItems: UiCollapseItem[] = [
+const collapseItems: SoCollapseItem[] = [
   { key: 'a', title: '标题 A', children: '内容 A' },
   { key: 'b', title: '标题 B', children: '内容 B' }
 ];
 
-describe('UiMenu navigation', () => {
+describe('SoMenu navigation', () => {
   it('opens inline children in place and selects an item once', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     const onOpenChange = vi.fn();
     const { container } = render(
-      <UiMenu items={menuItems} onSelect={onSelect} onOpenChange={onOpenChange} />
+      <SoMenu items={menuItems} onSelect={onSelect} onOpenChange={onOpenChange} />
     );
     const parent = screen.getByRole('menuitem', { name: '工作区' });
 
@@ -62,7 +62,7 @@ describe('UiMenu navigation', () => {
   });
 
   it('opens horizontal submenus with ArrowDown and only references mounted panels', async () => {
-    render(<UiMenu items={menuItems} mode="horizontal" />);
+    render(<SoMenu items={menuItems} mode="horizontal" />);
     const parent = screen.getByRole('menuitem', { name: '工作区' });
     expect(parent).not.toHaveAttribute('aria-controls');
     parent.focus();
@@ -79,7 +79,7 @@ describe('UiMenu navigation', () => {
   });
 
   it('moves focus with arrows, Home and End and restores the parent on close', async () => {
-    render(<UiMenu items={menuItems} mode="vertical" />);
+    render(<SoMenu items={menuItems} mode="vertical" />);
     const parent = screen.getByRole('menuitem', { name: '工作区' });
     parent.focus();
 
@@ -107,18 +107,18 @@ describe('UiMenu navigation', () => {
   });
 });
 
-describe('UiPopconfirm confirmation', () => {
+describe('SoPopconfirm confirmation', () => {
   it('preserves trigger handlers and ref, focuses cancel, and restores focus on Escape', async () => {
     const user = userEvent.setup();
     const triggerRef = createRef<HTMLButtonElement>();
     const onClick = vi.fn();
     const onKeyDown = vi.fn();
     render(
-      <UiPopconfirm title="确认删除？" description="此操作无法撤销">
+      <SoPopconfirm title="确认删除？" description="此操作无法撤销">
         <button ref={triggerRef} onClick={onClick} onKeyDown={onKeyDown} type="button">
           删除
         </button>
-      </UiPopconfirm>
+      </SoPopconfirm>
     );
     const trigger = screen.getByRole('button', { name: '删除' });
     expect(triggerRef.current).toBe(trigger);
@@ -149,9 +149,9 @@ describe('UiPopconfirm confirmation', () => {
       return request.promise;
     });
     render(
-      <UiPopconfirm title="确认提交？" onConfirm={onConfirm}>
+      <SoPopconfirm title="确认提交？" onConfirm={onConfirm}>
         <button type="button">提交</button>
-      </UiPopconfirm>
+      </SoPopconfirm>
     );
     const trigger = screen.getByRole('button', { name: '提交' });
     await user.click(trigger);
@@ -179,13 +179,13 @@ describe('UiPopconfirm confirmation', () => {
     const error = new Error('提交失败');
     const onConfirmError = vi.fn();
     render(
-      <UiPopconfirm
+      <SoPopconfirm
         title="确认提交？"
         onConfirm={() => Promise.reject(error)}
         onConfirmError={onConfirmError}
       >
         <button type="button">提交</button>
-      </UiPopconfirm>
+      </SoPopconfirm>
     );
     const trigger = screen.getByRole('button', { name: '提交' });
     await user.click(trigger);
@@ -200,9 +200,9 @@ describe('UiPopconfirm confirmation', () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
     render(
-      <UiPopconfirm title="确认删除？" onCancel={onCancel}>
+      <SoPopconfirm title="确认删除？" onCancel={onCancel}>
         <button type="button">删除</button>
-      </UiPopconfirm>
+      </SoPopconfirm>
     );
     const trigger = screen.getByRole('button', { name: '删除' });
     await user.click(trigger);
@@ -217,11 +217,11 @@ describe('UiPopconfirm confirmation', () => {
   });
 });
 
-describe('UiCollapse panels', () => {
+describe('SoCollapse panels', () => {
   it('keeps at most one accordion panel open and emits normalized keys', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<UiCollapse items={collapseItems} accordion defaultActiveKey="a" onChange={onChange} />);
+    render(<SoCollapse items={collapseItems} accordion defaultActiveKey="a" onChange={onChange} />);
     const first = screen.getByRole('button', { name: '标题 A' });
     const second = screen.getByRole('button', { name: '标题 B' });
 
@@ -238,7 +238,7 @@ describe('UiCollapse panels', () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     const { rerender } = render(
-      <UiCollapse items={collapseItems} activeKey={['a']} onChange={onChange} />
+      <SoCollapse items={collapseItems} activeKey={['a']} onChange={onChange} />
     );
     const second = screen.getByRole('button', { name: '标题 B' });
 
@@ -246,7 +246,7 @@ describe('UiCollapse panels', () => {
     expect(onChange).toHaveBeenCalledWith(['a', 'b']);
     expect(second).toHaveAttribute('aria-expanded', 'false');
 
-    rerender(<UiCollapse items={collapseItems} activeKey={['b']} onChange={onChange} />);
+    rerender(<SoCollapse items={collapseItems} activeKey={['b']} onChange={onChange} />);
     expect(second).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: '标题 A' })).toHaveAttribute('aria-expanded', 'false');
   });
@@ -254,7 +254,7 @@ describe('UiCollapse panels', () => {
   it('hides retained panels and destroys inactive content with the item override', async () => {
     const user = userEvent.setup();
     render(
-      <UiCollapse
+      <SoCollapse
         destroyInactive
         items={[
           { key: 'a', title: '保留', children: '保留内容', destroyInactive: false },

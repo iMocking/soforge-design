@@ -21,7 +21,7 @@ function collect(dir, out) {
 }
 
 const tokensCss = readFileSync(DEFINED, 'utf8');
-const defined = [...new Set([...tokensCss.matchAll(/^\s*(--ui-[a-z0-9-]+)\s*:/gm)].map((m) => m[1]))];
+const defined = [...new Set([...tokensCss.matchAll(/^\s*(--so-[a-z0-9-]+)\s*:/gm)].map((m) => m[1]))];
 
 // 分两个口径：随包发布的库代码（src/），与仅开发用的 playground 外壳。
 // 库内 0 消费者、playground 有消费者的 token，README 要按「无组件消费」披露，不能算作有消费者。
@@ -31,24 +31,24 @@ const corpus = (files) => files.map((file) => readFileSync(file, 'utf8')).join('
 const libraryText = corpus(library);
 const allText = libraryText + corpus(harness);
 
-// 前缀匹配：`var(--ui-x)` 与 `var(--ui-x, fallback)` 都算消费。
+// 前缀匹配：`var(--so-x)` 与 `var(--so-x, fallback)` 都算消费。
 const deadInLibrary = defined.filter((name) => !libraryText.includes(`var(${name}`));
 const deadAnywhere = defined.filter((name) => !allText.includes(`var(${name}`));
 
-// 生成表里每个皮肤键数：按 `'skin:mode': {` 起块，数 `'--ui-` 出现次数。
+// 生成表里每个皮肤键数：按 `'skin:mode': {` 起块，数 `'--so-` 出现次数。
 const generated = readFileSync(GENERATED, 'utf8');
 const keysPerSkin = {};
 const blockRe = /'([a-z]+:(?:dark|light))':\s*\{([\s\S]*?)\n {2}\}/g;
 let block;
 while ((block = blockRe.exec(generated)) !== null) {
-  keysPerSkin[block[1]] = (block[2].match(/'--ui-[a-z0-9-]+':/g) ?? []).length;
+  keysPerSkin[block[1]] = (block[2].match(/'--so-[a-z0-9-]+':/g) ?? []).length;
 }
 
-console.log(`tokens.css unique --ui-* definitions = ${defined.length}`);
+console.log(`tokens.css unique --so-* definitions = ${defined.length}`);
 console.log(`scanned files = ${library.length} in src/, ${harness.length} in playground/`);
 console.log(`no var() consumer inside the shipped library = ${deadInLibrary.length}${deadInLibrary.length ? `: ${deadInLibrary.join(', ')}` : ''}`);
 console.log(`no var() consumer anywhere incl. playground = ${deadAnywhere.length}${deadAnywhere.length ? `: ${deadAnywhere.join(', ')}` : ''}`);
 // P0-2：tokens.css 的 :root 块只允许出现自定义属性（color-scheme 属于主题块，不属于 :root）。
 const rootBlock = /:root\s*\{([\s\S]*?)\}/.exec(tokensCss)?.[1] ?? '';
-console.log(`:root block --ui-* declarations = ${(rootBlock.match(/^\s*--ui-[a-z0-9-]+\s*:/gm) ?? []).length}, non-token declarations = ${(rootBlock.match(/^\s*[a-zA-Z]+\s*:/gm) ?? []).length}`);
+console.log(`:root block --so-* declarations = ${(rootBlock.match(/^\s*--so-[a-z0-9-]+\s*:/gm) ?? []).length}, non-token declarations = ${(rootBlock.match(/^\s*[a-zA-Z]+\s*:/gm) ?? []).length}`);
 console.log(`preset-tokens.ts key counts = ${JSON.stringify(keysPerSkin)}`);

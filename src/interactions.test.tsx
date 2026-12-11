@@ -4,16 +4,16 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  UiButton,
-  UiCheckboxGroup,
-  UiDatePicker,
-  UiField,
-  UiInput,
-  UiMessageHost,
-  UiModal,
-  UiPagination,
-  UiSelect,
-  UiSwitch,
+  SoButton,
+  SoCheckboxGroup,
+  SoDatePicker,
+  SoField,
+  SoInput,
+  SoMessageHost,
+  SoModal,
+  SoPagination,
+  SoSelect,
+  SoSwitch,
   message
 } from './index.js';
 
@@ -31,42 +31,48 @@ function readStyleRule(source: string, selector: string) {
 describe('component interactions', () => {
   it('keeps button content and blocks clicks while loading', () => {
     const onClick = vi.fn();
-    render(<UiButton loading onClick={onClick}>保存</UiButton>);
+    render(<SoButton loading onClick={onClick}>保存</SoButton>);
     const button = screen.getByRole('button', { name: '保存' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
-    expect(button.querySelector('.ui-button__spinner')).toBeInTheDocument();
+    expect(button.querySelector('.so-button__spinner')).toBeInTheDocument();
     fireEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });
 
   it('preserves variant foreground colors for disabled and loading buttons', () => {
     const styles = readFileSync(resolve(process.cwd(), 'src/styles/styles.css'), 'utf8');
-    const disabledRule = readStyleRule(styles, '.ui-button:disabled,');
+    const disabledRule = readStyleRule(styles, '.so-button:disabled,');
 
     expect(disabledRule).toContain('opacity: .55');
     expect(disabledRule).not.toMatch(/(?:^|[;\s])color\s*:/);
-    expect(styles).not.toContain('.ui-button--loading .ui-button__content');
+    // Prefix-agnostic on purpose: after the Ui->So rename a guard written against the old
+    // class name would pass vacuously, so both spellings are asserted absent.
+    for (const p of ['ui-', 'so-']) {
+      expect(styles, `.${p}button--loading`).not.toContain(`.${p}button--loading .${p}button__content`);
+    }
   });
 
   it('uses the daylight on-primary token for primary button text', () => {
     const styles = readFileSync(resolve(process.cwd(), 'src/styles/styles.css'), 'utf8');
     const tokens = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8');
     const daylightTokens = readStyleRule(tokens, 'html[data-theme-style="daylight"]');
-    const primaryRule = readStyleRule(styles, '.ui-button--primary {');
+    const primaryRule = readStyleRule(styles, '.so-button--primary {');
 
-    expect(daylightTokens).toContain('--ui-color-on-primary: #fff;');
-    expect(primaryRule).toContain('color: var(--ui-color-on-primary);');
-    expect(styles).not.toContain('html[data-ui-theme] button {');
-    expect(styles).toContain(':where(html[data-ui-theme]) :where(button, input, textarea, select)');
+    expect(daylightTokens).toContain('--so-color-on-primary: #fff;');
+    expect(primaryRule).toContain('color: var(--so-color-on-primary);');
+    for (const p of ['ui-', 'so-']) {
+      expect(styles, `html[data-${p}theme] button`).not.toContain(`html[data-${p}theme] button {`);
+    }
+    expect(styles).toContain(':where(html[data-so-theme]) :where(button, input, textarea, select)');
   });
 
   it('keeps date picker values aligned with their calendar icon', () => {
     const styles = readFileSync(resolve(process.cwd(), 'src/styles/styles.css'), 'utf8');
-    const valueRule = readStyleRule(styles, '.ui-date-picker__value {');
+    const valueRule = readStyleRule(styles, '.so-date-picker__value {');
     const affixRule = readStyleRule(
       styles,
-      '.ui-control__prefix,\n.ui-control__suffix,\n.ui-control__affix {'
+      '.so-control__prefix,\n.so-control__suffix,\n.so-control__affix {'
     );
 
     expect(valueRule).toContain('height: auto;');
@@ -76,26 +82,28 @@ describe('component interactions', () => {
 
   it('keeps divider lines, table focus and menu layering visible', () => {
     const styles = readFileSync(resolve(process.cwd(), 'src/styles/styles.css'), 'utf8');
-    const verticalDividerRule = readStyleRule(styles, '.ui-divider--vertical::before,');
-    const tableFocusRule = readStyleRule(styles, '.ui-table__row:focus-visible {');
-    const menuPopupRule = readStyleRule(styles, '.ui-menu__popup {');
+    const verticalDividerRule = readStyleRule(styles, '.so-divider--vertical::before,');
+    const tableFocusRule = readStyleRule(styles, '.so-table__row:focus-visible {');
+    const menuPopupRule = readStyleRule(styles, '.so-menu__popup {');
 
     expect(verticalDividerRule).toContain('height: 100%;');
     expect(styles).toContain(
-      ".ui-divider__text[data-orientation='left']::before,\n.ui-divider__text[data-orientation='right']::after {\n  display: none;"
+      ".so-divider__text[data-orientation='left']::before,\n.so-divider__text[data-orientation='right']::after {\n  display: none;"
     );
-    expect(tableFocusRule).toContain('outline: 2px solid var(--ui-color-focus);');
-    expect(tableFocusRule).not.toContain('outline: 2px solid var(--ui-color-focus-ring);');
-    expect(menuPopupRule).toContain('z-index: var(--ui-z-dropdown);');
-    expect(menuPopupRule).toContain('box-shadow: var(--ui-shadow-popover);');
+    expect(tableFocusRule).toContain('outline: 2px solid var(--so-color-focus);');
+    for (const p of ['ui-', 'so-']) {
+      expect(tableFocusRule, `--${p}color-focus-ring`).not.toContain(`outline: 2px solid var(--${p}color-focus-ring);`);
+    }
+    expect(menuPopupRule).toContain('z-index: var(--so-z-dropdown);');
+    expect(menuPopupRule).toContain('box-shadow: var(--so-shadow-popover);');
     expect(menuPopupRule).not.toMatch(/rgb\(/);
   });
 
   it('associates field errors with the input', () => {
     render(
-      <UiField label="资产名称" error="不能为空">
-        <UiInput id="asset-name" />
-      </UiField>
+      <SoField label="资产名称" error="不能为空">
+        <SoInput id="asset-name" />
+      </SoField>
     );
     const input = screen.getByLabelText('资产名称');
     expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -107,12 +115,12 @@ describe('component interactions', () => {
   it('associates field errors with select and date controls', () => {
     render(
       <>
-        <UiField label="资产类型" error="请选择资产类型">
-          <UiSelect options={[{ label: '场景', value: 'scene' }]} />
-        </UiField>
-        <UiField label="目标日期" error="请选择目标日期">
-          <UiDatePicker />
-        </UiField>
+        <SoField label="资产类型" error="请选择资产类型">
+          <SoSelect options={[{ label: '场景', value: 'scene' }]} />
+        </SoField>
+        <SoField label="目标日期" error="请选择目标日期">
+          <SoDatePicker />
+        </SoField>
       </>
     );
 
@@ -125,9 +133,9 @@ describe('component interactions', () => {
   });
 
   it('clears an uncontrolled input and keeps focus', () => {
-    const { container } = render(<UiInput defaultValue="轨道维修站" clearable />);
+    const { container } = render(<SoInput defaultValue="轨道维修站" clearable />);
     const input = screen.getByRole('textbox');
-    fireEvent.click(container.querySelector('.ui-control__clear') as HTMLElement);
+    fireEvent.click(container.querySelector('.so-control__clear') as HTMLElement);
     expect(input).toHaveValue('');
     expect(input).toHaveFocus();
   });
@@ -135,7 +143,7 @@ describe('component interactions', () => {
   it('updates checkbox group values once', () => {
     const onValueChange = vi.fn();
     render(
-      <UiCheckboxGroup
+      <SoCheckboxGroup
         value={['a']}
         onValueChange={onValueChange}
         options={[
@@ -151,7 +159,7 @@ describe('component interactions', () => {
 
   it('exposes switch state to assistive technology', () => {
     const onCheckedChange = vi.fn();
-    render(<UiSwitch checked={false} onCheckedChange={onCheckedChange} label="自动同步" />);
+    render(<SoSwitch checked={false} onCheckedChange={onCheckedChange} label="自动同步" />);
     const control = screen.getByRole('switch', { name: '自动同步' });
     expect(control).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(control);
@@ -161,7 +169,7 @@ describe('component interactions', () => {
   it('selects an option through the combobox', () => {
     const onValueChange = vi.fn();
     render(
-      <UiSelect
+      <SoSelect
         value="scene"
         onValueChange={onValueChange}
         options={[
@@ -181,7 +189,7 @@ describe('component interactions', () => {
       { label: '创作模式', value: 'create' }
     ];
     const { unmount } = render(
-      <UiSelect value="analyze" options={options} aria-label="输入形态 · 分析模式" />
+      <SoSelect value="analyze" options={options} aria-label="输入形态 · 分析模式" />
     );
     const trigger = screen.getByRole('combobox', { name: '输入形态 · 分析模式' });
     expect(trigger).toHaveAttribute('aria-label', '输入形态 · 分析模式');
@@ -189,7 +197,7 @@ describe('component interactions', () => {
     expect(document.querySelector('input[type="hidden"]')).not.toHaveAttribute('aria-label');
     // 1089 第四批（B3）：不传时行为与此前一致——可访问名仍由可见值文本推导，不留空属性
     unmount();
-    render(<UiSelect value="create" options={options} />);
+    render(<SoSelect value="create" options={options} />);
     const plain = screen.getByRole('combobox');
     expect(plain).not.toHaveAttribute('aria-label');
     expect(plain).toHaveTextContent('创作模式');
@@ -198,7 +206,7 @@ describe('component interactions', () => {
   it('moves calendar focus with arrow keys and selects the focused day', async () => {
     const onValueChange = vi.fn();
     render(
-      <UiDatePicker
+      <SoDatePicker
         value={new Date(2026, 10, 26).getTime()}
         onValueChange={onValueChange}
       />
@@ -214,8 +222,8 @@ describe('component interactions', () => {
   });
 
   it('clamps an out-of-range pagination value', () => {
-    render(<UiPagination total={100} currentPage={99} pageSize={10} />);
-    expect(screen.getByRole('button', { name: '10' })).toHaveClass('ui-pagination__item--active');
+    render(<SoPagination total={100} currentPage={99} pageSize={10} />);
+    expect(screen.getByRole('button', { name: '10' })).toHaveClass('so-pagination__item--active');
   });
 
   it('traps and restores focus around a modal', () => {
@@ -223,10 +231,10 @@ describe('component interactions', () => {
       const [open, setOpen] = useState(false);
       return (
         <div>
-          <UiButton onClick={() => setOpen(true)}>打开</UiButton>
-          <UiModal open={open} onOpenChange={setOpen} title="确认">
-            <UiButton data-autofocus>确认操作</UiButton>
-          </UiModal>
+          <SoButton onClick={() => setOpen(true)}>打开</SoButton>
+          <SoModal open={open} onOpenChange={setOpen} title="确认">
+            <SoButton data-autofocus>确认操作</SoButton>
+          </SoModal>
         </div>
       );
     }
@@ -244,12 +252,12 @@ describe('component interactions', () => {
 
   it('limits messages and removes timed messages', () => {
     vi.useFakeTimers();
-    render(<UiMessageHost />);
+    render(<SoMessageHost />);
     act(() => {
       for (let index = 0; index < 6; index += 1) message.info(`消息 ${index}`);
     });
-    expect(document.querySelectorAll('.ui-message')).toHaveLength(5);
+    expect(document.querySelectorAll('.so-message')).toHaveLength(5);
     act(() => vi.runAllTimers());
-    expect(document.querySelectorAll('.ui-message')).toHaveLength(0);
+    expect(document.querySelectorAll('.so-message')).toHaveLength(0);
   });
 });

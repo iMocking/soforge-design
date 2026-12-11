@@ -1,16 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import UiBreadcrumb from './components/UiBreadcrumb.js';
-import UiDescriptions from './components/UiDescriptions.js';
-import { UiRadioGroup } from './components/UiRadio.js';
-import UiSegmented from './components/UiSegmented.js';
-import UiTimeline from './components/UiTimeline.js';
+import SoBreadcrumb from './components/SoBreadcrumb.js';
+import SoDescriptions from './components/SoDescriptions.js';
+import { SoRadioGroup } from './components/SoRadio.js';
+import SoSegmented from './components/SoSegmented.js';
+import SoTimeline from './components/SoTimeline.js';
 
 describe('selection and navigation components', () => {
   it('keeps radio group selection exclusive and skips disabled options', () => {
     const onValueChange = vi.fn();
     render(
-      <UiRadioGroup
+      <SoRadioGroup
         ariaLabel="选项"
         name="choice"
         defaultValue="a"
@@ -45,7 +45,7 @@ describe('selection and navigation components', () => {
   it('moves segmented selection and focus with the keyboard while skipping disabled options', () => {
     const onValueChange = vi.fn();
     render(
-      <UiSegmented
+      <SoSegmented
         ariaLabel="视图"
         defaultValue="a"
         onValueChange={onValueChange}
@@ -92,7 +92,7 @@ describe('selection and navigation components', () => {
 
   it('collapses breadcrumb middle items and marks the current page', () => {
     render(
-      <UiBreadcrumb
+      <SoBreadcrumb
         ariaLabel="面包屑"
         maxItems={3}
         items={[
@@ -108,17 +108,17 @@ describe('selection and navigation components', () => {
     expect(screen.getByRole('link', { name: '首页' })).toHaveAttribute('href', '/');
     expect(screen.queryByText('隐藏页面')).not.toBeInTheDocument();
     expect(screen.queryByText('文档')).not.toBeInTheDocument();
-    expect(screen.getByText('…')).toHaveClass('ui-breadcrumb__ellipsis');
-    expect(screen.getByText('当前页面')).toHaveClass('ui-breadcrumb__current');
+    expect(screen.getByText('…')).toHaveClass('so-breadcrumb__ellipsis');
+    expect(screen.getByText('当前页面')).toHaveClass('so-breadcrumb__current');
     expect(screen.getByText('当前页面')).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(document.querySelectorAll('.ui-breadcrumb__separator svg')).toHaveLength(2);
+    expect(document.querySelectorAll('.so-breadcrumb__separator svg')).toHaveLength(2);
   });
 
   it('renders disabled breadcrumb destinations as non-interactive text', () => {
     const onClick = vi.fn();
     render(
-      <UiBreadcrumb
+      <SoBreadcrumb
         items={[
           { key: 'disabled', title: '禁用页面', href: '/disabled', onClick, disabled: true },
           { key: 'action', title: '操作页面', onClick },
@@ -138,7 +138,7 @@ describe('selection and navigation components', () => {
 
   it('clamps description columns and spans and exposes semantic metadata', () => {
     const { container } = render(
-      <UiDescriptions
+      <SoDescriptions
         columns={9}
         bordered
         size="large"
@@ -153,15 +153,15 @@ describe('selection and navigation components', () => {
     );
 
     const root = container.firstElementChild as HTMLElement;
-    const entries = container.querySelectorAll<HTMLElement>('.ui-descriptions__item');
-    expect(root).toHaveClass('ui-descriptions--bordered', 'ui-descriptions--large', 'ui-descriptions--vertical');
-    expect(root.style.getPropertyValue('--ui-descriptions-columns')).toBe('4');
-    expect(entries[0].style.getPropertyValue('--ui-description-span')).toBe('4');
-    expect(entries[1].style.getPropertyValue('--ui-description-span')).toBe('1');
+    const entries = container.querySelectorAll<HTMLElement>('.so-descriptions__item');
+    expect(root).toHaveClass('so-descriptions--bordered', 'so-descriptions--large', 'so-descriptions--vertical');
+    expect(root.style.getPropertyValue('--so-descriptions-columns')).toBe('4');
+    expect(entries[0].style.getPropertyValue('--so-description-span')).toBe('4');
+    expect(entries[1].style.getPropertyValue('--so-description-span')).toBe('1');
     expect(container.querySelector('dl')).toBeInTheDocument();
     expect(screen.getByText('名称').tagName).toBe('DT');
     expect(screen.getByText('轨道站').tagName).toBe('DD');
-    expect(screen.getByText('资产详情')).toHaveClass('ui-descriptions__title');
+    expect(screen.getByText('资产详情')).toHaveClass('so-descriptions__title');
   });
 
   it('reverses timeline items, appends pending content, and exposes clickable text', () => {
@@ -172,21 +172,21 @@ describe('selection and navigation components', () => {
       { key: 'third', title: 'Third', content: 'Details', tone: 'danger' as const, onClick }
     ];
     const { container } = render(
-      <UiTimeline items={items} mode="alternate" reverse pending="Waiting" />
+      <SoTimeline items={items} mode="alternate" reverse pending="Waiting" />
     );
 
     const root = container.firstElementChild as HTMLElement;
-    const entries = Array.from(container.querySelectorAll<HTMLElement>('.ui-timeline__item'));
-    expect(root).toHaveClass('ui-timeline--alternate', 'ui-timeline--reverse');
-    expect(entries.map((entry) => entry.querySelector('.ui-timeline__title')?.textContent)).toEqual([
+    const entries = Array.from(container.querySelectorAll<HTMLElement>('.so-timeline__item'));
+    expect(root).toHaveClass('so-timeline--alternate', 'so-timeline--reverse');
+    expect(entries.map((entry) => entry.querySelector('.so-timeline__title')?.textContent)).toEqual([
       'Third',
       'Second',
       'First',
       undefined
     ]);
-    expect(entries[0]).toHaveClass('ui-timeline__item--danger');
-    expect(entries[1]).toHaveClass('ui-timeline__item--success');
-    expect(entries[3]).toHaveClass('ui-timeline__item--pending');
+    expect(entries[0]).toHaveClass('so-timeline__item--danger');
+    expect(entries[1]).toHaveClass('so-timeline__item--success');
+    expect(entries[3]).toHaveClass('so-timeline__item--pending');
     expect(entries[3]).toHaveTextContent('Waiting');
 
     fireEvent.click(screen.getByRole('button', { name: /Third/ }));

@@ -1,7 +1,7 @@
-# soforge-design@0.1.0 — 发布前独立验收报告
+# soforge-design 发布前独立验收报告（0.1.0 §1–§8 / 0.2.0 §9）
 
 - 验收人：Agent「测试验收」（Test Engineer）
-- **状态（2026-12-12 复验轮改定）**：§1–§7 是第一轮（对象 = `3d6da7f` + 68 项脏改动）的记录，其中 BLK-1 已关闭、若干计数已作废——**当前判定以 §8 为准**（对象 = 提交 `e09cab6`，产物 md5 与第一轮所测逐字节对撞一致）。已就地标注「作废/取代」的条目：§2 步骤 8 计数表（类型数、token 数、死 token、测试数、tarball、map 占比）、§4 的 P1-9/P1-10/P1-11/P1-12/P1-16-18 行、§5 的 4 行未取证、§6 的第 1/3/4/5/6 条
+- **状态（2026-12-12 复验轮改定）**：§1–§7 是第一轮（对象 = `3d6da7f` + 68 项脏改动）的记录，其中 BLK-1 已关闭、若干计数已作废——**0.1.0 的当前判定以 §8 为准**（对象 = 提交 `e09cab6`，产物 md5 与第一轮所测逐字节对撞一致）。已就地标注「作废/取代」的条目：§2 步骤 8 计数表（类型数、token 数、死 token、测试数、tarball、map 占比）、§4 的 P1-9/P1-10/P1-11/P1-12/P1-16-18 行、§5 的 4 行未取证、§6 的第 1/3/4/5/6 条。**§9 是 0.2.0（改名后首版）的独立下游消费者验收记录**，对象 = HEAD `9bdceae` 之上的 122 项脏改动工作区，不与 §1–§8 互相覆盖
 - 日期：2026-12-12（第一轮测量跨 00:5x–01:5x 本地时间；复验轮跨 03:0x–03:2x，期间 `e09cab6` 落地）
 - 验收对象：`D:/code/github/soforge-design`，分支 `main`，`git rev-parse HEAD` = `3d6da7f33e6f41441d7e5cf716b555280e92157c`，`git status --porcelain` = **63 行**（52 处已跟踪文件被改 + **11 项未跟踪**：`docs/`、`src/locale.tsx`、`src/preset-tokens.ts`、`scripts/gen-preset-tokens.mjs`、`scripts/verify-peer.mjs` 与 6 个新测试文件）
 - 产物指纹：`dist/index.js` sha256[0:16] = `ededf714976319c5`、`dist/styles.css` = `f058def90300736e`（构建时间 2026-12-12 01:41，由本次 `npm publish --dry-run` 链触发）；已审 tarball `soforge-design-0.1.0.tgz` sha256[0:32] = `c172961cda6d53f22a5057c04b73c377`，官方 `npm pack` 口径 `shasum: 5f2a4aa81cf2fd46b675267c5aa7f46ae652a711`、`integrity: sha512-7aH8T9ULk8MM4…8WBlYz2Fxdl+A==`、`package size: 153.8 kB`、`unpacked size: 747.5 kB`、`total files: 54`；**其内 `dist/index.js` / `dist/styles.css` 与当前构建逐字节同哈希** ⇒ 以下全部结论对「将发布的内容」成立
@@ -552,3 +552,96 @@ counts gated-attr=7 scoped-class=639 HOST=1
 - **2026-12-12 复验轮新增**（`%TEMP%\sf-retest\`）：`scope-census.mjs`（§8.2 普查器）、`inject-red.log`（§8.3 注入变红原始输出）、`styles.css.bak`/`dist-styles.css.bak`/`oldgate/`（注入前后副本，用于 md5 复原对撞）、`tokens.HEAD.css`（提交态对照）、`contrast-probe.js`（§8.4 真机对比度）、`kb-probe{,2,3,4,5,6,7,8}.js`（§8.5 键盘几何；1–5 为被纠正的旧口径，6/8 为最终采用）、`soforge-design-0.1.0.tgz`(155,222 B) + `tcheck/`（解包校验）、`g6/`、`g7/`（各闸门日志）
 - `%TEMP%\sf-consumer\fixture\{host-probe,tokens}.html`（§8.1 的 4-iframe 对照与新增 tokens-only 变体）、`app.tsx` 补丁（`defaultOpen` + `#tone-tags-plain-default` + `#neg-control` 反向对照）；其静态服务 127.0.0.1:5199 在本轮结束时已越过 10 分钟上限、停止请求未确认，**下次复验须重启再读**
 - 本报告：`docs/test-report.md`。无截图证据文件（`docs/test-evidence/` 未创建，原因见 §5）
+- **2026-12-12 追加 §9**：对象为 `soforge-design@0.2.0` 候选（改名后首版），与 §1–§8 的 0.1.0 记录互不覆盖、各自独立成立。本轮材料（均在临时目录，未入库）：`%TEMP%\sf02\g1\`（基线日志 `tsc.log`/`vitest.log`/`build.log`/`packcheck.log`/`pack.log` + `soforge-design-0.2.0.tgz`）、`%TEMP%\sf02\g2\`（`chain.log`、`packcheck-allow.log`、`verify-peer.log`、`head-styles.css`、`head-pt.ts`、`rename-parity.mjs`、`edit-hunks.mjs`、`anim.log`、第二次打包 tgz 与 md5 记录）、`%TEMP%\sf02\consumer19\`（React 19 消费者：`src/consume.tsx`、`src/oldname.tsx`、`tsconfig{,.raw,.oldname}.json`、`env.d.ts`、`probe-exports.mjs`、`probe-resolve.mjs`、`tsc{A,B,C,D}.log`、`jsdom-mount.mjs`）、`%TEMP%\sf02\consumer18\`（React 18.2 消费者：`ssr-smoke.mjs`、`jsdom-mount.mjs`、`alias-runtime.mjs`、`anim-census.mjs` 与 `ssr.log`/`jsdom18*.log`/`alias.log`/`anim.log`）；本轮同样**无截图证据文件**
+
+---
+
+## 9. 2026-12-12 「0.2.0 改名后首版」下游消费者验收（stageId `rename-accept`）
+
+- 验收人：Agent「测试验收」。测量窗口：本地 04:5x–05:1x。
+- 对象：`D:/code/github/soforge-design`，`git rev-parse HEAD` = `9bdceae`（0.1.0 旧名发布态），工作区 = 0.2.0 候选（`git status --porcelain` 全程 **122 行**，我进出各测一次皆 122）。
+- 环境（实测）：`node -v` = **v24.21.0**、`npm -v` = **11.19.0**、`tsc` = 5.9.3、`jsdom` = 26。
+- 授权边界（已遵守）：**未** commit / push / tag / publish，**未**访问 npm 注册表写路径与 2FA；**未改任何产品代码**（写入只发生在 `%TEMP%\sf02\` 与本报告；仓库内 `src/preset-tokens.ts`、`dist/` 由 `gen:tokens`/`build` 生成，逐字节对撞见 §9.5 证明为无变化）。
+- 消费者姿态：全部下游读数来自 **`npm i <本地 tarball>` 的真实安装树**（无 symlink、无仓库内 import）。
+
+### 9.0 Leader 冻结基线的独立重现
+
+| 冻结项 | Leader 口径 | 我的独立实测（原始读数） | 判定 |
+| --- | --- | --- | --- |
+| typecheck | rc=0 | `npm run typecheck` → `tsc_rc=0` | 通过 |
+| 测试 | 22 files / 214 tests | ` Test Files  22 passed (22)` / `      Tests  214 passed (214)`，`Duration 3.50s` | 通过 |
+| pack:check | 54 files / 760,888 B / 40 / 59 | `Package check passed: soforge-design-0.2.0.tgz, 54 files, 760888 B unpacked, 40 components, 59 runtime exports.`（`ALLOW_DIRTY=1`，见 §9.5） | 通过 |
+| npm pack | 159,951 B / sha1 `ee96dc07…` | 05:05 重打包：`159951` B，sha1 = `ee96dc07e0b4d19b0c20bb28a46a73a3ddab2a2c`（与 04:5x 的 g1 包同哈希 ⇒ 打包确定性成立） | 通过 |
+| 旧名残留 0 | 代码口径 | `src scripts playground` 内含 `\bUi[A-Z]` 的文件数 = **0**、出现次数 = **0**；`data-ui-theme`（src+dist）= **0**；`dist` 内 `--ui-` = **0** | 通过 |
+
+### 9.1 必做项 1 — 真实 tarball 安装与类型面（无别名口径）
+
+- 新目录 `%TEMP%\sf02\consumer19`：`npm i soforge-design-0.2.0.tgz react@19 react-dom@19 @types/react@19 @types/react-dom@19 typescript@5.9.3`（落地 `react=19.3.1`、`react-dom=19.3.1`、`@floating-ui/react=0.27.20`）。
+- 运行时导出普查（`Object.keys(await import('soforge-design'))`）：`version=0.2.0`、`total_exports=59`、`^So[A-Z]` 组件 **40**（名单逐条列出，`SoAlert…SoTooltip`）、`hasUi_prefixed=`（空）、非 So* 的 19 个 = `LocaleProvider MessageProvider PRESET_THEMES ThemeProvider contrastRatio createTheme defineLocale formatString getPresetVars isColor message mixColors parseColor readableTextColor resolveThemeVars useLocale useMessage useTheme zhCN`。
+- 子路径解析（`createRequire` 实装解析 + `statSync` 字节）：`soforge-design` → `node_modules/soforge-design/dist/index.js` **205,444 B**；`soforge-design/styles.css` → `dist/styles.css` **69,630 B**；`soforge-design/tokens.css` → `dist/tokens.css` **8,671 B**；`soforge-design/package.json` **2,518 B**。
+- `npx tsc --noEmit`（`strict` + `skipLibCheck:false` + `moduleResolution:bundler` + `types:[]`）覆盖消费者 TSX（`ThemeProvider`/`LocaleProvider`+`defineLocale`/`SoButton size="default"`/`SoInput` 双通道/`SoTable<T>`/`SoDatePicker mode="date"`/`SoPagination currentPage`/`SoModal open·onOpenChange·onConfirm·onConfirmError`/两个 CSS 子路径）：
+  - 腿 A（带 `env.d.ts` CSS 垫片）rc=**0**；腿 B（include 去掉垫片）rc=**0**；腿 D（彻底删除 `env.d.ts`）rc=**0** ⇒ **CSS 子路径自带类型，消费者无需 ambient 声明**。
+  - 腿 C（故意旧名片段 `src/oldname.tsx`：`import { UiButton }`、`import { UiTable }`、`import type { UiTableColumn }`）rc=**2**：
+    `error TS2305: Module '"soforge-design"' has no exported member 'UiButton'.` / `TS2305 … 'UiTable'.` / `TS2724: '"soforge-design"' has no exported member named 'UiTableColumn'. Did you mean 'SoTableColumn'?` ⇒ **无别名、无 deprecate 的改名口径在类型面成立**。
+- `SoTable` 的 `dataSource` / `SoTableColumn` 的 `dataIndex` 在消费者代码里编译通过，运行面对撞见 §9.6。
+
+### 9.2 必做项 2 — React 18.2 运行时冒烟（真实包，非测试框架）
+
+- `%TEMP%\sf02\consumer18`：`npm i react@18.2.0 react-dom@18.2.0 <同一 tarball>` **成功**（`react=18.2.0 react-dom=18.2.0 soforge=0.2.0`）——Node v24.21.0 下无 engine 阻断，无需 `--force`。
+- `renderToString` 同一棵树（`ThemeProvider nexus/dark` + `LocaleProvider` + 11 个组件）：**不抛错**，`closed_rc=0`、`closed_len=5514`。
+- 产物读数：`role="` **6**、`aria-[a-z]+="` **19**、`class="…so-` **54**、`ui-` 类名 **0**（样例 `<button type="button" class="so-button so-button--primary so-button--default">`）。
+- **`data-so-theme` = 0、`data-theme-style` = 0、内联 `--so-*:` 声明 = 0**：`src/theme.tsx:120-125` 在 effect 里写 `document.documentElement`，服务端不运行 effect ⇒ 「SSR HTML 出现 `data-so-theme`」这条**字面未达成**（不是改名缺陷，是 SSR 形态）；改名后果的属性判定改由 §9.3 的挂载态承担，SSR 首屏只靠 `tokens.css` 的 1 个 `:root` 兜底块。
+- `SoModal open=true` 的第二轮：`modalOpen_len` 仍 **5514**、`modalHasDialog=false` ⇒ portal 内容在 `renderToString` 下不产出（挂载态 `role="dialog"` = 1，见 §9.3）。
+
+### 9.3 必做项 3 — 主题层改名后果 + `@keyframes` 差集
+
+- 载体：安装树自带 `react-dom/client` + 真包 `jsdom@26`（非测试框架），React 18.2.0 与 19.3.1 各跑一遍，四腿读数一致。
+  - **leg1 老访客恢复路径**：挂载前写 `localStorage['spaceforge-react-ui-theme']='nexus'` + `…-mode='light'`，挂载时不传 `theme`/`storageKey` → `<html>` 得 `data-so-theme=nexus`、`data-theme-style=nexus`、`data-theme-mode=light`。存储键在 0.1.0/0.2.0 之间**未改**（`git show 9bdceae:src/theme.tsx:35` 与现文件同串）⇒ 该项关账（jsdom 级，真机见 §9.8）。
+  - **leg2 自定义 `storageKey`（未受控）**：属性 `data-so-theme=ironcore`、`data-theme-mode=dark`；`localStorage['sf02-jsdom']='ironcore'`、`['sf02-jsdom-mode']='dark'`，而默认键仍是 `nexus`（未被覆盖）。
+  - **leg3 受控 `theme="daylight" mode="dark"`**：得 `data-theme-mode=light` —— `theme.tsx:110` 有意把 `daylight` 钉为浅色，属既有语义，非改名后果。
+  - **leg4 `createTheme` 自定义主题**：`<html style>` 落地 **8 条 `--so-*`**（`--so-color-primary: #7c3aed; --so-color-primary-light: #a375f2; …`），`--ui-*` **0**；`data-so-theme=acme`、`data-theme-style=nexus`（`extends` 落到样式名，正确）。
+  - 全程 `[data-ui-theme]` 元素计数 **0**；`unmount()` 后三个属性与 `color-scheme` 全部还原（`attrs={}`）。
+- 样式表侧对撞（安装产物，`statSync` 字节）：`dist/styles.css` `[data-so-theme=` **8** / `[data-ui-theme=` **0** / `[data-theme-style=` **24**（69,630 B）；`dist/tokens.css` `--so-*:` 声明 **184** / `--ui-` **0**（8,671 B）。**提供者写的属性名与 CSS 键选择器名一致**——这正是改名最容易静默失配的地方。
+- `@keyframes` 双向差集（`anim-census.mjs` 解析 `dist/styles.css`）：定义集 5 = `so-spin, so-button-sheen, so-progress-indeterminate, so-skeleton, so-message-in`；引用集 4；**referenced-but-undefined = []**；defined-but-unreferenced = `[so-button-sheen]`（styles.css:1956 定义、全文无引用）。该死键**在 0.1.0 已存在**（`git show 9bdceae` 里 `ui-button-sheen` 同样只 1 次出现=定义处），逐名对撞 `spin/button-sheen/progress-indeterminate/skeleton/message-in` 的 head→cur 出现数为 9/1/2/9/2 完全相同，`animation*:` 声明数 5=5 ⇒ **改名未引入动画名错配**；死键登记为既有非阻塞项。CSS 里唯一 `ui-` 子串是标准字体关键字 `ui-monospace`（styles.css:1117），非旧前缀。真机 `animationName` 读数：**未执行**。
+
+### 9.4 必做项 4 — 泄漏面
+
+- 安装根目录 = `dist, LICENSE, README.md, package.json`；`has_src=false`、`has_playground=false`、`has_docs=false`。
+- `dist/` 递归文件数 **51**，+3 个根文件 = **54**，与 `pack:check` 口径一致；`dist/**` 中名为 `Ui*` 的文件 **0**，`dist/components` 下 `So*` 前缀 **39**、`Ui*` 前缀 **0**。
+
+### 9.5 必做项 5 — 闸门链复跑
+
+| 门 | 命令 | 读数 | 判定 |
+| --- | --- | --- | --- |
+| peer 验证 | `npm run verify:peer` | `verify_peer_rc=0`；`React 18 peer type verdict: react=18.2.0 @types/react=18.3.32 typescript=^5.8.3 / our published types … clean / consumer usage: clean / third-party lib noise: 0 / verdict: PASS (tsc exit 0)` | 通过 |
+| 包门（裸跑） | `npm run pack:check -- --skip-registry` | **rc=1**：`Error: working tree is not clean — publish ships what is here, not what is committed:` + `Commit the release revision, or set ALLOW_DIRTY=1 to opt out.`（122 脏项） | **失败（流程）** = BLK-2 仍未闭环，非改名缺陷 |
+| 包门（放行） | `ALLOW_DIRTY=1 npm run pack:check -- --skip-registry` | `allow_rc=0`，`ALLOW_DIRTY=1: skipping the working-tree cleanliness gate.` + §9.0 那行 census | 通过 |
+| token 生成漂移 | `npm run gen:tokens` ×2 + `git diff --numstat src/preset-tokens.ts` | 两次运行后 md5 恒等 = `536aec743f6238a3736a7b8ba29ed926`；`git diff` = **309/309 行**，但 HEAD 版该文件含 **307 处 `--ui-`、无其他 `ui-` 形态**；把 HEAD 版做机械改名（`ui-`→`so-`）后与现文件逐字符比，**仅 2 行不同**且都是类型名 `UiTheme`/`UiThemeMode`；随后 `npm run build` 重跑，`dist/index.js`/`styles.css`/`tokens.css` md5 = `a60fd570…`/`4aa020eb…`/`b55874f3…`，与已安装 tarball 内三个文件**逐字节相同** ⇒ 生成器无漂移 | 通过（判据替代，见下） |
+| 全量测试 | `npm test` | `vitest_rc=0`，22 files / 214 tests | 通过 |
+
+> 「`gen:tokens` 后 `git diff --stat src/preset-tokens.ts` 必须为空」这条在脏树上**先天无法成立**（改名本身就重写该文件），我改用「机械改名后逐字符相等 + 生成幂等 md5 + 构建产物 md5 对撞」三重替代判据，原始读数已贴出，供 Leader 决定是否接受替代口径。
+
+### 9.6 别名优先级的运行时对撞（安装树 + React 18.2 + jsdom）
+
+`A_both={hasData:true, hasDataSource:false}`（同时传 `data`/`dataSource` ⇒ **data 胜**，`dataSource` 未被读）；`B_dataSourceOnly={hasDataSource:true}`；`C_dataOnly={hasData:true}`（函数 `rowKey` 亦可用）；`D_keyWins={showsAmount:true, showsName:false}`（列 `{key:'amount', dataIndex:'name'}` ⇒ **key 胜**）；`E_onValueChange={calls:1, first:["onValueChange","hello"]}`；`F_onChange={calls:1, first:"typed"}`（`onChange` 收的是字符串，非 event 对象）。
+
+### 9.7 改名是否只是机械改名 + 一处口径更正
+
+- 79 个源文件（`src`/`scripts`/`playground` 的 ts/tsx/css/mjs/js，含未跟踪）中：**66 个「HEAD 版 + 机械改名」逐字符相等**；9 个另有改动：`scripts/check-package.mjs`（把组件计数正则从 `^Ui[A-Z]` 换成 `^So[A-Z]` + 文案，属改名必要项）、`src/utils.ts`（+36/−2：`NO_PENDING` 哨兵与 `useControllableState` 去重修复，注释自证为 **P2-1**）、`src/components/{SoButton,SoDrawer,SoModal}.tsx`（**剥离注释后代码体与 HEAD 逐字符相等**，只新增命名说明注释）、`src/components/SoTable.tsx`（+33 行注释 + `key` 变可选 + `dataIndex`/`dataSource` 别名 + `fieldOf`）、3 个测试文件；另有 **4 个全新测试文件**：`controllable-state`、`naming-vocabulary`、`overlay-close-channel`、`table-alias`。
+- CSS：`src/styles/styles.css` 与 `src/styles/tokens.css` 均等于「HEAD 版机械改名」（`blanket_rename_equal=true`、`tokens equal=true`）⇒ 改名轮**未夹带样式行为改动**。
+- **口径更正（须由 Leader 落账）**：验收项 1 写的是「`dataSource` / `dataIndex` 别名在 0.2.0 必须**仍然**可用（round-1 定的兼容口径）」，但已发布 0.1.0 产物里 `dataSource`/`dataIndex` 出现数各为 **0**（`git show 9bdceae:src/components/UiTable.tsx` 无该二名；解包 `%TEMP%\sf-retest\soforge-design-0.1.0.tgz` 的 `package/dist/index.js` 亦为 0），`key` 在 0.1.0 是必填。⇒ 别名是 **0.2.0 新增的向后兼容面（additive）**，不是从 0.1.0 保留下来的旧行为；本项验收结果仍为通过，但「仍然」这一前提不成立。
+
+### 9.8 判定与未闭环清单
+
+**判定：改名面可发布（0.2.0 的 5 项必做验收中 1/3/4 通过、2 通过但含 SSR 字面未达成、5 除包门的脏树自锁外全绿）。阻断项 1 个，仍是流程类：BLK-2 —— 工作区 122 处未提交改动使 `pack:check` 裸跑 rc=1，发布前必须先把 0.2.0 候选落一次提交。**
+
+未执行 / 未取证（**不得折算为通过**）：① 真机浏览器下的 0.2.0 属性、`animationName`、计算样式读数（本轮为 jsdom + 静态差集）；② `(pointer: coarse)` / `prefers-reduced-motion` 真机翻转；③ axe + 读屏矩阵；④ Node 18 引擎下真实运行（只验了 peer 类型链与 `engines` 字段）；⑤ 真机（非 jsdom）老访客 localStorage 恢复；⑥ CI 链从未执行；⑦ `SoModal open` 在真实 SSR（Next/Vite）下的水合差异（`renderToString` 不产出 portal，水合期补挂的行为未测）。
+
+### 9.9 本轮方法学自纠（新登 5 条）
+
+1. **仪器假失败**：首版 jsdom 探针抛 `ReferenceError: requestAnimationFrame is not defined`（`dist/index.js:4383` 用裸 `requestAnimationFrame`），是我只暴露了 `window/document/navigator` 的桩缺陷；补 `requestAnimationFrame`/`cancelAnimationFrame` 后 rc=0。登记为探针纠正，不是库缺陷（浏览器/真实 jsdom 环境该全局本就存在）。
+2. **字节口径**：`readFileSync(...,'utf8').length` 对 `styles.css` 报 69,370，而 `statSync` 报 69,630 —— 差 260 来自多字节字符（该文件 CR=0、纯 LF），我上一轮「差值=注释剥离」的解释**作废**；文件级字节数一律以 `statSync`/`ls -l` 为准。
+3. **Git Bash 路径陷阱**：`git show … > /tmp/x` 落到 `D:\tmp`，node 读不到；`tar xzf C:/…` 被当成远程主机（`Cannot connect to C:`）。一律改 `%TEMP%` 绝对路径或 `/c/…` 形式。
+4. **parity 表须保护例外**：机械改名比对必须豁免 CSS 关键字 `ui-monospace` 与有意不改的存储键 `spaceforge-react-ui-theme`，否则 9 个「另有改动」里会多算出假阳（首版脚本把 theme.tsx 误判为改动）。
+5. **脏树下的「diff 必须为空」类判据先天失效**：`gen:tokens`、以及任何以 HEAD 为对照的门，在未提交的重命名轮上都须先换成幂等/产物 md5 类替代判据，并显式登记替代理由（见 §9.5 脚注）。
+

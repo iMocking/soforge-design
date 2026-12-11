@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { UiPagination, UiSelect, UiTable, UiTabs } from './index.js';
+import { SoPagination, SoSelect, SoTable, SoTabs } from './index.js';
 import { zhCN } from './locale.js';
 
 /**
@@ -12,7 +12,7 @@ describe('high-risk behaviour paths', () => {
   it('moves tab selection with arrow keys without ever landing on a disabled tab', () => {
     const onValueChange = vi.fn();
     render(
-      <UiTabs
+      <SoTabs
         items={[
           { key: 'overview', title: '概览' },
           { key: 'metrics', title: '指标', disabled: true },
@@ -74,7 +74,7 @@ describe('high-risk behaviour paths', () => {
   it('closes the open select panel on Escape and hands focus back to the combobox trigger', async () => {
     const onOpenChange = vi.fn();
     render(
-      <UiSelect
+      <SoSelect
         searchable
         onOpenChange={onOpenChange}
         options={[
@@ -102,7 +102,7 @@ describe('high-risk behaviour paths', () => {
 
   it('renders the localised no-match status when the searchable filter matches nothing', () => {
     render(
-      <UiSelect
+      <SoSelect
         searchable
         options={[
           { label: '轨道站', value: 'station', description: '近地轨道' },
@@ -118,7 +118,7 @@ describe('high-risk behaviour paths', () => {
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent(zhCN.noMatch);
-    expect(status).toHaveClass('ui-option');
+    expect(status).toHaveClass('so-option');
     expect(screen.getByRole('combobox')).not.toHaveAttribute('aria-activedescendant');
 
     // clearing the query brings the options back and drops the status node
@@ -131,7 +131,7 @@ describe('high-risk behaviour paths', () => {
     const onValueChange = vi.fn();
     const onCurrentPageChange = vi.fn();
     render(
-      <UiPagination
+      <SoPagination
         total={0}
         showTotal={(total, range) => `${total}:${range[0]}-${range[1]}`}
         onValueChange={onValueChange}
@@ -144,16 +144,16 @@ describe('high-risk behaviour paths', () => {
     expect(previous).toBeDisabled();
     expect(next).toBeDisabled();
 
-    // 审计口径是「不渲染任何页码项」，实测 `UiPagination.tsx:87` 的
+    // 审计口径是「不渲染任何页码项」，实测 `SoPagination.tsx:87` 的
     // `Math.max(1, ceil(0 / pageSize))` 把空态钳成 1 页，因此当前只渲染第 1 页这一个页码项。
     // 若实现改为空态不渲染页码，下面的 toHaveLength(1) 需同步改成 toHaveLength(0)。
     const pageButtons = screen
       .getAllByRole('button')
-      .filter((button) => button.classList.contains('ui-pagination__item'))
+      .filter((button) => button.classList.contains('so-pagination__item'))
       .filter((button) => button.textContent?.trim() !== '');
     expect(pageButtons).toHaveLength(1);
     expect(pageButtons[0]).toHaveTextContent('1');
-    expect(pageButtons[0]).toHaveClass('ui-pagination__item--active');
+    expect(pageButtons[0]).toHaveClass('so-pagination__item--active');
     expect(pageButtons[0]).toHaveAttribute('aria-current', 'page');
 
     // the empty range is reported as [0, 0] instead of a phantom first record
@@ -169,7 +169,7 @@ describe('high-risk behaviour paths', () => {
   it('restarts ascending when sorting switches to another column', () => {
     const onSortChange = vi.fn();
     render(
-      <UiTable
+      <SoTable
         columns={[
           { key: 'name', title: '名称', sortable: true },
           { key: 'status', title: '状态', sortable: true }

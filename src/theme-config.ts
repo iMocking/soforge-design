@@ -1,19 +1,19 @@
 import { BLACK, WHITE, isColor, mixColors, parseColor, readableTextColor, toCssColor } from './color.js';
 import { PRESET_TOKENS } from './preset-tokens.js';
-import type { UiTheme, UiThemeMode } from './theme.js';
+import type { SoTheme, SoThemeMode } from './theme.js';
 
 export const PRESET_THEMES = ['ironcore', 'nexus', 'daylight'] as const;
 
 /** Preset names keep their autocomplete; registered custom names are still accepted. */
-export type UiThemeName = UiTheme | (string & {});
+export type SoThemeName = SoTheme | (string & {});
 
-export const PRESET_MODES: Record<UiTheme, UiThemeMode> = {
+export const PRESET_MODES: Record<SoTheme, SoThemeMode> = {
   ironcore: 'dark',
   nexus: 'dark',
   daylight: 'light'
 };
 
-export interface UiThemeColors {
+export interface SoThemeColors {
   primary?: string;
   secondary?: string;
   success?: string;
@@ -25,25 +25,25 @@ export interface UiThemeColors {
   onSecondary?: string;
 }
 
-export type UiRawTokens = Record<string, string>;
+export type SoRawTokens = Record<string, string>;
 
-export interface UiThemeInput {
+export interface SoThemeInput {
   name: string;
   /** Preset whose surfaces, radii, typography and decorations the theme inherits. */
-  extends?: UiTheme;
+  extends?: SoTheme;
   /** Pin the light/dark variant, the way the `daylight` preset is light-only. */
-  mode?: UiThemeMode;
-  colors?: UiThemeColors;
-  /** Exact `--ui-*` custom properties, applied after the derived ramp. */
-  tokens?: UiRawTokens;
+  mode?: SoThemeMode;
+  colors?: SoThemeColors;
+  /** Exact `--so-*` custom properties, applied after the derived ramp. */
+  tokens?: SoRawTokens;
 }
 
-export interface UiThemeDefinition {
+export interface SoThemeDefinition {
   name: string;
-  extends: UiTheme;
-  mode?: UiThemeMode;
-  colors: UiThemeColors;
-  tokens: UiRawTokens;
+  extends: SoTheme;
+  mode?: SoThemeMode;
+  colors: SoThemeColors;
+  tokens: SoRawTokens;
 }
 
 const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/i;
@@ -65,11 +65,11 @@ function assertColor(field: string, value: string) {
   }
 }
 
-function isPresetName(value: string): value is UiTheme {
+function isPresetName(value: string): value is SoTheme {
   return (PRESET_THEMES as readonly string[]).includes(value);
 }
 
-export function createTheme(input: UiThemeInput): UiThemeDefinition {
+export function createTheme(input: SoThemeInput): SoThemeDefinition {
   const name = input.name?.trim() ?? '';
   if (!NAME_RE.test(name)) {
     throw new Error(
@@ -88,17 +88,17 @@ export function createTheme(input: UiThemeInput): UiThemeDefinition {
     throw new Error(`createTheme: mode must be "dark" or "light", got "${String(input.mode)}"`);
   }
 
-  const colors: UiThemeColors = {};
-  for (const [field, value] of Object.entries(input.colors ?? {}) as [keyof UiThemeColors, string][]) {
+  const colors: SoThemeColors = {};
+  for (const [field, value] of Object.entries(input.colors ?? {}) as [keyof SoThemeColors, string][]) {
     if (value === undefined || value === null || value === '') continue;
     assertColor(field, String(value));
     colors[field] = String(value).trim();
   }
 
-  const tokens: UiRawTokens = {};
+  const tokens: SoRawTokens = {};
   for (const [key, value] of Object.entries(input.tokens ?? {})) {
     if (!TOKEN_RE.test(key)) {
-      throw new Error(`createTheme: tokens key "${key}" must be a custom property name such as --ui-color-primary`);
+      throw new Error(`createTheme: tokens key "${key}" must be a custom property name such as --so-color-primary`);
     }
     if (typeof value !== 'string' || UNSAFE_VALUE_RE.test(value)) {
       throw new Error(`createTheme: tokens["${key}"] must be a string without quotes, braces or semicolons`);
@@ -110,11 +110,11 @@ export function createTheme(input: UiThemeInput): UiThemeDefinition {
 }
 
 /**
- * Full `--ui-*` map of a bundled preset, generated from tokens.css and DOM-free, so it
+ * Full `--so-*` map of a bundled preset, generated from tokens.css and DOM-free, so it
  * serves SSR injection, canvas or chart palettes and native bridges. `daylight` is
  * light-only, matching the theme resolution in `ThemeProvider`.
  */
-export function getPresetVars(theme: UiThemeName, mode?: UiThemeMode): UiRawTokens {
+export function getPresetVars(theme: SoThemeName, mode?: SoThemeMode): SoRawTokens {
   if (!isPresetName(theme)) {
     throw new Error(
       `getPresetVars: "${String(theme)}" is not a bundled preset (${PRESET_THEMES.join(', ')}); pass a createTheme definition to resolveThemeVars for custom themes`
@@ -123,13 +123,13 @@ export function getPresetVars(theme: UiThemeName, mode?: UiThemeMode): UiRawToke
   if (mode !== undefined && mode !== 'dark' && mode !== 'light') {
     throw new Error(`getPresetVars: mode must be "dark" or "light", got "${String(mode)}"`);
   }
-  const resolved: UiThemeMode = theme === 'daylight' ? 'light' : mode ?? PRESET_MODES[theme];
+  const resolved: SoThemeMode = theme === 'daylight' ? 'light' : mode ?? PRESET_MODES[theme];
   return { ...PRESET_TOKENS[`${theme}:${resolved}`] };
 }
 
 /**
  * Two shapes on purpose:
- * - a preset name returns that skin's complete `--ui-*` map (see `getPresetVars`);
+ * - a preset name returns that skin's complete `--so-*` map (see `getPresetVars`);
  * - a `createTheme` definition returns only the **derived overrides**, which is what
  *   `ThemeProvider` writes inline onto the document element; the untouched remainder
  *   keeps coming from the `extends` preset block in tokens.css.
@@ -138,44 +138,44 @@ export function getPresetVars(theme: UiThemeName, mode?: UiThemeMode): UiRawToke
  * outrank the preset blocks in tokens.css without rewriting them.
  */
 export function resolveThemeVars(
-  input: UiThemeName | UiThemeDefinition,
-  mode?: UiThemeMode
-): UiRawTokens {
+  input: SoThemeName | SoThemeDefinition,
+  mode?: SoThemeMode
+): SoRawTokens {
   if (typeof input === 'string') return getPresetVars(input, mode);
 
-  const vars: UiRawTokens = {};
+  const vars: SoRawTokens = {};
   const { colors } = input;
 
   if (colors.primary) {
     const primary = parseColor(colors.primary);
-    vars['--ui-color-primary'] = toCssColor(primary);
-    vars['--ui-color-primary-light'] = toCssColor(mixColors(primary, WHITE, RAMP.light));
-    vars['--ui-color-primary-hover'] = toCssColor(mixColors(primary, BLACK, RAMP.hover));
-    vars['--ui-color-primary-active'] = toCssColor(mixColors(primary, BLACK, RAMP.active));
-    vars['--ui-color-on-primary'] = colors.onPrimary ?? readableTextColor(primary);
-    vars['--ui-color-focus'] = colors.focus ?? vars['--ui-color-primary'];
-    if (!colors.info) vars['--ui-color-info'] = vars['--ui-color-primary'];
+    vars['--so-color-primary'] = toCssColor(primary);
+    vars['--so-color-primary-light'] = toCssColor(mixColors(primary, WHITE, RAMP.light));
+    vars['--so-color-primary-hover'] = toCssColor(mixColors(primary, BLACK, RAMP.hover));
+    vars['--so-color-primary-active'] = toCssColor(mixColors(primary, BLACK, RAMP.active));
+    vars['--so-color-on-primary'] = colors.onPrimary ?? readableTextColor(primary);
+    vars['--so-color-focus'] = colors.focus ?? vars['--so-color-primary'];
+    if (!colors.info) vars['--so-color-info'] = vars['--so-color-primary'];
   } else if (colors.focus) {
-    vars['--ui-color-focus'] = colors.focus;
+    vars['--so-color-focus'] = colors.focus;
   }
 
   if (colors.secondary) {
     const secondary = parseColor(colors.secondary);
-    vars['--ui-color-secondary'] = toCssColor(secondary);
-    vars['--ui-color-on-secondary'] = colors.onSecondary ?? readableTextColor(secondary);
+    vars['--so-color-secondary'] = toCssColor(secondary);
+    vars['--so-color-on-secondary'] = colors.onSecondary ?? readableTextColor(secondary);
   }
 
-  if (colors.success) vars['--ui-color-success'] = colors.success;
-  if (colors.warning) vars['--ui-color-warning'] = colors.warning;
-  if (colors.danger) vars['--ui-color-danger'] = colors.danger;
-  if (colors.info) vars['--ui-color-info'] = colors.info;
+  if (colors.success) vars['--so-color-success'] = colors.success;
+  if (colors.warning) vars['--so-color-warning'] = colors.warning;
+  if (colors.danger) vars['--so-color-danger'] = colors.danger;
+  if (colors.info) vars['--so-color-info'] = colors.info;
 
   return { ...vars, ...input.tokens };
 }
 
 export function findTheme(
-  themes: readonly UiThemeDefinition[] | undefined,
+  themes: readonly SoThemeDefinition[] | undefined,
   name: string
-): UiThemeDefinition | undefined {
+): SoThemeDefinition | undefined {
   return themes?.find((theme) => theme.name === name);
 }

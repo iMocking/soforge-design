@@ -9,43 +9,48 @@ import {
 import type { ReactNode } from 'react';
 import { useControllableState } from './utils.js';
 import { findTheme, PRESET_MODES, resolveThemeVars } from './theme-config.js';
-import type { UiThemeDefinition, UiThemeName } from './theme-config.js';
+import type { SoThemeDefinition, SoThemeName } from './theme-config.js';
 
-export type UiTheme = 'ironcore' | 'nexus' | 'daylight';
-export type UiThemeMode = 'dark' | 'light';
+export type SoTheme = 'ironcore' | 'nexus' | 'daylight';
+export type SoThemeMode = 'dark' | 'light';
 
 export interface ThemeProviderProps {
   children: ReactNode;
-  theme?: UiThemeName;
-  defaultTheme?: UiThemeName;
-  mode?: UiThemeMode;
-  defaultMode?: UiThemeMode;
+  theme?: SoThemeName;
+  defaultTheme?: SoThemeName;
+  mode?: SoThemeMode;
+  defaultMode?: SoThemeMode;
   storageKey?: string;
   /** Themes built with `createTheme`, selectable through `theme` / `defaultTheme` / `setTheme`. */
-  themes?: readonly UiThemeDefinition[];
+  themes?: readonly SoThemeDefinition[];
 }
 
 export interface ThemeContextValue {
-  theme: UiThemeName;
-  mode: UiThemeMode;
-  setTheme: (theme: UiThemeName) => void;
-  setMode: (mode: UiThemeMode) => void;
+  theme: SoThemeName;
+  mode: SoThemeMode;
+  setTheme: (theme: SoThemeName) => void;
+  setMode: (mode: SoThemeMode) => void;
 }
 
+// Intentionally unchanged by the 0.2.0 Ui -> So rename (D2 in docs/RENAME-SO-PLAN.md §8): the
+// value is browser state, so rewriting it would silently reset every existing visitor's theme
+// and mode. The `spaceforge-react` product id no longer matches the package name — registered as
+// debt in docs/RELEASE-GAPS.md §10, to be settled with a read-once migration, not a hard swap.
+// src/theme.test.tsx locks this exact string.
 const THEME_STORAGE_KEY = 'spaceforge-react-ui-theme';
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function isTheme(value: string | null): value is UiTheme {
+function isTheme(value: string | null): value is SoTheme {
   return value === 'ironcore' || value === 'nexus' || value === 'daylight';
 }
 
-function isMode(value: string | null): value is UiThemeMode {
+function isMode(value: string | null): value is SoThemeMode {
   return value === 'dark' || value === 'light';
 }
 
-function readStoredTheme(storageKey?: string, themes?: readonly UiThemeDefinition[]) {
+function readStoredTheme(storageKey?: string, themes?: readonly SoThemeDefinition[]) {
   if (typeof window === 'undefined') return null;
   try {
     const value = window.localStorage.getItem(storageKey ?? THEME_STORAGE_KEY);
@@ -83,13 +88,13 @@ export function ThemeProvider({
     readStoredMode(storageKey) ??
     defaultMode ??
     initialDefinition?.mode ??
-    PRESET_MODES[initialBase as UiTheme] ??
+    PRESET_MODES[initialBase as SoTheme] ??
     'dark';
-  const [currentTheme, setCurrentTheme] = useControllableState<UiThemeName>({
+  const [currentTheme, setCurrentTheme] = useControllableState<SoThemeName>({
     value: theme,
     defaultValue: initialTheme
   });
-  const [currentMode, setCurrentMode] = useControllableState<UiThemeMode>({
+  const [currentMode, setCurrentMode] = useControllableState<SoThemeMode>({
     value: mode,
     defaultValue: initialMode
   });
@@ -105,14 +110,14 @@ export function ThemeProvider({
     const previous = {
       themeStyle: root.getAttribute('data-theme-style'),
       themeMode: root.getAttribute('data-theme-mode'),
-      uiTheme: root.getAttribute('data-ui-theme'),
+      soTheme: root.getAttribute('data-so-theme'),
       colorScheme: root.style.getPropertyValue('color-scheme')
     };
 
     return () => {
       restoreAttribute(root, 'data-theme-style', previous.themeStyle);
       restoreAttribute(root, 'data-theme-mode', previous.themeMode);
-      restoreAttribute(root, 'data-ui-theme', previous.uiTheme);
+      restoreAttribute(root, 'data-so-theme', previous.soTheme);
       if (previous.colorScheme === '') root.style.removeProperty('color-scheme');
       else root.style.setProperty('color-scheme', previous.colorScheme);
     };
@@ -122,7 +127,7 @@ export function ThemeProvider({
     const root = rootRef.current ?? document.documentElement;
     root.setAttribute('data-theme-style', styleTheme);
     root.setAttribute('data-theme-mode', resolvedMode);
-    root.setAttribute('data-ui-theme', currentTheme);
+    root.setAttribute('data-so-theme', currentTheme);
     // `color-scheme` is a CSS property, not an HTML attribute: inline wins over the
     // preset blocks in tokens.css, which only cover a stylesheet-only (no provider) page.
     root.style.setProperty('color-scheme', resolvedMode);
