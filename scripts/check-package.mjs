@@ -6,11 +6,28 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const skipRegistry = process.argv.includes('--skip-registry');
 /**
- * Known cost: `dist/index.js.map` alone is half of the unpacked size — measured 394,849 B of
- * 785,850 B = 50.2% at the 0.2.0 candidate (that candidate ships `CHANGELOG.md` in `files`, so
- * the total includes the changelog itself: 23,588 B of it). The ceiling is that reading plus
- * ~15% headroom (900,000 / 785,850 = 1.145), so a change that ships new bytes without a stated
- * reason trips it instead of sliding under an unmotivated round number.
+ * Ceiling rule: quote a size only together with the release it was measured on. `README.md`,
+ * `CHANGELOG.md` and `package.json` are all packed, so a working-tree figure goes stale on the next
+ * doc edit — an unversioned number here would be false by the release commit. `npm view
+ * soforge-design dist.unpackedSize` (no version) follows `latest`, which is a published artifact and
+ * not this checkout either; always name the version you read.
+ *
+ *   v0.2.0 — published 2026-12-11, tag v0.2.0 / commit 0db77b4, read from the registry artifact:
+ *   unpacked 785,854 B, compressed 168,580 B, 55 entries, sha1 971f4a76ec551159abe768438fa7041899719f31.
+ *   `dist/index.js.map` is 394,853 B = 50.2% of that total; `CHANGELOG.md` is 23,588 B (first release
+ *   to ship a changelog, so its own size is inside the figure it documents).
+ *   0.2.1 — candidate, measured 2026-12-12 in an UNCOMMITTED working tree (`latest` is still 0.2.0,
+ *   nothing published): unpacked 799,333 B, compressed 173,591 B, sha1
+ *   4d1f4034fd6768f3b4cc1eb7ae96f55e641a9af1, same 55 entries. The delta against v0.2.0 is fully
+ *   attributed and has no residual: +104 B `package.json` (two script lines), +1,597 B `README.md`,
+ *   +11,778 B `CHANGELOG.md`, and +0 B from `dist/` — all 51 `dist/**` files are sha256-identical to
+ *   the published 0.2.0 tarball, which is the packaging form of "no runtime change in 0.2.1".
+ *
+ * 900_000 is the v0.2.0 reading plus ~15% headroom (900,000 / 785,854 = 1.145, i.e. that payload sits
+ * at 87.3% of the limit, 114,146 B spare), so a change that ships new bytes needs a stated reason
+ * instead of sliding under an unmotivated round number. The 0.2.1 candidate sits at 88.8% (900,000 /
+ * 799,333 = 1.126, 100,667 B spare). Re-measure at the release commit rather than editing this ceiling
+ * to make a check pass — the value has not moved since it was set.
  */
 const UNPACKED_LIMIT = 900_000;
 

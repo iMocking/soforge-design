@@ -154,7 +154,7 @@ describe.each(smokeCases)('server-renders %s', (name, element) => {
 });
 
 describe('server rendering surface coverage', () => {
-  it('smoke-covers every exported Ui component', () => {
+  it('smoke-covers every exported So component', () => {
     const exported = Object.keys(library).filter((name) => /^So[A-Z]/.test(name));
     const covered = new Set(smokeCases.map(([name]) => name));
     expect(exported.filter((name) => !covered.has(name))).toEqual([]);

@@ -65,7 +65,7 @@ import {
   message,
   useTheme
 } from '../../src/index.js';
-import type { SoTableColumn, SoTableSortOrder, SoTheme } from '../../src/index.js';
+import type { SoCheckboxValue, SoTableColumn, SoTableSortOrder } from '../../src/index.js';
 import '../../src/styles/styles.css';
 import './playground.css';
 
@@ -122,7 +122,7 @@ function Playground({
 }) {
   const { theme, setTheme, mode, setMode } = useTheme();
   const [loading, setLoading] = useState(false);
-  const [checked, setChecked] = useState(['notify']);
+  const [checked, setChecked] = useState<SoCheckboxValue[]>(['notify']);
   const [enabled, setEnabled] = useState(true);
   const [selectValue, setSelectValue] = useState<string | number | null>('scene');
   const [dateValue, setDateValue] = useState<number | null>(Date.now());
@@ -153,7 +153,7 @@ function Playground({
           </div>
         </div>
         <div className="playground__controls">
-          <div className="playground__theme-switch" aria-label="主题选择">
+          <div className="playground__theme-switch" role="group" aria-label="主题选择">
             {themes.map((item) => (
               <button
                 key={item.key}

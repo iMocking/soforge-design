@@ -1,6 +1,6 @@
 {
   "name": "soforge-design",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Three-theme React UI primitives: tokens, theming and 40 a11y-aware components for desktop, web and mobile products.",
   "type": "module",
   "license": "MIT",
@@ -59,11 +59,12 @@
     "preview": "vite preview --config vite.playground.config.ts",
     "gen:tokens": "node scripts/gen-preset-tokens.mjs",
     "typecheck": "tsc --noEmit",
+    "typecheck:playground": "tsc --noEmit -p playground/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "pack:check": "node scripts/check-package.mjs",
     "verify:peer": "node scripts/verify-peer.mjs",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run pack:check"
+    "prepublishOnly": "npm run typecheck && npm run typecheck:playground && npm test && npm run build && npm run pack:check"
   },
   "peerDependencies": {
     "react": ">=18.2.0 <20",

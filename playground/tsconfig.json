@@ -1,0 +1,14 @@
+{
+  // A standalone project for the playground app. The playground deliberately stays out of the
+  // root tsconfig `include`: adding it there would push the playground's own needs (`*.css`
+  // side-effect imports typed via vite/client, DOM-only globals) into the library's program and
+  // leak into the `dist/*.d.ts` emit. Here the same strictness is reused, only the file set and
+  // the ambient `types` differ.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // vite/client declares the `*.css` modules this entry imports; the playground uses no
+    // vitest/jest-dom or Node globals, so the root `types` list does not apply to it.
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}

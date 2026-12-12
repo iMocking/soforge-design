@@ -645,3 +645,108 @@ counts gated-attr=7 scoped-class=639 HOST=1
 4. **parity 表须保护例外**：机械改名比对必须豁免 CSS 关键字 `ui-monospace` 与有意不改的存储键 `spaceforge-react-ui-theme`，否则 9 个「另有改动」里会多算出假阳（首版脚本把 theme.tsx 误判为改动）。
 5. **脏树下的「diff 必须为空」类判据先天失效**：`gen:tokens`、以及任何以 HEAD 为对照的门，在未提交的重命名轮上都须先换成幂等/产物 md5 类替代判据，并显式登记替代理由（见 §9.5 脚注）。
 
+---
+
+## 10. 2026-12-12 Round 3：`soforge-design@0.2.0` 真注册表下游消费者验收
+
+> 本节是台账里**第一条以公共 registry 产物为对象**的记录（§1–§8 对象 = 0.1.0 工作树/提交，§9 对象 = 本地 `npm pack` 候选）。结果消息 `89988f6e-e6d6-8435-8a82-0157ff9327d1`；本轮只写本文件（授权范围 = `docs/test-report.md`），临时目录里的完整表格版报告在 `%TEMP%\acc-020\REPORT.md`。
+
+### 10.0 对象、边界与防缓存口径
+
+- 对象：**`npm i soforge-design@0.2.0` 从注册表落地的安装树**（非本地 tarball、非仓库内测试、非 symlink）。
+- 仓库参照：`git rev-parse HEAD` = `0db77b4`（= tag `v0.2.0`），`git status --porcelain` = **9 行**（`.github/workflows/ci.yml`、`CHANGELOG.md`、`README.md`、`docs/RELEASE-GAPS.md`、`package.json`、`playground/src/main.tsx`、`scripts/check-package.mjs`、`src/ssr.test.tsx`、新增 `playground/tsconfig.json`）——**全部非本轮我所写**，未回退、未 `add`，其读数不进本节口径（批次 A/B/C 在动）。
+- 验收目录：`%TEMP%\acc-020\`（React 18.2 peer 腿另在 `%TEMP%\acc-020-r18\`）。仓库侧本轮零写入（除本文件），无 git 写操作、无 publish、未碰注册表写路径与 2FA。
+- 环境：Windows 11 10.0.26300 x64 / Git Bash / `node -v` = **v24.21.0** / `npm -v` = **11.19.0** / `tsc` = 5.9.3 / `jsdom` = 26 / `react=react-dom=19.3.1`（npm 自动装齐 peer）。
+- 注册表读数一律**双取**（Leader 14:18 的缓存坑）：`curl -s https://registry.npmjs.org/soforge-design`（packument 落 `packument.json`）+ `npm view … --prefer-online`；两者一致才采信。本轮**未复现** E404/陈旧读数。
+
+### 10.1 十项判据（判据 / 命令 / 实测 / 结论）
+
+| 判据 | 命令 | 实测 | 结论 |
+| --- | --- | --- | --- |
+| 1 从零安装 | `npm init -y`；`npm i soforge-design@0.2.0 --prefer-online --no-audit --no-fund`；`npm ls` | `install_rc=0`，**`added 11 packages in 35s`**；`acc-020@1.0.0 … └── soforge-design@0.2.0`；`node_modules` = `@floating-ui lucide-react react react-dom scheduler soforge-design tabbable`；`install.log` 内 `warn/ERESOLVE/UNMET` 命中 0 | 通过 |
+| 2 指纹三方对齐 | `curl` packument；`curl -o registry-0.2.0.tgz …/-/soforge-design-0.2.0.tgz`；`sha1sum`；node 现算 sha512 | registry `dist.shasum=971f4a76ec551159abe768438fa7041899719f31`；我下载的包 **168,580 B**，现算 sha1 = `971f4a76ec551159abe768438fa7041899719f31`（**一致**）；现算 `sha512-I/+lMHiEoBSQNdNcxaEhAG3MCfMVsSuNSY+xFhASydR8NZYkaY/OrK0wGm4PTH3+CDgWZcJpyPmvoASWrr91bw==` == `dist.integrity`（`integrity_match=true`）；`package.json` `version=0.2.0`；安装树 55 个文件与 tarball 解包**逐文件 md5 全等**（`path_sets_equal=true`、`files_with_different_bytes=[]`） | 通过 |
+| 3 导出面 | `Object.keys(await import('soforge-design'))` | **`total_exports=59`**、**`^So[A-Z]` = 40**、**`has_version_export=false`**、`Ui*` 前缀 0；非 So* 的 19 个 = `LocaleProvider,MessageProvider,PRESET_THEMES,ThemeProvider,contrastRatio,createTheme,defineLocale,formatString,getPresetVars,isColor,message,mixColors,parseColor,readableTextColor,resolveThemeVars,useLocale,useMessage,useTheme,zhCN` | 通过 |
+| 4 改名完整性 | 递归 census 安装目，桶 = 48 个 `dist/*.js` + `dist/**/*.d.ts` 代码文件 + 2 个 CSS（共 50，不含 md/json/map） | **代码内 `\bUi[A-Z]*` = 0**；代码 `\bui-` = 1（`dist/index.js:639` 的 `const THEME_STORAGE_KEY = "spaceforge-react-ui-theme";`，有意保留、CHANGELOG 已记账）；**`--ui-` = 0**（两 CSS 皆 0）、`--so-*:` 声明 `tokens.css` 184 + `styles.css` 4（后者是 `--so-avatar-size` ×2、`--so-space-gap` ×2 的内联覆盖）；`.so-` 类引用 759；`data-ui-theme` 代码/CSS 侧 **0**、**`data-so-theme` 代码侧 3（均在 `dist/index.js`）+ CSS 侧 8** | 通过 |
+| 5 类型侧真消费 | `npx tsc -p tsconfig.app.json`（`strict` + `skipLibCheck:false` + `moduleResolution:bundler` + `types:[]`），`src/app.tsx` 用 `ThemeProvider`+`LocaleProvider`/`defineLocale`+`SoTable<Row> data`+列 `key`+`SoCheckboxGroup options`+`SoCheckbox`+`SoButton`+受控 `SoModal`（`open/onOpenChange/onConfirm/onConfirmError`）+受控 `SoDrawer`+两个 CSS 子路径 | `app_rc=0`（0 错误）；peer 下界另腿（`acc-020-r18`：`react=18.2.0 react-dom=18.2.0 @types/react=18.3.32`）`app18_rc=0` | 通过 |
+| 6 编译期收紧真存在 | 6 个独立工程分别跑：`negA` / `negARaw` / `negB` / `negBRaw` / `posAlias` / `app` | **`negA rc=0`**、**`negB rc=0`**（`@ts-expect-error` 被消耗）；裸探针取到真实错误码 —— `src/negARaw.tsx(14,11): error TS2322: Type '{ columns: SoTableColumn<Row>[]; rowKey: string; }' is not assignable to type 'IntrinsicAttributes & SoTableProps<Row>'.` + `  Property 'dataSource' is missing in type '{ columns: SoTableColumn<Row>[]; rowKey: string; }' but required in type '{ data?: undefined; dataSource: readonly Row[]; }'.`；`src/negBRaw.tsx(15,17): error TS2322: Type '{ title: string; }' is not assignable to type 'SoTableColumn<Row>'.` + `  Type '{ title: string; }' is not assignable to type '{ title: ReactNode; width?: string \| number \| undefined; minWidth?: string \| number \| undefined; align?: SoTableColumnAlign \| undefined; ellipsis?: boolean \| undefined; sortable?: boolean \| undefined; render?: ((value: unknown, row: Row, index: number) => ReactNode) \| undefined; } & { ...; }'.` + `    Property 'dataIndex' is missing in type '{ title: string; }' but required in type '{ key?: undefined; dataIndex: string; }'.`；`posAlias`（同时给 `data`+`dataSource`、列同时给 `key`+`dataIndex`）rc=0 ⇒ 收紧成立且未误伤别名共存 | 通过 |
+| 7 运行时烟测 | `node ssr-smoke.mjs`（`react-dom/server` 的 `renderToString`，实装包）；`node mount-probe.mjs`（真包 `jsdom@26` 挂载态补证） | `closed_rc=0` 不抛错、HTML **3,800** 字符、`role="` 3、`aria-*` 14、`so-` 类名 40、`ui-` 类名 0、`<tbody>` 1、行文本 `alpha` 命中；**SSR 首帧 `data-so-theme` = `data-theme-style` = 内联 `--so-*` = 0**（`theme.tsx` 在 effect 里写 `documentElement`，服务端不运行）⇒ Leader 的预判实测为真；`SoModal open`/`SoDrawer open` 第二轮长度仍 3,800、`role="dialog"` 0（portal 不被 `renderToString` 产出）；挂载态：**`role="dialog"` = 1**、`modal-body` 入 DOM、三属性 `data-theme-style=nexus`/`data-theme-mode=dark`/`data-so-theme=nexus`、`[data-ui-theme]` 0、unmount 后属性清空；运行时 `dataWins=true`、`keyWins=true`、`SoInput` 双通道各触发 1 次（参数为字符串） | 通过 |
+| 8 CSS 子路径 | `createRequire(…package.json).resolve('soforge-design/styles.css')` 与 `resolve('soforge-design/tokens.css')` + `statSync` | `→ …/dist/styles.css` **69,630 B**、`→ …/dist/tokens.css` **8,671 B**（与期望逐字节相符）；内容含 `.so-`/`--so-`、不含 `--ui-` | 通过 |
+| 9 包内卫生 | 递归清单 + 泄漏面正则 | 总文件 **55** / 785,854 B；顶层 = `CHANGELOG.md dist LICENSE README.md package.json`；**`CHANGELOG.md` 在包内（23,588 B，含 `## 0.2.0` 的 Breaking 段）**；`src/`、`playground/`、`docs/`、`*.test.*` 命中 **0**；非常规产物仅 `dist/index.js.map`（394,853 B，见 §10.5 第 1 条） | 通过 |
+| 10 dist-tags | `npm view soforge-design dist-tags --prefer-online` + packument | `{ latest: '0.2.0' }`；`versions=[0.0.0-stage, 0.1.0, 0.2.0]`；`npm view soforge-design@latest version` = 0.2.0 | 通过 |
+
+### 10.2 更正一处我自己在结果消息里写下的结论（本 Round 重跑）
+
+**原句（见于本轮交付消息与 `%TEMP%\acc-020\REPORT.md` §3.1）：「发布产物 = 当前仓库源码（免构建证明）」。** 该口径**作废并更正**为：**发布产物与 `commit 0db77b4` / `tag v0.2.0` 的源码逐字节相同（46/46）**。
+
+- 重跑命令：`node map-vs-commit.mjs 0db77b4`（解析包内 `dist/index.js.map` 的 `sources[]`/`sourcesContent[]`，对每个 source 跑 `git show 0db77b4:<rel>` 归一化 CRLF 后逐字节比）。
+- 重跑读数：`{"rev":"0db77b4","sources":46,"match_commit":46,"absent_in_commit":0,"mismatch_vs_commit":0,"match_worktree":46,"absent_in_worktree":0,"mismatch_vs_worktree":0}`。
+- 为什么不能写「当前树」：当前工作树有 **9 处未提交**且**正被另一棒持续写入**，「当前树」是移动目标，以它为口径的等价结论下一分钟就可能失效（尤其 `scripts/check-package.mjs`、`package.json`、`CHANGELOG.md` 都在改）。本轮另测 `dirty ∩ bundle_sources = []`、`test_files_in_bundle = 0`、46 个 source 中 39 个在 `src/components/`——也就是说「工作树恰好等于发布树」是**巧合**，不是可登记的性质，只能作为一次性快照读数记录。台账里可长期成立的断言必须锚在不可变 revision 上（`0db77b4`/`v0.2.0`）。
+- 附带否证性核对：`sources_absent_at_0db77b4 = 0`（46 个 source 在该 commit 全部存在，排除了「map 里引用了未提交文件」这一失效模式）。
+
+### 10.3 三个口径陷阱（本轮最有复用价值的部分）
+
+1. **假绿：递归 census 的 `relative()` 根参在递归中被覆盖。** 首版 `pkg-census.mjs` 写 `walk(d, acc)` 并在递归里传新 `d`，于是 `relative(BASE, f)` 变成相对子目录，产出的路径集丢掉前缀 → 报 `CHANGELOG_present=false`、`dist_files=0`，**而同一脚本的总文件数 55 与总字节 785,854 却是对的**（最危险的形态：部分读数正确，看起来完全可信）。破法：`walk(root, d = root, acc)` 固定根；再独立取 `readdirSync(pkg顶层)` = `CHANGELOG.md,dist,LICENSE,README.md,package.json` 与解包树对撞，并断言路径集相等（`path_sets_equal=true`）后才采信 0 命中。
+2. **假红：「除存储键外 0 命中」这一判据会在两处误报。** (a) `dist/styles.css:1116-1118` 的 `.so-tag--mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }` 里 `ui-monospace` 是 CSS 通用字体关键字，与旧命名空间无关；(b) 包内 `CHANGELOG.md` 含 **159 个 `Ui*`**、**67 个 `--ui-`**、**80 个 `\bui-`**、4 个 `data-ui-theme`、6 个 `data-so-theme` —— 那是改名公告必须点名旧标识符的**变更史叙述**，不是泄漏。正确口径按桶切分：**代码（48 文件）+ CSS（2）+ README 为 0**（README 18,985 B 实测 `Ui*`=0、`--ui-`=0、`\bui-`=0、`data-ui-theme`=0、`--so-` 26 处；注意 README **不出现 `.so-` 形式的类名选择器**，实测 0，不能拿它当「类名前缀已改名」的证据，那条证据只能来自 CSS 侧的 759 处引用），CHANGELOG 允许旧名，存储键 `spaceforge-react-ui-theme` 单独计 1 并指出其有意性。若把口径写成「全包 0 命中」，则会同时得到 `data-ui-theme`=4、`\bui-`=82 的假红读数（本轮实测），必须说破桶边界。
+3. **`@ts-expect-error` 单跑不能证明「收紧真的落在被验的那一条」。** rc=0 只说明该行**有某个错误**被消耗——若类型面因别的原因报错（我这次的反例就是 `SoCheckboxGroup` 缺 `options`），同样 rc=0，即"假通过"。破法：同一形状再跑一份**裸探针**（无指令）取真实错误码与消息全文（本轮得到两条 TS2322，且消息分别点名 `{ data?: undefined; dataSource: … }` 与 `{ key?: undefined; dataIndex: … }`，即联合类型两成员），并让每个负例在**独立 tsconfig/独立 include** 下跑，避免同工程内多个错误互相吞诊断、行号归属丢失。
+
+### 10.4 注册表侧复核（Round 3 落地后重跑，确认发布未漂移）
+
+重跑命令：`curl` 重下包 + `sha1sum` + 重新解包对撞已安装树 + `npm view dist-tags --prefer-online`。读数：包体仍 **168,580 B**、sha1 仍 `971f4a76ec551159abe768438fa7041899719f31`；packument `dist.shasum` 同值、`fileCount=55`、`unpackedSize=785854`、`dist-tags.latest=0.2.0`、`versions=[0.0.0-stage,0.1.0,0.2.0]`、`time["0.2.0"]="2026-12-12T06:19:03.951Z"`；新解包 55 个文件与既有安装树 `path_sets_equal=true`、`files_with_different_sha1_prefix=0`。⇒ **注册表侧自 §10.1 取证以来未变**，本节所有读数同属这一份产物。
+
+### 10.5 缺陷清单
+
+**发布阻断：无。**（10 项判据全通过，且指纹、导出面、类型面、CSS、卫生面互相自洽）
+
+记账后续（4 条，均非阻塞）：
+
+1. **`dist/index.js.map` 占未解压产物的 50.2%**（394,853 / 785,854 B），且 `sourcesContent` 内嵌全部 46 个 TS 源。这与 **§6 第 2 条（现 line 390）**、§1 line 312 的「map 占比」行、§1 line 74-76 的初次裁定是同一事项，本轮为 v0.2.0 复测新数（0.1.0 末次读数为 388,696 B / 51.89%）——**决策至今未做**。**更正一处归因（本条初稿把 map 说成 +24,966 B 增量的主要来源之一，该说法按实测作废；「随包 map 使未解压体积近乎翻倍」的说法则成立——map 占 50.25%）**：候选→发布版的 `unpackedSize` 增量 **+24,966 B** 里，**23,588 B（94.5%）是新随包的 `CHANGELOG.md`**，map 本身只从 393,864 → **394,853 B（+989 B）**；我上轮把 map 说成该增量的「主要来源之一」是错的（逐文件 size 对撞见 §10.8 的 `size-delta.mjs`）。是否发不含 `sourcesContent` 的 map 请 Leader 明确一次，免得日后被当成泄漏事故。
+2. **缺 `data` 时 TS 消息指向 `dataSource`**（`Property 'dataSource' is missing … but required in type '{ data?: undefined; dataSource: readonly Row[]; }'`），而不是首选写法 `data`。收紧本身正确（§10.1 判据 6 已双向取证），但首读消息会让人误以为 `data` 被删掉了——属 DX 误导，可考虑调整 `RowsSource` 成员顺序或在文档里点名该行为。
+3. **`engines.node = ">=18"` 与「ESM-only」不自洽**：`package.json` 为 `type=module`，`exports["."]` 只有 `types/import/default`、无 `require` 条件。Node v24.21.0 下 `require('soforge-design')` 实测成功（Node ≥22.12 支持 require(esm)），但 Node 18/20 的 CJS 消费者同写法预期 `ERR_REQUIRE_ESM`。**我无 Node 18 环境，该腿未执行 ⇒ 记为未取证，不折算为通过，也不折算为缺陷**；要么收紧 `engines`，要么在 README 明确 CJS 需 bundler / dynamic import。
+4. **`0.0.0-stage` 仍以 2 文件空壳留在版本列表且未 deprecate**（packument：`fileCount=2`、`shasum=de5171aac0f75537fb061f961220b3b8e58cce39`，`deprecated=(none)`；0.1.0/0.2.0 亦无 deprecate）。`npm i soforge-design@0.0.0-stage` 仍能装到一个空壳包。清理属注册表写操作，**本轮未执行、也不应由验收方执行**，交回 Leader。
+
+### 10.6 与 §9（候选轮）的指纹差异：同一版本号，两份产物
+
+| 口径 | §9 验收的本地候选 | 注册表 `0.2.0`（本节） |
+| --- | --- | --- |
+| tarball | 159,951 B / sha1 `ee96dc07e0b4d19b0c20bb28a46a73a3ddab2a2c` | 168,580 B / sha1 `971f4a76ec551159abe768438fa7041899719f31` |
+| 解包 | 54 files / 760,888 B | 55 files / 785,854 B |
+| 逐文件差异（md5） | — | `+CHANGELOG.md`(23,588 B)、`README.md`(+164 B)、`dist/components/SoTable.d.ts`(69→80 行)、`dist/index.js`(−24 B)、`dist/index.js.map`、`package.json`(+20 B) |
+| 源码级差异（由两棵树各自 map 的 `sourcesContent` 对撞得出） | — | `SoTable.tsx` 新增 `ColumnField` / `RowsSource` 联合类型（+6 行）；`theme.tsx` 新增 5 行注释说明存储键有意不改；`utils.ts` 完全相同 |
+| `package.json.files` | `["dist"]` | `["dist","CHANGELOG.md"]` |
+
+裁定：**§9 的判定仍对其对象（候选）成立，本轮不推翻**；但任何引用「0.2.0 指纹」的下游结论此后必须改用 `971f4a76…`。§9 里「`data`/`dataSource`、`key`/`dataIndex` 皆可选」的读数在发布版已被「至少一个必填（编译期）」替换——发布版的运行时优先级我另行实测仍为 data 胜 / key 胜（§10.1 判据 7）。
+
+### 10.7 未验证 / 未取证清单（**不得折算为通过**）
+
+1. **CI runner 内部取证**：`.github/workflows/ci.yml` 此刻仍在另一棒手里被改（工作树脏），我没有在任何 runner 上跑过一条流水线，也无从读取 job 日志 ⇒ 整条 CI 链仍是 0 次执行。
+2. **Node 18 / Node 22 矩阵与 `npm ci`**：只用了 Node v24.21.0；`engines.node=">=18"` 的下界未被运行验证（含 §10.5 第 3 条的 `require(esm)` 问题）；`npm ci`（lockfile 路径）未跑——验收工程故意不带 lockfile 安装。
+3. **真机浏览器读数**：本轮全部是命令行 + jsdom。`(pointer: coarse)` 触屏翻转、`prefers-reduced-motion` 匹配、真实 `getComputedStyle` / `animationName`、首屏 paint 无 FOUC 之类，均未在真机取证（jsdom 无样式级联，不能替代）。
+4. **axe + 读屏矩阵**：0 次执行（§1/§8 的历史缺口未变，改名轮没有补）。
+5. **React 18.2 运行时**：类型腿已跑（`app18_rc=0`），但 **18.2 下的挂载/SSR 未跑**——验收目录的 devDeps 是 19.3.1；§9 曾在候选包上跑过 18.2 的 SSR+jsdom，那是**候选产物**的读数，不能直接搬到发布包。
+6. 附带项：`react@18.2.0` + 生产 `dist` 的 hydration 差异（`SoModal open` 在真实 Next/Vite SSR 下 portal 首帧缺失的水合行为）仍未测。
+
+### 10.8 复现材料（`%TEMP%\acc-020\`，未入库）
+
+`packument.json` / `recheck/pack2.json`、`registry-0.2.0.tgz` 与 `recheck/r2.tgz`（同 sha1）、`reg-unpack/package/`、`pkg-census.mjs`、`export-census.mjs`、`drift.mjs`、`map-vs-repo.mjs`、`map-vs-commit.mjs`、`scoped-census.mjs`（§10.1 判据 4 的按桶读数）、`size-delta.mjs`（§10.5 第 1 条的逐文件 size 对撞）、`verify-sec10.mjs`、`ssr-smoke.mjs`+`ssr.log`、`mount-probe.mjs`+`mount.log`、`src/{app,negA,negARaw,negB,negBRaw,posAlias}.tsx` + `tsconfig.base.json` + 6 份 per-file tsconfig + `tsc.*.log`、`install.log`、`REPORT.md`；React 18 peer 腿 `%TEMP%\acc-020-r18\`。本轮同样**无截图**（全为命令行读数）。
+
+## 11. 2026-12-12 Round 7：闸门清单补 `typecheck:playground`（追加不覆盖 §1–§10）
+
+编号确认：`grep -n "^## " docs/test-report.md` 末位是 `650:## 10.`，`grep -c "^## 11\." docs/test-report.md` = 0 ⇒ 本节取 §11。
+
+缺口：本文件的闸门清单（§2 步骤 1、§8.6、§9.5）与 `docs/test-report.md:265` 引用的发布链都停在**四条腿**时代，没有登记 0.2.1 批次新增的 `typecheck:playground`。历史读数按追加不覆盖原样保留，本节即为补登，口径以实测为准。
+
+| 闸门 | 命令 | 2026-12-12 本轮读数 |
+| --- | --- | --- |
+| 库类型 | `npm run typecheck` | rc=0，无诊断 |
+| 示例类型（**本节新增项**） | `npm run typecheck:playground` | rc=0（项目 = `playground/tsconfig.json`，仍**未跟踪**） |
+| 单测 | `npx vitest run` | 22 files / 217 tests passed |
+| 令牌同步 | `npm run gen:tokens` + `git diff --exit-code src/preset-tokens.ts` | 本轮未跑（历史读数在 §2、§8） |
+| 包审计 | `ALLOW_DIRTY=1 npm run pack:check -- --skip-registry` | rc=0：55 files / 799,333 B unpacked / 40 components / 59 runtime exports |
+| 包审计（默认腿，不跳过清洁度） | `npm run pack:check` | **rc=1**：脏树闸门抛 `working tree is not clean`，栈顶 `scripts/check-package.mjs:54:11`（注释扩行前同一语句在 `:42:11`）⇒ 0.2.1 发布提交前必须 `git add` 干净后再跑一次 |
+| 发布链 | `prepublishOnly` = `npm run typecheck && npm run typecheck:playground && npm test && npm run build && npm run pack:check` | 本轮**未整链执行**（禁 `npm run build`、禁 publish）；已证的是短路语义：playground 门红时链停在该处、不触及 `npm test`（`docs/RELEASE-GAPS.md` §13.3） |
+| 下游类型 | `npm run verify:peer` | 本轮未跑（§2 有 0.2.0 时的 PASS 读数） |
+
+两条与旧节的差异，登记以免被当成矛盾：
+
+1. `:265` 那条链文是**当时**的四条腿读数，现串已扩为五条腿；插入位在第 2 位（`typecheck` 之后），不是新造整条链 —— 归因细节见 `docs/RELEASE-GAPS.md` §14.2.2。
+2. §8.6 说「清洁树下的 `pack:check` 通过态未取证」，本轮同样未取证：默认腿在脏树 rc=1 是闸门**按设计拦截**，不是缺陷；真正的绿证要在发布提交（清洁树）上重跑才算。

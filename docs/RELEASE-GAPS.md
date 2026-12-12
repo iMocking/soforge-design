@@ -860,11 +860,11 @@ grep -rEo '\bui-' src playground scripts README.md | wc -l   # 16 = 3 monospace 
 
 ### 10.6 决策与登记债
 
-- **D2（localStorage 键）**：`docs/RENAME-SO-PLAN.md` §8 D2 原文的推荐默认是「**本轮不改键值**，只把常量名/注释同步，并登记为技术债」；§6.2 那条「新增迁移用例」判据自述「仅在 D2 选『改键 + 迁移』时需要」。本轮按 D2 执行：键值不变，`src/theme.tsx:35` 上方注释记录决策与债。工单里「D2 已判为改键 + 迁移写入」的表述与盘上原文不符，已按原文更正。
+- **D2（localStorage 键）**：`docs/RENAME-SO-PLAN.md` §8 D2 原文的推荐默认是「**本轮不改键值**，只把常量名/注释同步，并登记为技术债」；§6.2 那条「新增迁移用例」判据自述「仅在 D2 选『改键 + 迁移』时需要」。本轮按 D2 执行：键值不变，`src/theme.tsx:35` 上方注释记录决策与债。〔本行于 Round 5（§12.5）实测更正：注释块是 `src/theme.tsx:35-39`，常量定义在 `:40`；「键值不变」的结论不变。〕工单里「D2 已判为改键 + 迁移写入」的表述与盘上原文不符，已按原文更正。
 - **键值不变不是口头承诺**：`src/theme.test.tsx` 新增用例 `restores the retained key into data-so-theme and writes no other key` —— 预置旧键 → 断言 `data-so-theme` 恢复出来 → 断言 `Object.keys(localStorage)` 恰为那两把键。注入证据：把 `THEME_STORAGE_KEY` 的值改成别的字符串后 `Tests 3 failed | 2 passed`（含本用例），还原 `md5sum -c` OK。它也补上了 §6.2 想立的「老访客能否恢复」门，只是方向相反（键未改，证的是恢复而非迁移）。
 - **D-1（技术债，本轮不修）**：键里的产品 id `spaceforge-react` 与包名 `soforge-design` 不一致（§3 R11 已登记为既存债）。将来真要改键，需分两个版本：先加「读一次旧键写新键」的迁移 + 一条「旧键 → 新键 → `data-so-theme`」用例，下一版才停写旧键；同版既改键又丢状态不做。
 - **`uiTheme` 残留**：普查口径 `\bUi[A-Z]` 抓不到小写开头的 camelCase，`src/theme.tsx:108,115` 的局部字段 `uiTheme` 已改 `soTheme`。全仓重扫 `\bui[A-Z]`、`[a-zA-Z]Ui[A-Z]`、`UI[A-Z][a-z]` 三类，代码口径命中 0（历史台账与 CHANGELOG 0.1.0 段除外）；重建后 `dist/index.js`、`dist/index.js.map` 亦 0。
-- **本轮推翻的工单预设**（以盘上实测为准）：① `scripts/check-package.mjs:33` 并非第三方包名、仓库内无 `--override` 入口，storage key 的真实定义点是 `src/theme.tsx:35`；② 三个 vite/vitest 配置无需改名；③ `src/public-types.test.ts` 没有硬编码的 19 名清单——19 是 59 名契约里**未带前缀**的运行时导出数，导出类型实测 116 个；④ 生成器失配的表现是抛 `Error: ironcore:dark resolved only 0 tokens`，不是静默空表；⑤ `README.md` 没有带版本号的安装示例可改；⑥ 卫生轮工单说 `README.md:241` 的 `color-mix()` 读数陈旧（称实为 60/42/18、`:where()` 实为 10）——**实测不成立**，README 的 57/39/18 与 4 逐条对得上，且工单口径在 8 个候选 scope 下都复现不出来（见 10.9），故 README 那条**未改**；⑦ 工单说 `scripts/check-package.mjs:11` 有「上限 900,000 B ≈ 760,616 B 的 85%」这句注释——盘上不存在（`grep -rn "760,616\|85%" scripts README.md` = 0 命中），`:8` 原文是「roughly half of the unpacked size」且实测成立（51.8%）；本轮按工单**意图**把上限口径写成实测值，只动注释、不动 `UNPACKED_LIMIT` 数值与判据。
+- **本轮推翻的工单预设**（以盘上实测为准）：① `scripts/check-package.mjs:33` 并非第三方包名、仓库内无 `--override` 入口，storage key 的真实定义点是 `src/theme.tsx:35`〔本行于 Round 5（§12.5）实测更正：定义点是 `src/theme.tsx:40`，`:35` 是其上方注释块的首行；本条结论（无 `--override` 入口、非第三方包名）不变〕；② 三个 vite/vitest 配置无需改名；③ `src/public-types.test.ts` 没有硬编码的 19 名清单——19 是 59 名契约里**未带前缀**的运行时导出数，导出类型实测 116 个；④ 生成器失配的表现是抛 `Error: ironcore:dark resolved only 0 tokens`，不是静默空表；⑤ `README.md` 没有带版本号的安装示例可改；⑥ 卫生轮工单说 `README.md:241` 的 `color-mix()` 读数陈旧（称实为 60/42/18、`:where()` 实为 10）——**实测不成立**，README 的 57/39/18 与 4 逐条对得上，且工单口径在 8 个候选 scope 下都复现不出来（见 10.9），故 README 那条**未改**；⑦ 工单说 `scripts/check-package.mjs:11` 有「上限 900,000 B ≈ 760,616 B 的 85%」这句注释——盘上不存在（`grep -rn "760,616\|85%" scripts README.md` = 0 命中），`:8` 原文是「roughly half of the unpacked size」且实测成立（51.8%）；本轮按工单**意图**把上限口径写成实测值，只动注释、不动 `UNPACKED_LIMIT` 数值与判据。
 
 ### 10.7 台账与标识符卫生轮（八项）
 
@@ -875,7 +875,7 @@ grep -rEo '\bui-' src playground scripts README.md | wc -l   # 16 = 3 monospace 
 | 3 | 改名轮无台账 | 即本节 |
 | 4 | 迁移表不完备 | 令牌面从 51 补到 **59**：`--so-avatar-size` 只在 `styles.css` 声明（7 处消费者，CHANGELOG 原表 0 命中），另有 7 个只被 `var()` 读取、由组件内联写入的键（`--so-badge-offset-x/-y`、`--so-description-span`、`--so-descriptions-columns`、`--so-skeleton-size`、`--so-table-max-height`、`--so-table-min-width`）。双向校表（仓外探针 `so-rename/tok-verify.mjs`、`table-census.mjs`）输出：`src(non-test)=59 dist=59 table=59`，`src − table = []`、`table − src = []`、`dist − table = []`、`table − dist = []`、畸形配对行 0；组件 40/40、类型 116/116 同样双向空。抽集合命令：`grep -rhoE -- '--so-[a-z0-9-]+' dist | sort -u` |
 | 5 | 改名遗留标识符 | `src/theme.tsx:108,115` → `soTheme`（证据见 10.6） |
-| 6 | CI 手跑清单陈旧 | `.github/workflows/ci.yml:9` 由 `21 files / 211 tests passed` 改为 **`22 files / 215 tests passed`**（本轮 `npx vitest run` 实测量）；顶部 `STATUS: never executed` 声明原样保留；该文件仍未跟踪，故 CI 事实上不可能跑过 |
+| 6 | CI 手跑清单陈旧 | `.github/workflows/ci.yml:9` 由 `21 files / 211 tests passed` 改为 **`22 files / 215 tests passed`**（本轮 `npx vitest run` 实测量）；顶部 `STATUS: never executed` 声明原样保留；该文件仍未跟踪，故 CI 事实上不可能跑过〔本行于 Round 5（§12.1）实测更正：该文件已在 HEAD `0db77b4` / tag `v0.2.0` 跟踪，且 CI 已跑过并成功——run 48884145483、2 jobs、各 13 步、annotations 0、墙钟 45 s；`STATUS: never executed` 已从该文件移除，`npm ci` 与 node 18/22 两条「未验证」一并作废。读数与命令见 §12.1，本行的其余内容（`:9` → `215` 那次改动）为历史事实，保留〕 |
 | 7 | README 数字口径核对 | **未改 README**：`:241` 的 `color-mix()` 57（styles.css 39 + tokens.css 18）与 `:where()` 4 逐条实测成立，`@supports` 0 成立，`:3`「40 a11y-aware components」与 `package.json:4` 描述在**计数口径**上一致（措辞不同：README 用破折号与「design tokens」，两者都写 three-theme / 40），`PRESET_THEMES.length` = 3、运行时导出 59 / `So*` 40 由 `dist/index.js` 实读确认，`:172`「14 个 `So*Size`」实测 14；`src/index.ts` 首行即 `export {` —— 该文件**没有**头部说明，也就不存在需要同步的数字。工单的 60/42/10 见 10.8 的 scope 复算 |
 | 8 | 闸门注释与实测脱钩 | `scripts/check-package.mjs:8-13` 注释重写为实测口径（`.map` 394,304 B / 解包 761,328 B = 51.8%；上限 = 实测 + ~18% 余量），`UNPACKED_LIMIT = 900_000` 与 `:85` 的判据一字未动；该文件不入包（`files: ["dist"]`），改注释不移动任何 shipped 字节 |
 
@@ -995,3 +995,295 @@ npm run verify:peer                                     # verdict PASS（react=1
 ### 11.7 未验证 / 遗留
 
 未验证：`playground/` 无 tsconfig，只做了单文件等价编译，`npm run build:playground` 未跑；真机 `<SoTable>` 渲染与 React 18.2 运行时冒烟仍未做（`verify:peer` 只编译类型）；npm registry 页面如何渲染 README 里指向 `CHANGELOG.md` 的相对链接未观察；联合对 `satisfies` / 复杂条件类型的下游影响只在探针的两种写法上验过，未做全量消费者普查。口径指向：`docs/test-report.md` §9.0 记的是更早一次冻结基线（22 files / **214** tests、54 files / **760,888** B、`npm pack` 159,951 B / sha1 `ee96dc07…`）——那是该轮的证据，不覆盖也不被本节替换，但**不要**拿它当当前候选的闸门读数；当前读数只在 11.6。遗留：`playground/src/main.tsx:276` 的 `SoCheckboxGroup` 类型错误（既存，见 11.4）；`CHANGELOG.md` 已进包但仍**未跟踪**，故从当前工作树 `npm publish` 会发出一份不在 git 发布提交里的 changelog —— 已在 CHANGELOG 的 Provenance 段点名，需维护者在发布提交里 `git add CHANGELOG.md`；`docs/RENAME-SO-PLAN.md` 与 `.github/workflows/ci.yml` 仍未跟踪；D-1（storage key 的 `spaceforge-react` 产品 id）继续挂账，本轮不动。
+
+## 12. CI 首跑实测与四处口径漂移（2026-12-12 Round 5，追加不覆盖 §0–§11）
+
+范围：批次 B 的六项工单 —— N1 CI 口径、N7 注释数字、N8 用例标题旧名、N9 存储键锈点、N4 README SSR 片段、可选的 actions 版本升级。本轮允许写的文件：`.github/workflows/ci.yml`、`CHANGELOG.md`、`docs/RELEASE-GAPS.md`、`src/ssr.test.tsx`（仅标题行）、`scripts/check-package.mjs`（仅注释）、`README.md`。`playground/` 与 `package.json` 是批次 A 的写域，本轮一字未动（工作树里它们的改动归那一棒）。
+
+### 12.1 N1：CI 已经跑过，并且成功（本人复现，不是转抄）
+
+命令（公网 API，未鉴权，未回传任何凭据）：
+
+```bash
+curl -s "https://api.github.com/repos/iMocking/soforge-design/actions/runs?per_page=5"
+curl -s "https://api.github.com/repos/iMocking/soforge-design/actions/runs/48884145483/jobs"
+```
+
+| 读数 | 值 |
+| --- | --- |
+| `total_count` | 1（仓库至今只有这一个 run） |
+| run id | 48884145483 |
+| name / event | CI / push |
+| head_sha | `0db77b4599a7c9f07c282d27913a5b517ee2c60a` = 本机 HEAD = tag `v0.2.0` |
+| status / conclusion | completed / **success** |
+| 墙钟 | 2026-12-11T21:56:47Z → 21:57:32Z（45 s） |
+| job A | 150333289309 `typecheck / test / build / pack (18)`，21:56:50 → 21:57:26（36 s） |
+| job B | 150333289905 `typecheck / test / build / pack (22)`，21:56:50 → 21:57:31（41 s） |
+| 每 job | steps = 13 且全部 completed/success，`annotations` = 0 |
+
+步骤名逐条（取自 `jobs[].steps[].name`）：Set up job、Run actions/checkout@v4、Run actions/setup-node@v4、Install、Generated tokens are in sync with tokens.css、Typecheck、Test、Build、Package check、Peer contract、Post Run actions/setup-node@v4、Post Run actions/checkout@v4、Complete job。
+
+跟踪状态同时复核：`git ls-files .github/workflows/ci.yml CHANGELOG.md README.md docs/RELEASE-GAPS.md` 四个路径**全部命中**，`git tag --points-at HEAD` = `v0.2.0`，`git rev-parse HEAD` = 上面那个 sha。注册表侧：`npm view soforge-design versions --json` = `["0.0.0-stage","0.1.0","0.2.0"]`，`dist-tags` = `{"latest":"0.2.0"}`。
+
+判定：**「该 workflow 从未执行」作废**；工单点名的 `npm ci` 与 node 18/22 矩阵两条「未验证」同时作废——它们正是这次跑绿的内容。仍未取证的是 runner 内部细节（取日志需要鉴权，本轮不做）：Node/npm 小版本、`npm ci` 耗时与缓存命中、`Test` 步骤实际报出的用例数。
+
+### 12.2 就地更正清单（原文保留 + 本行标注）
+
+| 位置 | 原口径 | 本轮处置 | 判据 |
+| --- | --- | --- | --- |
+| `docs/RELEASE-GAPS.md` §10.7 表第 6 行 | 该文件仍未跟踪，故 CI 事实上不可能跑过 | 原文后追加「本行于 Round 5（12.1）实测更正」标注 | 12.1 的 `git ls-files` 与 run 读数 |
+| `docs/RELEASE-GAPS.md` §10.6 的两处（D2 决策段与「本轮推翻的工单预设」①） | 存储键定义点写作 `src/theme.tsx:35` | 同处追加更正标注 | 见 12.5 |
+| `CHANGELOG.md` 0.2.0 Provenance 段 | 「the workflow has never been executed」 | 保留原句，紧接一段带 run id / 时长 / 2 jobs / 步骤清单的更正，并把「Treat the first green run as the actual verification」指到该 run | 见 12.1 |
+| `.github/workflows/ci.yml:4` 头注释 | `STATUS: never executed` | 改写为实测状态段（内联 API 命令与读数），`NOT verified` 清单只保留仍然成立的四条 | 该文件本轮改动 0 条非注释行 |
+
+本轮自己的编辑又移动了两处旧锚点的行号，一并登记以免下次误读：`ci.yml` 手跑清单里的 `npm test` 行由 `:9` → **`:24`**；`scripts/check-package.mjs` 的体积注释块由 `:8-13` → **`:8-19`**，`const UNPACKED_LIMIT = 900_000;` 现在 **`:20`**。§10.7 第 6 行的 `ci.yml:9` 与第 8 行的 `check-package.mjs:8-13` 请按此理解（历史结论不变）。
+
+### 12.3 N7：注释数字漂移（两个数各差 4 B）
+
+`scripts/check-package.mjs` 旧注释写 `394,849 B of 785,850 B`。实测：
+
+```bash
+wc -c dist/index.js.map                            # 394853
+npm view soforge-design@0.2.0 dist.unpackedSize     # 785854
+npm view soforge-design@0.2.0 dist.shasum           # 971f4a76ec551159abe768438fa7041899719f31
+```
+
+差值恰好 4 B，且可归因：§11.1 末注记录的那次 `toggleSort` 注释再措使 `src/components/SoTable.tsx` +4 B，它进 `dist/index.js.map` 的 `sourcesContent`，解包总量随之 +4 —— 注释是在那次之前写的，改完没回头同步。已按实测改写注释：50.2%、`900,000 / 785,854 = 1.145`、发布产物占上限 87.3%、余 114,146 B。**`UNPACKED_LIMIT` 的值一字未动**（`grep -n "900_000" scripts/check-package.mjs` = `:20` 定义、`:96`/`:98` 判据）。注释里另加了一条**锚点声明**：这些数字锚在已发布的 v0.2.0（commit 0db77b4），不再自称「当前工作树」——因为 `README.md`、`CHANGELOG.md`、`package.json` 都入包，任何文档或脚本行都会移动工作树读数（本轮就移动了，见 12.8）。
+
+### 12.4 N8：用例标题残留旧名
+
+`src/ssr.test.tsx:157` 标题由 `smoke-covers every exported Ui component` 改为 `smoke-covers every exported So component`；断言体一字未动（`/^So[A-Z]/` 过滤 + `covered.size === 40`）。
+
+```bash
+grep -rn "exported Ui" src              # 0 命中（工单判据）
+grep -rEn "\bUi[A-Z]" src README.md     # 0 命中（代码 + README 口径）
+npx vitest run src/ssr.test.tsx         # 1 file / 45 tests passed，rc=0
+```
+
+### 12.5 N9：存储键锈点与计数
+
+`src/theme.tsx:35-39` 是决策注释，常量定义在 **`:40`**：`const THEME_STORAGE_KEY = 'spaceforge-react-ui-theme';`。计数复核 `git grep -c spaceforge-react-ui-theme -- src` = `custom-theme.test.tsx` 2 + `theme.test.tsx` 6 + `theme.tsx` 1 = **9**，与工单一致。**键值本身未改**（D2 决策不变，D-1 的两版迁移流程继续挂账）。
+
+### 12.6 N4：README SSR 片段（逐字抽取实跑）
+
+导出面确认：`src/index.ts:4` 一行 `export { createTheme, getPresetVars, resolveThemeVars, PRESET_THEMES } from './theme-config.js';`，签名在 `src/theme-config.ts:117`（`getPresetVars(theme, mode?)`）、`:140`（`resolveThemeVars(input, mode?)`）、`:28`（`export type SoRawTokens = Record<string, string>`）。片段只用既有导出，**未新增任何运行时 API**。
+
+验证方式（脚本 `C:/Users/jsong/AppData/Local/Temp/so-ci-probe`）：从 `README.md` 的 `## SSR` 节按围栏抽出该 `tsx` 代码块，只在副本尾部追加 `console.log`，并把 specifier `soforge-design` 换成 `./dist/index.js`（`package.json:exports` 指向的同一发布入口），以仓库根为 cwd 执行 `npx esbuild --loader:.tsx=tsx --jsx=automatic` 转译后 `node --input-type=module` 运行：
+
+```text
+keys 51 customKeys 7
+hasPrimary true
+buttonClass <button type="button" class="so-button so-button--primary so-button--default"
+buttonText true
+```
+
+判据成立：`renderToString` 产物含 `--so-color-primary:` ✓。另在临时消费者目录（其 `node_modules/soforge-design` 指向仓库根）对同一段代码跑 `npx tsc --noEmit --strict --jsx react-jsx --module ESNext --moduleResolution Bundler --skipLibCheck ssr.tsx`，rc=0 —— `style={vars}` 在 React 19 类型下不需要 cast，故片段照原样贴出。README 里那行 class 注释按实跑输出写了第三个类名（初稿漏写，已补并复跑）。
+
+### 12.7 第 6 项（可选）：不做，理由已落到文件里
+
+`actions/checkout@v4` / `actions/setup-node@v4` **保持 v4**。本轮 N1 的价值就是「这份文件被证明跑绿过」，而在同一提交里把 ref 换成 v5 会让该断言落到从未执行过的内容上（成功 run 的步骤名里可见 `Run actions/checkout@v4`）。理由写在 `ci.yml:34-36`；要升级请独立提交，并接受升级后第一次 run 才是 v5 的首跑。
+
+### 12.8 本轮闸门读数
+
+| 命令 | 结果 |
+| --- | --- |
+| `npx tsc --noEmit -p tsconfig.json` | rc=0 → rc=0 |
+| `npx vitest run` | 22 files / **217** tests，rc=0（用例数未动，本轮不新增测试） |
+| `npx vitest run src/ssr.test.tsx` | 1 file / 45 tests，rc=0 |
+| `ALLOW_DIRTY=1 npm run pack:check -- --skip-registry` | rc=0：**55 files / 789,172 B unpacked / 40 components / 59 runtime exports** |
+| `wc -c README.md` | 18,985 → **20,455**（+1,470） |
+| `wc -c CHANGELOG.md` | 23,588 → **25,364**（+1,776） |
+
+工作树解包总量的逐笔归因：`789,172 = 785,926 + 1,470 + 1,776`。其中 785,926 是批次 A 在同一工作树上的读数（packed `package.json` 因多一行 `typecheck:playground` 由 2,538 → 2,610），`+1,470` 是 README 的 SSR 节，`+1,776` 是 CHANGELOG 的 CI 更正段（含它对自己长度变化的说明，不含新的自指数字——压缩字节与 sha1 依旧只写在本节）。上限未动，余量收窄：900,000 / 789,172 = **1.140**，占 **87.7%**，余 **110,828 B**；文档面继续加内容前先看这道门。已发布的 v0.2.0 不受影响：注册表 `dist.unpackedSize` = 785,854、`dist.shasum` = 971f4a76…，即 §11.5 的记录值。本轮**未**跑 `npm run build`（并发约束），`dist/` 仍是 v0.2.0 产物，所以 `dist/index.js.map` = 394,853 B 也是发布态读数；仓库内无 `*.tgz` 残留。
+
+### 12.9 未验证 / 遗留
+
+- `ci.yml` 的 YAML 未被解析验证：本机 node_modules 里既无 `yaml` 也无 `js-yaml`（探测输出 `NO_YAML_PARSER`）。替代证据是「本轮对该文件的改动 0 条非注释行」（`git diff -- .github/workflows/ci.yml` 过滤掉 `#` 开头的增删后为空），但那只排除结构破坏，不能证明文件可解析，仍需下一次 push 由 Actions 判定。
+- 本轮改动之后**没有新的 run**：新 STATUS 段描述的是 0.2.0 那次成功，新文件内容本身尚未被 CI 执行过。
+- runner 侧细节未取证（日志需鉴权，凭据不经本轮）：Node/npm 小版本、`npm ci` 耗时与缓存命中、`Test` 步骤用例数。
+- README SSR 片段只在 Node v24.21.0 + React 19（本机 devDeps）实跑；React 18.2 下 `react-dom/server` 与自定义属性写出行为未跑，本轮也未跑 `npm run verify:peer`。
+- 并发状态如实登记：工作树仍含批次 A 未提交改动（`package.json` 的 `typecheck:playground` 行、`playground/src/main.tsx` 的两行、未跟踪的 `playground/tsconfig.json`）。因此 §11.7 里「`playground/` 无 tsconfig」与「`main.tsx:276` 类型错误既存」两条口径在那一棒提交后即以提交为准，本轮**不替它改判**，也不引用它未经提交的读数作发布结论。
+- 遗留债务未动：D-1 存储键里的 `spaceforge-react` 产品 id（两版流程）、`docs/test-report.md` §9.0 的更早冻结基线（指向见 §11.7 末）。
+
+## 13. 把 `typecheck:playground` 接进发布链与 CI（2026-12-12 Round 6 / 0.2.1 批次 C，追加不覆盖 §0–§12）
+
+范围：工单六项 —— 1 `prepublishOnly` 接线、2 CI 新步骤与 STATUS 诚实口径、3 CHANGELOG 与本台账同步 + 本节、4 接线灵敏度、5 可选 `role="group"`、6 包体副作用。写域：`package.json`（仅 scripts 段）、`.github/workflows/ci.yml`、`CHANGELOG.md`、`docs/RELEASE-GAPS.md`、`playground/src/main.tsx`（仅第 5 项）。**`README.md` 与 `docs/test-report.md` 一字未动**（并发写域，见 13.5 的待办登记）。
+
+### 13.1 工单现状复核（全部自己跑）
+
+| 工单断言 | 实测 | 结论 |
+| --- | --- | --- |
+| HEAD = `0db77b4` | `git log --oneline -1` = `0db77b4`，`git tag --points-at HEAD` = `v0.2.0` | 成立 |
+| 工作树 9 处未提交 | `git status --porcelain` = 8 个 `M` + 1 个 `??`（`playground/tsconfig.json`） | 成立 |
+| `package.json` md5 | 改前 `110ecc9c434aeca37a7ffa1641b40f9f` | 成立 |
+| `prepublishOnly` 无 playground 门 | `package.json:67` 原文 = `npm run typecheck && npm test && npm run build && npm run pack:check` | 成立 |
+| 恢复基准 md5 | `playground/src/main.tsx` = `0d182327e9aa5bb9961226fbe2c0fc97` | 成立，且 13.3 用它验恢复 |
+| ci.yml 相对 HEAD 30+/14-、0 条非注释行 | `git diff --numstat` = `30 14`；筛掉 `#` 开头增删后计数 0 | 成立 |
+| registry latest = 0.2.0 / shasum | `npm view soforge-design dist-tags` = `{"latest":"0.2.0"}`；`npm view soforge-design@0.2.0 dist.shasum` = `971f4a76ec551159abe768438fa7041899719f31` | 成立 |
+
+一处补记：工单说「上一棒新建的门」——`typecheck:playground` 脚本本身也仍未提交（批次 A 的 `package.json` 行），所以本轮是在**未提交的工作树**上接线，链的最终形态以维护者的提交为准。
+
+### 13.2 接线内容
+
+`package.json:67`（只这一行，`version` 仍 `0.2.0`，脚本无增删）：
+
+```text
+"prepublishOnly": "npm run typecheck && npm run typecheck:playground && npm test && npm run build && npm run pack:check"
+```
+
+`.github/workflows/ci.yml:99-104`：新步骤 `Typecheck playground`（`run: npm run typecheck:playground`）落在 `Typecheck`（`:96-97`）之后、`Test`（`:106`）之前，使 playground 失败在耗时最长的 `Build`/`Package check` 之前退出。该文件本轮对 HEAD 的净变化是 `41+/14-`，其中**非注释行只有 2 行**（就是新步骤的 `name` 与 `run`，加 1 个空行）——即除这一步外，本轮没有改动任何 CI 行为，判据、矩阵、action ref 均未动。
+
+STATUS 段同步（工单第 2 项要求，也是本轮最容易写歪的地方）：
+
+- 首行由 `STATUS: green on GitHub Actions.` 改为 **`green … for the step list that existed at run 48884145483, which is no longer this file`**。
+- 「STILL unclaimed」的最后一条从「该步骤尚未加入」改写为：新步骤与 `prepublishOnly` 的变更**没有任何 run 执行过**，绿 run 证明的是旧步骤表；本地证据（13.3）与「不要把 48884145483 当这一步的证据」一起写明。
+- 步骤清单（`:14-17`）保持原样，因为它逐字描述的是那次 run；它现在读起来与文件内容不同，正是由上面两条注记说明——这比篡改历史清单更符合追加不覆盖。
+
+### 13.3 接线灵敏度（注入 → 链停 → 恢复验 md5）
+
+注入：把 `playground/src/main.tsx:125` 退回 `useState(['notify'])`（Edit 工具，不用 perl，见 Windows 坑）。
+
+```text
+npm run typecheck                 rc=0        # 库门对这个回归全盲（playground 不在根 include）
+npm run typecheck:playground      rc=2
+  playground/src/main.tsx(68,15): error TS6196: 'SoCheckboxValue' is declared but never used.
+  playground/src/main.tsx(276,19): error TS2322: Type 'Dispatch<SetStateAction<string[]>>' is not
+  assignable to type '(value: SoCheckboxValue[]) => void'.
+npm run typecheck && npm run typecheck:playground && echo REACHED_TEST_STEP   → 无输出
+```
+
+组合命令没有打印 `REACHED_TEST_STEP` ⇒ `&&` 链在第二个红处短路，`npm test`/`npm run build`/`npm run pack:check` 不会执行，这正是「接进发布链」的含义：注入态 md5 = `010ca0911e7e858f116c0172d9bc95b1`。恢复后 md5 = **`0d182327e9aa5bb9961226fbe2c0fc97`**，与工单基准逐字符相同，两门 rc=0、`npx vitest run` = 22 files / 217 tests。注意这条链式证明是**同形复现**：`prepublishOnly` 里的实际串更长，但 npm 对 `&&` 的短路语义一致，且我没有真跑 `prepublishOnly`（它会执行 `npm run build`，与并发棒争写 `dist/`）。
+
+### 13.4 可选第 5 项：`role="group"`
+
+依赖核查：`grep -rn "playground__theme-switch"` 全仓（排除 node_modules）命中 11 行 = `main.tsx:156` 一处 + `playground.css` 十处（`:59 :69 :82 :83 :88 :93 :447 :459 :463`），**全部是类选择器**（`.playground__theme-switch …`），没有任何元素类型选择器或 `[role]` 依赖，也没有测试引用该类名。故加 `role="group"` 是 CSS 与语义中性改动，使 `aria-label="主题选择"` 真正进入无障碍树（无 role 的 `div` 上的 `aria-label` 会被读屏忽略）。
+
+复跑：`npm run typecheck:playground` rc=0；`npm run build:playground` rc=0，1635 modules，产物 JS 哈希由 `index-DsxtBMKV.js`（399.06 kB）变 `index-6oE6M-BL.js`（399.07 kB），CSS 哈希 `index-BjAg5Au5.css` 未变（74.46 kB）—— 与「只多一个 DOM 属性」的预期一致；测完 `rm -rf dist-playground`。该改动使 `main.tsx` md5 变为 `52e6203c066f766858eb5a6754de4e44`（13.3 的基准只适用于接线验证那一刻，见该节）。
+
+### 13.5 文档同步与遗留待办
+
+已同步：`CHANGELOG.md` 在 0.2.0 Provenance 的 CI 更正段之后新增 **Round 6 段**（明确「那份步骤清单是 run 执行的、不是文件今天的」，并给出新链文、本地灵敏度读数、以及「下一次绿 run 才算这一步的验证」）；本台账 §13。历史节正文一律未改：`awk`/逐行比对确认 §1–§12 内容不变，本轮只在文件末尾追加。
+
+**需要别人改的（本轮受写域限制未动）**：
+
+1. `README.md:293` 写 `prepublishOnly` = "typecheck, tests, build and `pack:check`" —— 接线后该枚举**不完整**，应补 playground 门。README 属并发棒写域，本轮只登记。
+2. `README.md:284` 的手跑清单只列 `npm run typecheck`，未列 `npm run typecheck:playground`；同一节（`## Development`）宜同步。
+3. 历史锚点漂移：§2 与 §7 里写的 `package.json:50` / `package.json:65` 指 `prepublishOnly`，现位于 **`:67`** 且链文已扩；`docs/RELEASE-GAPS.md:650` 那句「README:219 措辞与链一致」在 README 同步之前不再等价（README 行号也已漂到 `:293`）。这些是历史结论，按追加不覆盖保留，本节即为更正登记。
+4. 批次 B 建议过的「`typecheck:playground` 落地后在 CI 加同名步骤」已由本轮完成；剩下的接线建议是给 `docs/test-report.md` 的门清单同步（该文件本轮禁写）。
+
+### 13.6 包体副作用（工单第 6 项）
+
+`package.json` 在包内，本轮那 32 字节（`npm run typecheck:playground && `）会进 tarball：
+
+| 读数 | 改前 | 改后 |
+| --- | --- | --- |
+| packed `package.json` | 2,610 B | **2,642 B**（+32） |
+| `wc -c CHANGELOG.md` | 25,364 B | **26,252 B**（+888） |
+| `wc -c README.md` | 20,455 B | 20,455 B（未动） |
+| `npm pack --dry-run` 条目数 | 55 | 55 |
+| `unpackedSize` | 789,172 B | **790,092 B** |
+| `ALLOW_DIRTY=1 npm run pack:check -- --skip-registry` | rc=0 | rc=0：**55 files / 790,092 B / 40 components / 59 runtime exports** |
+
+`790,092 = 789,172 + 32 + 888` 逐笔可归因，无未知残差。上限 `UNPACKED_LIMIT = 900_000` 未动，占 **87.8%**、余 **109,908 B**、余量比 **1.139**。仓库内无 `*.tgz` 残留；本轮未跑 `npm run build`，`dist/` 仍是 v0.2.0 产物。
+
+**口径声明**：`785,854 B` / sha1 `971f4a76ec551159abe768438fa7041899719f31` 是**已发布 v0.2.0 的历史台账**（注册表 `npm view soforge-design@0.2.0 dist.unpackedSize` 仍返回 785854，可当场复核），不得当作当前工作树读数；当前候选（版本串仍是 `0.2.0`）的解包读数是 **790,092 B**，其压缩字节与 sha1 依 §11.5 的自指规则只写在本节、不写进 `CHANGELOG.md`。发布 0.2.1 前必须重跑 `pack:check` 并重记这两个数字。
+
+### 13.7 未验证 / 遗留
+
+- **新步骤与新链没有任何 CI 证据**：`48884145483` 只证明变更前那张表；本轮之后仍无新 run（`actions/runs?per_page=5` 的 `total_count` 复算仍为 1）。证据要等 0.2.1 push 后的那次 run。
+- 未跑 `npm run build`（并发约束）⇒ `prepublishOnly` 整条链从未被端到端执行过一次，本轮只证明了它的**短路语义**；也没有真跑 `npm run prepublishOnly`。
+- `ci.yml` 的 YAML 可解析性仍未验（本机无 `yaml`/`js-yaml`）；替代证据仍是「本轮非注释行只增加了新步骤那 2 行」，但这不能证明文件能被解析，需下一次 push 判定。
+- Node 18 / 22 上 `npm run typecheck:playground` 的行为未测（本机只有 Node v24.21.0）；`playground/tsconfig.json` 尚未跟踪，若维护者提交时漏掉它，CI 新步骤会以 `error TS5058: Cannot find configuration file` 直接红。
+- `role="group"` 未做读屏实测（NVDA/VoiceOver），只有语义与 CSS 依赖分析；playground 的无障碍矩阵（焦点环、对比度）本轮全面未测。
+- 并发状态：`package.json` 的 `typecheck:playground` 行与 `playground/tsconfig.json` 仍来自批次 A 的未提交改动；README 的链描述待办见 13.5 第 1 条。
+
+## 14. 0.2.1 收口：文案精度更正与终读数（2026-12-12 Round 7 / 批次 E，追加不覆盖 §0–§13）
+
+范围：工单六项 —— 1 `ci.yml` 的 `0 annotations` 不可复核口径、2 `prepublishOnly` 的错误归因、3 `--skip-registry` 的因果错位、4 `check-package.mjs` 注释只锚 v0.2.0、5 本节、6 `docs/test-report.md` 门清单缺 `typecheck:playground`。写域：`.github/workflows/ci.yml`（仅注释）、`scripts/check-package.mjs`（仅注释）、`docs/RELEASE-GAPS.md`、`docs/test-report.md`。**`package.json` / `README.md` / `CHANGELOG.md` / `src/**` / `playground/**` 一字未动**，三件 md5 与开工基线逐字符相同（14.1 末行）。
+
+### 14.1 基线复现（Leader 给的数字我自己跑）
+
+| 工单断言 | 实测 | 结论 |
+| --- | --- | --- |
+| HEAD `0db77b4`、工作树 10 处 | `git log --oneline -1` = `0db77b4`；`git status --porcelain` 行数 = 10（9 `M` + `?? playground/tsconfig.json`） | 成立 |
+| 三门 | `npm run typecheck` rc=0；`npm run typecheck:playground` rc=0；`npx vitest run` = **22 files / 217 tests** | 成立 |
+| `pack:check -- --skip-registry` | `soforge-design-0.2.1.tgz, 55 files, 799333 B unpacked, 40 components, 59 runtime exports`，rc=0 | 成立 |
+| 带注册表腿 | `Registry check: soforge-design@0.2.1 is not published yet.` + 同一行 Package check，rc=0 | 成立 |
+| `CHANGELOG.md:96` 字面量 | `grep -n 799333 CHANGELOG.md` → `96:ALLOW_DIRTY=1 npm run pack:check -- --skip-registry # 0.2.1.tgz: 799333 B unpacked…` | 成立（行号 96 亦吻合） |
+| 基线 md5 | `package.json 17e68b6339e5bc528d728de8e1374078`、`CHANGELOG.md b5b49c1d497020f28d2ba12f5628f0e9`、`README.md e192a4b270419f69cd85457fdce6fad8` | 成立，且收尾复测仍相同 |
+
+**更正我自己 D 棒回报里的一句话**：「不带 `--skip-registry` 的默认门也过了」不成立。实测 `npm run pack:check`（**不带** `ALLOW_DIRTY`）在当前脏树 rc=**1**，栈顶 `Error: working tree is not clean — publish ships what is here, not what is committed:`，抛出行开工时为 `scripts/check-package.mjs:42:11`，本轮注释扩行后为 **`:54:11`**（同一语句，见 14.6）。当时我跑的两次「默认腿」其实都带了 `ALLOW_DIRTY=1`，绿的是注册表探测、不是清洁度闸门。
+
+### 14.2 四项文案更正
+
+**14.2.1 `ci.yml:13` 的 `0 annotations`** —— 评审口径复现：`curl -s …/actions/runs/48884145483/annotations` 与 `…/check-suites` 在未鉴权下都返回 `{"message":"Not Found","status":"404"}`，所以「0 annotations」从来不是可复核读数（404 ≠ 0 条）。同块 `…/jobs` 端点是可复核的：本轮重跑解析得 job `150333289309` 与 `150333289905` 各 `steps=13`、逐步 `conclusion=success`、`conclusion=success`。注释已改为「13 步逐条 success（取自 jobs 端点）+ annotations 未记，因该端点需 token」，删掉了那个不可复核的数字。
+
+**14.2.2 `ci.yml:37-38` 的「两者都是 run 之后新增」** —— 不属实，已按实测拆成两条：(a) `git show HEAD:package.json:66` 里 `prepublishOnly` **本来就有四条腿**（`npm run typecheck && npm test && npm run build && npm run pack:check`），本批只在第 2 位**插入** `npm run typecheck:playground`（`git diff HEAD -- package.json` 只多那一处），「链是新造的」是错的；(b) `prepublishOnly` **不在 CI 步骤表里**——CI 是逐个脚本各一步，整条 `&&` 链只在 `npm publish` 时执行，所以「no run has executed the chain」这句本身语义错位。新表述：步骤无 run ✓ 成立；链从未被 publish 执行 ✓ 成立；局部证明只有 §13.3 的同形短路。
+
+**14.2.3 `ci.yml:112` 的「`0.1.0` is published」** —— 现状是 latest=0.2.0、本树 version=0.2.1 未发布，理由与版本对不上。已改为真实因果：manifest 版本若已在注册表可解析，`check-package.mjs:217` 抛 `… already exists on the registry (<version>) — bump the version`，这对「发布之后的发布提交本身」以及任何仍携带已发布版本的 push 成立；并用当场读数注明今天的状态：不带 `--skip-registry` 时打印 `Registry check: soforge-design@0.2.1 is not published yet.`（rc=0，见 14.1 第四行）——即该 flag 今天不是让 CI 变绿的原因，而是防止版本腿在发布后误红的解耦。其余审计（文件清单、导出目标、上限、运行时导出契约、组件数）两种走法都跑。
+
+**14.2.4 `check-package.mjs` 的上限注释**（工单写作 `:6-16`，开工实测该块位于 **`:8-18`**）—— 原来只锚 v0.2.0，读者拿 `npm view soforge-design dist.unpackedSize`（不带版本 = latest）会核对不上。现改为「规则 + 带版本号的读数清单」：规则段说明三个入包文档会让工作树读数每次编辑都变、且 `latest` 不等于本检出，一律带版本号；清单段 v0.2.0（已发布，2026-12-11，tag/commit + 注册表读数）与 0.2.1 候选（2026-12-12，未提交、未发布）各成一块并写明状态。**`UNPACKED_LIMIT` 的值仍是 `900_000`（`:32`），判定语句 `:110` 未动**；本轮对该文件的 32 行改动全部是注释（14.6 的探针证据）。
+
+### 14.3 终读数与指纹（权威登记处）
+
+`ALLOW_DIRTY=1 npm run pack:check -- --skip-registry`（收尾复跑，与开工逐字相同）：
+
+```text
+Package check passed: soforge-design-0.2.1.tgz, 55 files, 799333 B unpacked, 40 components, 59 runtime exports.
+```
+
+独立第二条路径 `npm pack --dry-run --json`（同一棵树）：`entryCount=55`、`unpackedSize=799333`、`size=173591`、`shasum=4d1f4034fd6768f3b4cc1eb7ae96f55e641a9af1`。两路径的条目数与解包总字节一致，压缩字节与 sha1 只在本节记录、不进 `CHANGELOG.md`（自指规则）。
+
+已发布 v0.2.0 实物锚点（`curl` 下载注册表 tarball 后本地核对，非引用他轮）：55 项 / 785,854 B 解包 / 168,580 B 压缩 / sha1 `971f4a76ec551159abe768438fa7041899719f31`；其中 `dist/index.js.map` 394,853 B、`CHANGELOG.md` 23,588 B、`README.md` 18,985 B、`package.json` 2,538 B。
+
+**逐笔归因，零残差**：`785,854 + 104 (package.json：批次 A +72 / 批次 C +32) + 1,597 (README) + 11,778 (CHANGELOG) = 799,333` ✓。上限口径：`900_000` 未动，候选占 88.8%、余 **100,667 B**、比值 900,000 / 799,333 = **1.126**。
+
+### 14.4 「0.2.1 无运行时变更」：从预期升级为实测
+
+D 棒登记的版本语义提示是推断（`src/` 唯一改动是用例标题 `src/ssr.test.tsx:157`）。本轮把它做实：把注册表的 v0.2.0 tarball 解到 `%TEMP%\sorelease\ext\`，对本地 `dist/` 逐文件 `sha256sum` 比对 —— **identical=51、differing=0**（`dist/` 共 51 个文件，占 55 项里的 51 项）。另用条目清单 diff 确认两份包只有 `README.md`、`CHANGELOG.md`、`package.json` 三行不同、`dist/` 零差异。⇒ 当前树产出的 `dist/**` 与已发布 0.2.0 逐字节相同；发布提交重跑 `npm run build` 时预期复现同一指纹，若不同即说明有未登记的源码改动。
+
+注意边界：`dist/` 是并发棒 14:15 的重建产物（本轮我没有跑 `npm run build`，也不碰 `src/**`），上面证的是「当时树内产物的指纹」，不是「发布提交重跑的保证」；`verify:peer` 本轮仍未跑。
+
+### 14.5 §13.4 计数更正（自指污染）
+
+§13.4 写「`grep -rn "playground__theme-switch"` 全仓命中 11 行 = `main.tsx` 一处 + `playground.css` 十处」。实测命令：
+
+```text
+grep -rn "playground__theme-switch" . --exclude-dir=node_modules --exclude-dir=.git | awk -F: '{print $1}' | sort | uniq -c
+      1 ./docs/RELEASE-GAPS.md
+      1 ./playground/src/main.tsx
+      9 ./playground/src/playground.css
+```
+
+代码内真实计数是 **10**（`main.tsx` 1 + `playground.css` 9：`:59 :69 :82 :83 :88 :93 :447 :459 :463`，全是类选择器，无元素选择器、无 `[role]` 依赖、无测试引用）。第 11 命中是 §13.4 那句登记自己 —— 计数句包含被计数标记，属自指污染。结论（`role="group"` 是 CSS 中性改动）不受影响；按追加不覆盖，§13.4 原文保留，本行为更正登记。
+
+### 14.6 本轮自身的编辑证据
+
+**ci.yml**：`diff --old-line-format='- %L' --new-line-format='+ %L' --unchanged-line-format=` 相对开工快照 35 行改动，**非注释行 = 0**（全部命中 `#`）；步骤表、矩阵、action ref、`run:` 命令逐行未变 ⇒ 本轮没有改动任何 CI 行为。
+
+**check-package.mjs**：同一探针 32 行改动，**非注释行 = 0**；`UNPACKED_LIMIT = 900_000` 值未变。上限注释块从 11 行扩到 23 行（+12），文件 221 → 233 行 ⇒ **该文件所有旧行号锚点统一 +12**：
+
+| 锚点 | 开工 | 现在 | 被谁引用 |
+| --- | --- | --- | --- |
+| `UNPACKED_LIMIT = 900_000` | `:20` | `:32` | `docs/RENAME-SO-PLAN.md:176` 写 `:85-89` + `:9`（同批 +12） |
+| git-clean 抛出 | `:42` | `:54` | 本台账 §14.1；旧引用 `:42` 现指同一语句 |
+| `runtimeExports` 名单 | `:103` | `:115` | `docs/RENAME-SO-PLAN.md:67/154/172` 写 `:92-152` |
+| 注册表「already exists」抛出 | `:205` | `:217` | `ci.yml:122`（本轮已改成 `:217`） |
+| 上限判定 | `:98` | `:110` | — |
+| 组件数断言 | `:186` | `:198` | — |
+
+`docs/RENAME-SO-PLAN.md` 不在本轮写域，故只登记不改动 —— 它引用的 `:9` / `:85-89` / `:92-152` / `:154-162` 需由该文件所有者按 +12 校正。
+
+### 14.7 CHANGELOG 结构变更（D 棒，本轮补登记）
+
+- 本批内容已独立成 **`## 0.2.1`**（现位于 `CHANGELOG.md:7`，`## 0.2.0` 下移到 `:114`），按 Added / Fixed / Docs / Provenance and tracking state (0.2.1) 归类。
+- 原写在 0.2.0 节内的「Round 6」叙述**整段迁移**到该节，原位留 `〔Relocated 2026-12-12, 0.2.1 version-surface round〕` 指路段；历史文字未删（§13 仍是原始台账）。
+- 同节的 tracking-state 追加 `〔Corrected … re-measured〕`：`CHANGELOG.md`、`.github/workflows/ci.yml`、`docs/RENAME-SO-PLAN.md` 已在 `0db77b4` 被跟踪（`git ls-tree --name-only HEAD` / `git ls-files docs` = 3 文件），故「never executed 由文件缺席保证」作废；今日唯一 `??` 仍是 `playground/tsconfig.json`。
+- `CHANGELOG.md` 里 `799333 B` 是自指字面量。收尾要求给了两条路（重做等长定点 vs 改指路），本轮选**第三条：不碰 `CHANGELOG.md`** —— 它的 md5 是发布提交基准的一部分，且 14.1 已证明该字面量仍与实测逐位吻合；本节即为权威读数登记处，后续若有人再编辑 CHANGELOG，必须重跑并等长校正 `:96`。
+
+### 14.8 未验证 / 遗留
+
+- `Typecheck playground` 步骤与五腿 `prepublishOnly` **仍无任何 run 证据**；`annotations` 计数需 token 才能取证；`ci.yml` 的 YAML 可解析性本机未验（无解析器）。
+- 未跑 `npm run build` / `verify:peer`（并发写域约束）；`dist/` 等价性证据见 14.4 的边界说明。
+- `playground/tsconfig.json` 仍未跟踪：发布提交漏掉它，CI 新步骤即 `error TS5058`。
+- 注册表面：`latest` = 0.2.0、0.2.1 未发布；本轮无 git 写操作、无 publish/deprecate；临时件全在 `%TEMP%\sorelease\`（`v020.tgz`、`ext/`、开工快照、diff 探针），仓内无残留。

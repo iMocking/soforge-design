@@ -1,9 +1,28 @@
 # Release gates for soforge-design, run on every push and pull request.
 #
 # ---------------------------------------------------------------------------
-# STATUS: never executed. This file was authored in a checkout that cannot run
-# GitHub Actions, so nothing below is proven green by CI — only the commands it
-# calls were run by hand on THIS machine, on Node v24.21.0 / npm 11.x:
+# STATUS: green on GitHub Actions — for the step list that existed at run 48884145483, which is no
+# longer this file. Corrected 2026-12-12 (Round 5); the line before that read "never executed".
+#
+# Reproduced by hand against the public API on 2026-12-12:
+#   curl -s https://api.github.com/repos/iMocking/soforge-design/actions/runs?per_page=5
+#   curl -s https://api.github.com/repos/iMocking/soforge-design/actions/runs/48884145483/jobs
+#   total_count = 1   run 48884145483   event=push   head_sha 0db77b4599a7c9f07c282d27913a5b517ee2c60a
+#   status=completed   conclusion=success   2026-12-11T21:56:47Z -> 21:57:32Z (45 s)
+#   jobs: 150333289309 "…pack (18)" 21:56:50 -> 21:57:26 (36 s), 150333289905 "…pack (22)"
+#         21:56:50 -> 21:57:31 (41 s); both completed/success. Step evidence comes from the SAME
+#         unauthenticated jobs endpoint: 13 steps per job, every one conclusion=success (that command
+#         is in the block above). Annotation counts are NOT quoted here — GET on
+#         /actions/runs/48884145483/annotations answers {"status":"404"} unauthenticated, so "0
+#         annotations" was never a reading anyone could reproduce without a token.
+#   step names, in order: Set up job / Run actions/checkout@v4 / Run actions/setup-node@v4 /
+#   Install / Generated tokens are in sync with tokens.css / Typecheck / Test / Build /
+#   Package check / Peer contract / Post Run actions/setup-node@v4 / Post Run actions/checkout@v4 /
+#   Complete job.
+#
+# That run exercised `npm ci` and BOTH matrix rows, so those two claims are no longer unverified.
+# Every command below was additionally run by hand on THIS machine (Node v24.21.0, which the runner
+# is not), so the local chain is corroboration rather than the gate:
 #
 #   npm run typecheck        clean
 #   npm test                 22 files / 217 tests passed
@@ -12,14 +31,25 @@
 #   npm run verify:peer      verdict PASS (React 18.2 types)
 #   npm run gen:tokens       regenerated src/preset-tokens.ts byte-identical
 #
-# NOT verified here, and therefore unclaimed:
-#   * the node 18 / node 22 matrix. Only Node 24 is installed locally, so
-#     `pack:check` (and the rest) has never been observed to pass on 18 or 22.
-#   * `npm ci` itself: node_modules was installed before this workflow existed.
-#     package-lock.json IS committed (lockfileVersion 3), so `npm ci` is the
-#     correct install command rather than `npm install`.
-#   * any behaviour that only a real GitHub runner can show (caching, runner
-#     images, action versions).
+# STILL unclaimed:
+#   * Node 18 / 22 locally. Only Node v24.21.0 is installed in this checkout, so the two matrix
+#     rows are proven on a runner only; nothing about them is reproducible by hand here.
+#   * behaviour beyond those steps (cache hit/miss, runner image drift, action versions).
+#   * action versions stay at checkout@v4 / setup-node@v4 on purpose: those exact refs are what the
+#     green run above exercised. Bumping to v5 in the same commit that documents a proven-green file
+#     would make the file's claim apply to content that has never run — do it in its own commit.
+#   * the `Typecheck playground` step below: added after run 48884145483, whose 13-step list (recorded
+#     above) has no such row, so NO run has executed it. Proven locally only — reverting the annotation
+#     in `playground/src/main.tsx:125` makes `npm run typecheck:playground` exit 2 with
+#     `main.tsx(68,15) TS6196` and `main.tsx(276,19) TS2322`, while `npm run typecheck` stays at rc=0.
+#     A green run for this file's content is still ahead of us; do not cite 48884145483 for this step.
+#   * package.json's `prepublishOnly` is not a CI step at all — this workflow calls every script as its
+#     own step, so the `&&` chain only ever executes on `npm publish`. Its accurate state: `git show
+#     HEAD:package.json` already carries four legs (`npm run typecheck && npm test && npm run build &&
+#     npm run pack:check`); the 0.2.1 batch INSERTED `npm run typecheck:playground` as the second one,
+#     it did not author the chain. The five-leg string has been executed by nothing yet (no publish from
+#     this batch); what was proven locally is the short-circuit — with the playground gate red, the
+#     combined command stops there and never reaches `npm test` (docs/RELEASE-GAPS.md §13.3).
 # ---------------------------------------------------------------------------
 
 name: CI
@@ -47,9 +77,9 @@ jobs:
       fail-fast: false
       matrix:
         # package.json declares `engines.node: ">=18"`, so 18 is the floor the
-        # published package actually promises and 22 is the current LTS. Both
-        # are asserted by this matrix; neither has been run from this checkout
-        # (see STATUS above).
+        # published package actually promises and 22 is the current LTS. Both rows ran green on
+        # run 48884145483 (see STATUS above); neither has ever been run *locally* from this
+        # checkout, which only has Node v24.21.0 installed.
         node: ['18', '22']
 
     steps:
@@ -76,17 +106,25 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # The playground app stays out of the root tsconfig on purpose (an example entry would pull
+      # its needs — app-only ambient types, `import.meta` — into the library program), so the step
+      # above never compiles an example. `playground/tsconfig.json` is what makes that compilable,
+      # and this step is what makes it a gate rather than a script nobody runs.
+      - name: Typecheck playground
+        run: npm run typecheck:playground
+
       - name: Test
         run: npm test
 
       - name: Build
         run: npm run build
 
-      # --skip-registry is required, not cosmetic: 0.1.0 is published, and
-      # check-package.mjs throws "already exists on the registry — bump the
-      # version" for any spec it can resolve. The rest of the audit (file list,
-      # export targets, size ceiling, runtime export contract, component count)
-      # runs unchanged.
+      # --skip-registry decouples this gate from the version question: check-package.mjs:217 throws
+      # "… already exists on the registry (<version>) — bump the version" whenever the manifest version
+      # resolves on npm — true for the release commit itself right after publish, and for any push that
+      # still carries a published version. Measured today (0.2.1 unpublished): the default probe prints
+      # "Registry check: soforge-design@0.2.1 is not published yet." and exits 0. The rest of the audit —
+      # file list, export targets, size ceiling, runtime export contract, component count — is unchanged.
       - name: Package check
         run: npm run pack:check -- --skip-registry
 

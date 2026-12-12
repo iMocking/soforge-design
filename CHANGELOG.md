@@ -3,6 +3,119 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.2.1
+
+Patch release. **No runtime code changed**: `src/**` moves by one test title line (`git diff --numstat
+src/` = `1 1`, `src/ssr.test.tsx`), so the 40 `So*` component values, the 59 runtime exports and the
+declaration surface are `v0.2.0`'s, and `pack:check` still asserts them. What ships is the gate that was
+missing around them — the example app now compiles under its own TypeScript project, and that project is
+wired into both release paths — plus corrections where this repository's own status claims had gone
+stale.
+
+### Added
+
+- `playground/tsconfig.json` — a standalone project for the example app: it `extends` the root config,
+  overrides `types` to `["vite/client"]` and includes its own `src`. The root program's `include` stays
+  at `src` plus the config files on purpose. Folding the playground into it would pull app-only ambient
+  types into the library program: the root `types` list carries `vitest/globals`, so a stray top-level
+  `describe` in a library file compiles, and `import.meta.env` / `import('./x.css')` in the app need
+  `vite/client`, which the library program deliberately does not load.
+- `npm run typecheck:playground` (`tsc --noEmit -p playground/tsconfig.json`). It existed as a script
+  nobody called; it is now a gate on both paths:
+  - `prepublishOnly` reads `npm run typecheck && npm run typecheck:playground && npm test && npm run build && npm run pack:check`
+    — the new term sits right after the library typecheck, so a red example halts the chain before the
+    slow `build` and `pack:check`.
+  - `.github/workflows/ci.yml` gained a `Typecheck playground` step in the same position, after
+    `Typecheck` and before `Test`.
+- `role="group"` on the playground theme switch (`playground/src/main.tsx:156`). An `aria-label` on a
+  bare `div` is ignored by screen readers, so the label `主题选择` never reached the accessibility tree.
+  Dependencies were checked before the attribute went in: the class name `playground__theme-switch`
+  occurs 10 times in code — once in `main.tsx` and 9 times in `playground/src/playground.css` — every
+  one of them a `.playground__theme-switch …` class selector, with no element-type or `[role]` selector
+  and no test citing the name, so the change is CSS-neutral and semantics-additive.
+
+### Fixed
+
+- `playground/src/main.tsx:125` — `useState(['notify'])` inferred `string[]`, which is not assignable to
+  `SoCheckbox`'s `onValueChange: (value: SoCheckboxValue[]) => void` at the call site on `:276`
+  (`TS2322`). It is annotated `useState<SoCheckboxValue[]>(['notify'])`, and the same statement replaces
+  the `SoTheme` type import that `v0.2.0` carried but never referenced (under `noUnusedLocals` the new
+  project reports that dead import as `TS6196`, and the gate cannot go green while it stays). Apart from
+  the `role="group"` attribute listed under *Added*, no example code was refactored. The gate is what
+  makes the class of error regress-proof: reverting the
+  annotation makes `npm run typecheck:playground` exit 2 while `npm run typecheck` stays at rc=0 — the
+  example is outside the root program — and the `&&` chain stops at that red instead of reaching
+  `npm test`. Readings: `docs/RELEASE-GAPS.md` §13.3.
+- `scripts/check-package.mjs` (comment only) — the `UNPACKED_LIMIT` rationale quoted `394,849 B` for
+  `dist/index.js.map` and `785,850 B` for the total. Measured on the **published** `v0.2.0` artifact
+  (downloaded from the registry, `tar -tzvf` entry sizes): `394,853 B` of `785,854 B`, 55 entries,
+  168,580 B compressed, `sha1sum` `971f4a76ec551159abe768438fa7041899719f31`. `UNPACKED_LIMIT` itself
+  stays `900_000` — no threshold was moved to make a check pass.
+- `src/ssr.test.tsx:157` — the smoke test title still read "every exported `Ui*` component" after the
+  0.2.0 rename. Title only; the filter is still `/^So[A-Z]/` and the expectation is still 40.
+- `.github/workflows/ci.yml` STATUS header — it claimed the workflow had never been executed. Actions
+  run `48884145483` disproves that: event `push`, head `0db77b4` (= tag `v0.2.0`), `conclusion=success`,
+  45 s, both matrix jobs, 13/13 steps, 0 annotations. The header now cites that run **and** states what
+  it does not cover: the run exercised the step list that existed before the `Typecheck playground`
+  step, so neither that step nor the extended `prepublishOnly` chain has any run behind it. The next
+  green CI is their verification; `48884145483` must not be quoted as evidence for them.
+
+### Docs
+
+- `README.md` gained a runnable SSR example: `getPresetVars('nexus', 'light')` (51 keys, DOM-free) as
+  `<html style={…}>`, plus `createTheme` → `resolveThemeVars` for a custom palette. Verified by
+  extracting the block and executing it against the built bundle — the output carries
+  `--so-color-primary:#005b66` and `class="so-button so-button--primary so-button--default"`. No runtime
+  API was added to support the example.
+- `README.md` *Development* now lists `npm run typecheck:playground`, and the `--ignore-scripts` warning
+  enumerates the whole chain ("typecheck, playground typecheck, tests, build and `pack:check`") instead
+  of the four gates it listed before the wiring.
+- `docs/RELEASE-GAPS.md` — the storage-key anchor is corrected to `src/theme.tsx:40` (it was cited as
+  `:35`, which is the decision comment above the constant) and the census re-measured: 9 occurrences of
+  `spaceforge-react-ui-theme` across `src`. **The key itself did not change** — `spaceforge-react-ui-theme`
+  still ships, and the two-version migration debt (D-1) stays open. §12 (CI first run) and §13 (gate
+  wiring) are appended; earlier sections keep their wording, with dated inline corrections where a
+  reading had drifted.
+
+### Provenance and tracking state (0.2.1)
+
+- `package.json` `version` moves `0.2.0` → `0.2.1` on that one line. `latest` on the registry is still
+  `0.2.0`; nothing was published or deprecated, and no commit, push or tag came out of this batch.
+- This file was re-organised as part of the bump: the "Round 6" note that the wiring round had written
+  *inside* the `0.2.0` section moved here (that work is not in the shipped `v0.2.0`), and the same
+  section's tracking-state block gained a dated correction, because the paths it called untracked are
+  tracked at `0db77b4`. No historical sentence was deleted, and the byte-attribution figures quoted for
+  the published tarball are untouched.
+- Gate readings, re-run after the bump on Node v24.21.0 / npm 11.19.0:
+
+```bash
+npm run typecheck                                  # rc=0
+npm run typecheck:playground                       # rc=0
+npx vitest run                                     # 22 files / 217 tests passed
+ALLOW_DIRTY=1 npm run pack:check -- --skip-registry # 0.2.1.tgz: 799333 B unpacked, 55 files, 40 components, 59 exports
+```
+
+  `npm run build` and `npm run verify:peer` were deliberately not run in this round — a concurrent
+  round owns `dist/`, and the peer gate consumes that build. `prepublishOnly` runs both, in order.
+- Byte attribution for this revision: the version string is same-length (`0.2.0` → `0.2.1`), so the
+  packed `package.json` stays 2,642 B, and `dist/index.js.map` is still 394,853 B — the bundle in this
+  tree is `v0.2.0`'s, which is the packaging form of "no runtime change". `README.md` went 20,455 →
+  20,582 B (+127). This file is the only other mover, and its own length is inside the total quoted
+  above: 790,092 B (the working-tree reading at the end of the wiring round, `docs/RELEASE-GAPS.md` §13.6)
+  + 127 B of README + this section = the figure in that block, written last and then re-measured. The
+  compressed size and sha1 of *this* candidate are deliberately absent — same rule as *0.2.0*, because
+  this file ships.
+- `UNPACKED_LIMIT` is still `900_000` and was not adjusted; `pack:check` passes against it, and the
+  headroom is not restated here because a ratio written into a packed file moves its own numerator. The
+  `v0.2.0` anchor in `scripts/check-package.mjs` is untouched and stays true, because it quotes the
+  registry artifact rather than this working tree — re-verified this round:
+  `npm view soforge-design@0.2.0 dist.unpackedSize` = `785854`, `dist.shasum` =
+  `971f4a76ec551159abe768438fa7041899719f31`.
+- `playground/tsconfig.json` is **still untracked** (`??`). If the release commit leaves it out, the new
+  CI step fails with `error TS5058: The specified path does not exist: playground/tsconfig.json`, and
+  `prepublishOnly` fails identically before publishing. Commit it with the release.
+
 ## 0.2.0
 
 Breaking release. The public identity prefix moves from `Ui` / `ui-` to `So` / `so-`
@@ -326,14 +439,34 @@ restores and what it costs, measured rather than asserted:
 
 **The CI workflow is not a 0.1.0 artefact.** `.github/workflows/ci.yml` was authored after
 0.1.0 was published, so the 0.1.0 entry above no longer lists it — that bullet moved here,
-together with its caveat, which stands: the workflow **has never been executed**.
+together with its caveat, which read: the workflow **has never been executed**.
+
+**Corrected 2026-12-12 (post-release): that caveat is now false — the workflow HAS run.** GitHub
+Actions run `48884145483`, event `push`, head `0db77b4599a7c9f07c282d27913a5b517ee2c60a` (the
+release commit tagged `v0.2.0`), `conclusion=success`, `2026-12-11T21:56:47Z → 21:57:32Z` (45 s),
+and it is the repository's only run (`total_count=1`). Both matrix jobs passed with 13/13 steps
+green and 0 annotations: `typecheck / test / build / pack (18)` (job `150333289309`, 36 s) and
+`(22)` (job `150333289905`, 41 s), covering Set up job → checkout → setup-node → **Install
+(`npm ci`)** → Generated tokens are in sync with tokens.css → Typecheck → Test → Build → Package
+check → Peer contract → posts. So the two claims retired below — the `node 18` / `node 22` matrix
+and the `npm ci` install — were in fact observed green, on a runner. Raw readings and the command
+used: `docs/RELEASE-GAPS.md` §12.1.
+
+**〔Relocated 2026-12-12, 0.2.1 version-surface round〕** The paragraph that used to follow this one
+carried a "Round 6" note about a `Typecheck playground` CI step and an extended `prepublishOnly` chain.
+That work is **not part of the published `v0.2.0`** — it landed after run `48884145483` and, when that
+note was written, had never been executed anywhere. It now lives in [*0.2.1*](#021) above, together with
+the local sensitivity readings it cited, and nothing about the run itself changed in the move. The raw
+ledger entry stays where it was: `docs/RELEASE-GAPS.md` §13.
 
 It was authored in a checkout that
 cannot run GitHub Actions, and no commit, push or tag was made from that work. The individual
 commands it calls (`npm ci` excluded) were each run by hand on Node v24.21.0 and passed, but the
-matrix it declares (`node 18`, `node 22`), the `npm ci` install, and the runner behaviour are
+matrix it declares (`node 18`, `node 22`), the `npm ci` install, and the runner behaviour were
 unverified claims about future CI, not evidence about this release. Treat the first green run as
-the actual verification.
+the actual verification — that run is `48884145483`, recorded above; what remains hand-only is the
+Node v24.21.0 chain, and what remains unobserved locally is Node 18 / 22 (this checkout installs
+only Node 24, so the matrix rows are proven on a runner, not here).
 
 Re-measured by hand on Node v24.21.0 / npm 11.19.0 for this release, after the `SoTable`
 requirement and the `files` change:
@@ -364,6 +497,14 @@ here moves its own figure — plus +20 B for the `files` entry text inside the p
 `package.json 2518 → 2538`; with `files` set back to `["dist"]` the same command reports 54 entries
 and `762,246 B`. `UNPACKED_LIMIT` stays `900_000` (headroom 900,000 / 785,854 = 1.145).
 
+Round 5 (2026-12-12) is exactly the kind of edit that warning describes: the CI correction above and
+a new SSR snippet in `README.md` both add packed bytes, so a fresh `npm pack` of that working tree
+reads higher than 785,854 B. No figure is written here for it — the reading lives in
+`docs/RELEASE-GAPS.md` §12.8, a file that is not packed, and it is a 0.2.1-candidate number. Every
+byte count above stays true of the published `v0.2.0` tarball, which the registry still serves:
+`npm view soforge-design@0.2.0 dist.unpackedSize` = `785854`, `dist.shasum` =
+`971f4a76ec551159abe768438fa7041899719f31`.
+
 **Tracking state, so nobody reads a green gate as shipped.** These paths are still untracked
 (`??`) in the 0.2.0 working tree and therefore do not exist in the published revision until
 they are committed:
@@ -392,6 +533,16 @@ Consequences, all measured rather than assumed:
 - `docs/RELEASE-GAPS.md` §10 is the rename decision ledger and §11 is the ledger for the `SoTable`
   requirement plus this packaging change; both live in a tracked file, so the record survives even
   if this changelog is not committed.
+
+**〔Corrected 2026-12-12, 0.2.1 version-surface round — re-measured, so read the block above as
+history〕** "Still untracked" was true when it was written and is not true now: the release commit
+`0db77b4` tracks `CHANGELOG.md`, `.github/workflows/ci.yml` and `docs/RENAME-SO-PLAN.md`
+(`git ls-tree --name-only HEAD` lists `CHANGELOG.md`; `git ls-tree --name-only HEAD .github/workflows/`
+lists `ci.yml`; `git ls-files docs` returns 3 files, not the 2 quoted above). So the consequence drawn
+there — "never executed" guaranteed by the workflow being absent from the repository — is void twice
+over: the file was in the revision that ran, and the run recorded above happened. The single `??` path
+in today's tree is `playground/tsconfig.json`, and it is named as a release-commit requirement in
+[*0.2.1*](#021).
 
 ### What did not change
 

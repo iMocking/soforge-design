@@ -246,6 +246,35 @@ The peer range covers React 18.2 through 19. `scripts/verify-peer.mjs` builds th
 
 `ThemeProvider` and the components guard every `window` / `document` access, so a server render will not throw, and the DOM attributes are applied on the client without hydration mismatches. Floating panels — `SoModal`, `SoDrawer`, `SoSelect`, `SoDropdown`, `SoTooltip`, `SoMessageHost` — portal into `document.body`, so on the server they contribute an empty string and appear after mount; assert "renders without throwing" rather than panel content.
 
+Because the attributes land on the client, a server response carries no palette unless you put one there yourself. `getPresetVars` and `resolveThemeVars` are the DOM-free escape hatches: they return the same `--so-*` map `tokens.css` would apply, so you can hand it to `style` and have the first byte of HTML already themed (React emits `--*` keys verbatim, no cast).
+
+```tsx
+import { renderToString } from 'react-dom/server';
+import { createTheme, getPresetVars, resolveThemeVars, SoButton, ThemeProvider } from 'soforge-design';
+
+const vars = getPresetVars('nexus', 'light'); // 51 keys, DOM-free
+const custom = resolveThemeVars(
+  createTheme({ name: 'brand-blue', extends: 'nexus', colors: { primary: '#0066ff' } })
+);
+
+const html = renderToString(
+  <html lang="zh-CN" style={vars}>
+    <body>
+      <ThemeProvider theme="nexus">
+        <SoButton>下载</SoButton>
+      </ThemeProvider>
+    </body>
+  </html>
+);
+// → <html lang="zh-CN" style="--so-color-primary:#005b66;--so-color-primary-light:color-mix(…
+//   …<button type="button" class="so-button so-button--primary so-button--default" …>下载</button>
+```
+
+`getPresetVars` throws on an unknown preset name (custom themes have no baked-in token set — pass the
+`createTheme` definition to `resolveThemeVars` instead, as above: it derives the ramp from `colors`, and
+`mode` defaults to the preset's own). Serve `dist/styles.css` as usual; the inline map only has to cover
+the time before it loads.
+
 ## Development
 
 ```bash
@@ -253,6 +282,7 @@ npm install
 npm run dev            # component playground (Vite)
 npm test               # vitest + testing-library
 npm run typecheck
+npm run typecheck:playground   # playground/tsconfig.json — the example app is not in the root program
 npm run gen:tokens     # regenerate src/preset-tokens.ts after editing src/styles/tokens.css
 npm run build          # dist/index.js + dist/index.d.ts + dist/*.css
 npm run pack:check     # assert the npm tarball contents, export contract and advertised counts
@@ -261,7 +291,7 @@ npm run verify:peer    # type-check the tarball against React 18.2 types
 
 `npm run pack:check` refuses to pass on a dirty working tree, because `npm publish` ships the files on disk rather than the committed revision. Commit first, or set `ALLOW_DIRTY=1` while iterating; add `--skip-registry` to skip the "is this version already published" probe when offline. It also stops when the dependencies are not installed — the export contract imports `dist/index.js`, which needs `react` on the resolution path.
 
-Never publish with `npm publish --ignore-scripts`. It skips `prepublishOnly` — typecheck, tests, build and `pack:check` — and packs whatever `dist/` already holds on disk, so a stale or unbuilt `dist/` ships as if it had passed every gate.
+Never publish with `npm publish --ignore-scripts`. It skips `prepublishOnly` — typecheck, playground typecheck, tests, build and `pack:check` — and packs whatever `dist/` already holds on disk, so a stale or unbuilt `dist/` ships as if it had passed every gate.
 
 ## License
 
