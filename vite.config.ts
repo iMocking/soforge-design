@@ -31,7 +31,7 @@ export default defineConfig({
     // /d/tmp/fix1/pmoff 这份只翻一个 flag 的副本上跑 `npm run build && npm pack --dry-run --json`）：
     // 内嵌 979,488 B / map 51 个文件 464,664 B → 关掉 656,933 B / 142,109 B，两边差值同为 322,555 B
     // （只有 sourcesContent 动了），而 900,000 B 上限在内嵌那一侧是过不去的——它才是尺寸门真正的那一刀。
-    // 本树现读 688,689 B（`pack:check`）；README/CHANGELOG 入包，动文档就要重测，最新一次记在 check-package。
+    // 本树现读 692,966 B（`pack:check`）；README/CHANGELOG 入包，动文档就要重测，最新一次记在 check-package。
     // 代价：消费者点进栈帧只能看到 `src/components/SoButton.tsx:NN` 这个位置，源码文本要从仓库取。
     sourcemap: true,
     minify: false,

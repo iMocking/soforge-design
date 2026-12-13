@@ -243,6 +243,40 @@ Per-entry line numbers are exact under
 `--only=<id>`; the aggregate pass re-reads the rewritten bytes, so its reported lines can drift by the
 length of an earlier rename.
 
+### Fixed
+
+- **`npm run bundle:check` could not take a reading on Node 18, and CI is what found it.** The gate pulled
+  Vite's `build` as a named export of a dynamic `import()` — `const { build: viteBuild } = await import(...)`.
+  `require.resolve('vite')` lands on the ESM entry on Node 22+, but on Node 18 it lands on
+  `node_modules/vite/index.cjs` (Vite's own "The CJS build of Vite's Node API is deprecated" warning is the
+  signal), and a dynamic `import()` of a CJS module only exposes named exports that `cjs-module-lexer`
+  detects statically — for this build it detects `default` and `defineConfig`, not `build`. So
+  `viteBuild` was `undefined`, the three `vite.*` rows printed `no output`, the step failed with
+  `viteBuild is not a function`, and everything after it (`Package check`, `Peer contract`) was **skipped**
+  rather than executed. That is CI run `49060591684` on `19733cf`: the `node: 18` leg failed at step 10 of
+  13, the `node: 22` leg green through step 12 (`Peer contract`). `Typecheck playground` — the other step
+  this release added — passed on both legs. Step tables: `D:/tmp/n18fix/steps.txt`. Since `engines.node`
+  advertises `>=18`, the leg that broke was
+  the supported floor — and no local run had ever seen it, because this machine is on Node 24.
+- The gate now takes the namespace and falls back (`viteNamespace.build ?? viteNamespace.default?.build`),
+  and if the call shape is *still* missing it fails before bundling, naming the engine and what it resolved:
+  `vite build API is undefined on node v18.20.8 (resolved: …\vite\index.cjs) — namespace keys: default, defineConfig`.
+  An engine difference may be red; it may not be "no reading". Two locks were added so a missing reading
+  cannot pass: all six cells must carry a byte count (`vite.barrel produced no artifact on node v24.21.0`),
+  independent of the `catch` that currently records it, and the header line prints `node <version>` first,
+  because two engines' byte counts are only comparable if the engine is named. Both locks have red
+  counterfactuals: delete the fallback and the gate fails on node@18 with that namespace-keys line
+  (`D:/tmp/n18fix/counterfactual.txt`); keep the fallback but suppress the `statSync` reading, leaving every
+  build successful, and the gate still fails on three `produced no artifact` lines
+  (`D:/tmp/n18fix/counterfactual2.txt`). `engines.node` and the CI matrix were deliberately left alone — the
+  matrix row was the only thing that had caught this.
+- Nothing shipped moves. This is a `scripts/` defect with no runtime, type or CSS consequence, and the
+  readings converge across engines: on node `v18.20.8` and node `v24.21.0` the gate prints the identical
+  table — SoButton-only **1,141 B** (esbuild) / **1,837 B** (rollup) on both the barrel and the subpath leg,
+  `esbuild.all` 154,546 B, `vite.all` 234,951 B, 39/39 subpaths through Node's own exports resolver, rc=0
+  (`D:/tmp/n18fix/node18.log` vs `node24.log`; `diff` shows the node version line and Vite's CJS notice as
+  the only differences).
+
 ### Breaking changes
 
 **The shipped stylesheets are now cascade layers.** `src/styles/tokens.css` is one
@@ -410,11 +444,19 @@ public surface did not. The 0.4.0 renames remain scheduled behind the alias peri
   artifact and is not edited from here; this bullet is where the gap is registered.
 - Publishing state, stated as measured rather than as a rule the tree does not have: nothing in this file
   gates a release — a non-empty `### Breaking changes` has never been a `pack:check` condition, and the
-  gate chain is `prepublishOnly` plus CI. What actually blocks publishing this revision is that it is not
-  committed: HEAD is still `3d4737d`, `package.json` `version` still reads `0.2.1`, the target is `0.3.0`,
+  gate chain is `prepublishOnly` plus CI. What blocked publishing at the time the paragraph below was
+  written was that the revision was not committed: `version` still read `0.2.1`, the target is `0.3.0`,
   and `pack:check` refuses a dirty working tree unless `ALLOW_DIRTY=1` (which is how the reading below was
   taken). Commit, bump and tag are the user's call.
-- Gate readings, re-measured after the last byte-moving edit of this docs round (2026-12-13; Node v24.21.0 / npm 11.19.0):
+  〔Corrected 2026-12-13, this round〕 Two of those clauses are now history rather than state: the tree is
+  committed as `19733cf` and pushed to `origin/main`, and `HEAD` is therefore no longer `3d4737d`. Still
+  true: `version` is `0.2.1`, nothing is tagged, and **nothing is published** — the registry answers `E404`
+  for `soforge-design@0.2.1` and still serves `latest = 0.2.0`, so this `Breaking` CSS change has not been
+  released under any number. `pack:check` again refuses a dirty tree while these docs are being edited.
+  The first CI run of `19733cf` (`49060591684`) was green on Node 22 and red on Node 18 at
+  `Tree-shaking budget` — see *Fixed*; the gate fix is the follow-up commit, and until its own run is green
+  on both matrix legs the release chain here is unproven on the advertised `>=18` floor.
+- Gate readings, re-measured after the last byte-moving edit of this docs round (2026-12-13; Node v24.21.0, plus the v18.20.8 gate leg noted below / npm 11.19.0):
 
 ```bash
 npx tsc --noEmit                                       # rc=0
@@ -422,7 +464,8 @@ npm run typecheck:playground                           # rc=0
 npx vitest run                                         # 36 files / 433 tests passed
 npm run build                                          # 51 dist JS modules; dist/*.css md5-equal to src
 npm run bundle:check                                   # SoButton-only 1,141 B / 1,837 B; 39/39 subpaths
-ALLOW_DIRTY=1 npm run pack:check -- --skip-registry    # 0.2.1.tgz: 688689 B unpacked, 159 files, 40 components, 68 exports
+npx --yes node@18 scripts/check-tree-shaking.mjs       # same table, byte-for-byte, on v18.20.8 (see *Fixed*)
+ALLOW_DIRTY=1 npm run pack:check -- --skip-registry    # 0.2.1.tgz: 692966 B unpacked, 159 files, 40 components, 68 exports
 node scripts/verify-peer.mjs                           # verdict PASS (react 18.2.0 / @types/react 18.3.32)
 npm run gen:tokens                                     # src/preset-tokens.ts unchanged (51 keys × 6 theme modes)
 node scripts/codemod.mjs src playground                # preview: 54 sites, 0 files written

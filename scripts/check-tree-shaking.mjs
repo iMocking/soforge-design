@@ -35,7 +35,21 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const req = createRequire(resolve(root, 'package.json'));
 const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 const esbuild = req('esbuild');
-const { build: viteBuild } = await import(pathToFileURL(req.resolve('vite')).href);
+// Vite 的 `build` 不能只按 ESM 具名导出取。Node 18 上 `require.resolve('vite')` 会落到 CJS 入口
+// （那条 "The CJS build of Vite's Node API is deprecated" 警告就是信号），而动态 import 一个 CJS 模块时
+// 具名导出要靠 cjs-module-lexer 静态检出；检不出来就只剩 `default`，解构得到 undefined。CI run
+// 49060591684 的 Node 18 腿正是这样断的：三条 vite 腿 `no output` + `viteBuild is not a function`，
+// 后面的 Package check / Peer contract 整条被 skipped。取用面收成「具名优先、default 兜底」，
+// 拿不到就带着 node 版本直接 FAIL —— 引擎差异可以是红，不能是「没有读数」。
+const viteNamespace = await import(pathToFileURL(req.resolve('vite')).href);
+const viteBuild = viteNamespace.build ?? viteNamespace.default?.build;
+if (typeof viteBuild !== 'function') {
+  console.error(
+    `FAIL: tree-shaking gate\n  vite build API is ${typeof viteBuild} on node ${process.version}` +
+      ` (resolved: ${req.resolve('vite')}) — namespace keys: ${Object.keys(viteNamespace).join(', ') || '(none)'}`
+  );
+  process.exit(1);
+}
 
 /**
  * SoButton-only 的 min 字节上限。两条「改前」腿都在 2026-12-12 用仓库外沙箱重测（同一入口、同一外部集，
@@ -155,11 +169,18 @@ try {
     }
   }
 
-  console.log(`esbuild ${versionOf('esbuild')}` +
+  console.log(`node ${process.version}` +
+    ` / esbuild ${versionOf('esbuild')}` +
     ` / vite ${versionOf('vite')}` +
     ` / rollup ${versionOf('rollup')}`);
   for (const [key, bytes] of Object.entries(report)) {
     console.log(`  ${key.padEnd(17)} ${bytes === null ? 'no output' : `${bytes} B`}`);
+  }
+
+  // 六格都必须有字节数。「没有产物」本身是结论，不能只靠上面那圈 catch 传出来——将来谁把
+  // catch 改了口径，这一条仍然拦得住（2026-12-13 Node 18 腿的教训：no output 一度只差没人钉）。
+  for (const [key, bytes] of Object.entries(report)) {
+    if (bytes === null) problems.push(`${key} produced no artifact on node ${process.version}`);
   }
 
   for (const [key, bytes] of Object.entries(report)) {

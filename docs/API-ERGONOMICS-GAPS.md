@@ -873,4 +873,29 @@ npm pack --pack-destination /d/tmp        # 只写 /d/tmp，不碰仓库
 
 ---
 
+### 9.7 `19733cf` 的 CI 首跑与闸门引擎缺陷（2026-12-13 Round 5，工具链修复）
+
+**本节回答的是「新门到底跑没跑到」。** push 事件 run `49060591684`（head `19733cf`，两个矩阵 job、各 13 步，逐行步表存 `D:/tmp/n18fix/steps.txt`）：
+
+| 腿 | job | 06 Typecheck | 07 Typecheck playground | 08 Test | 09 Build | 10 Tree-shaking budget | 11 Package check | 12 Peer contract |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Node 18 | `150910986520` | success | **success** | success | success | **failure** | **skipped** | **skipped** |
+| Node 22 | `150910986869` | success | success | success | success | success | success | success |
+
+`Typecheck playground` 两腿都真跑到且通过（0.2.1 轮补的那一步至此才算有 CI 证据）。`Tree-shaking budget` 两腿都跑到：Node 22 绿、Node 18 红，而红那一步把下游 `Package check` 与 `Peer contract` 整条 skip 掉 —— 也就是说在 `engines.node` 自己声明的下限引擎上，这两道门**一次都没有执行过**。§8 登记的「闸门没有跑者」缺口在同一方向再兑现一次：**本地 Node 24 全绿 ≠ 矩阵全绿**，新闸门只有接到 runner 并在下限引擎上跑过一遍，才叫有证据。
+
+**缺陷在闸门脚本，不在产物。** 根因是取 Vite `build` 的方式：原 `:38` 用 ESM 具名解构 `const { build: viteBuild } = await import(...)`。Node 22+ 上 `require.resolve('vite')` 落在 ESM 入口，Node 18 上落在 `node_modules/vite/index.cjs`；动态 `import()` 一个 CJS 模块时具名导出要靠 `cjs-module-lexer` 静态检出，而这个构建只检出 `default` 与 `defineConfig` —— `viteBuild` 因此是 `undefined`，三条 vite 腿 `no output` 并报 `viteBuild is not a function`。红证 `D:/tmp/n18fix/counterfactual.txt` 逐字打印 `vite build API is undefined on node v18.20.8 (resolved: …\vite\index.cjs) — namespace keys: default, defineConfig`。CI 作业日志端点匿名 403，所以这条根因是用 `npx --yes node@18`（v18.20.8）在本地复现的，不是从日志推断。
+
+**处置（用户裁定：保留 Node 18 腿、修闸门本身；`engines.node` 与 CI 矩阵一字未动）。** `scripts/check-tree-shaking.mjs` 由 216 → 236 行（md5 `a93817bd…`），三处改动各有分工：① 取命名空间再兜底 `viteNamespace.build ?? viteNamespace.default?.build`，拿不到就带着 `process.version` 与解析到的路径**先失败**——引擎差异可以是红，不能是「没有读数」；② 版本行改成 `node <版本> / esbuild / vite / rollup`，跨引擎的字节数只有在引擎被点名之后才可比；③ 新增独立锁：六格报告里任何一格为 `null` 就记 `… produced no artifact on node <版本>`，不依赖那圈 `catch` 的口径（将来谁改了 catch，这一条仍拦得住）。
+
+**两道锁都过反向注入。** 注入①：删掉兜底、其余不动 → node@18 下 rc=1，报文即上面那句 `namespace keys`（`D:/tmp/n18fix/counterfactual.txt`）。注入②：保留兜底、把 `statSync(file).size` 改成写 `null`（即「构建全部成功、只是读数没落表」）→ node@24 下 rc=1，三条 `vite.* produced no artifact` 且预算/子路径那两条判据因 `null` 而跳过，证明拦住它的是新锁而不是别的判据（`D:/tmp/n18fix/counterfactual2.txt`）。两次注入都先 `cp` 原文件、跑完复原并 `md5sum -c` 校验回原值（`before.md5`），工作树没有留下注残留。
+
+**跨引擎读数收敛（无产物变化）。** 修复后 node `v18.20.8` 与 `v24.21.0` 打出**同一张表**：esbuild barrel/subpath 各 1,141 B、all 154,546 B；vite barrel/subpath 各 1,837 B、all 234,951 B；39/39 子路径经 Node 自己的 exports 解析器；rc=0（`D:/tmp/n18fix/node18.log` / `node24.log`，`diff` 只差 `node` 版本行与 Vite 那句 CJS 弃用警告）。
+
+**数字与锚点影响登记（照 §9.5 的做法给映射）。** 本棒只动 `scripts/**`、`README.md`、`CHANGELOG.md`、`vite.config.ts`、`.github/workflows/ci.yml` 与本节：`src/**` 与 `dist/**` 无实质变更，`styles.css` / `tokens.css` / `css-layer-support.test.ts` 的 md5 仍是 `751fa84e…` / `c66b1f13…` / `139a637a…`，重建后 `dist/styles.css` / `dist/tokens.css` 与源码同 md5。`ci.yml` 改的全是注释（STATUS 头、两条「NO run has executed it」步骤条目、`STILL unclaimed` 的本地可复现条、以及 `check-package.mjs:217` 这个已失效锚点 → **`:338`** 实测抛出行），矩阵 `node: ['18','22']` 与 11 个 step 一字未动，改后 `npx js-yaml` 解析通过并复核 steps/matrix（`D:/tmp/n18fix/ci-parsed.json`）；该文件不入包故不动任何字节。门集在修复后全量重跑：`tsc --noEmit` rc=0、`typecheck:playground` rc=0、`vitest run` **36 files / 433 tests**、`build` rc=0、`verify-peer` **PASS**、`gen:tokens` 无漂移（`src/preset-tokens.ts` 未变）、`codemod` 预览仍是 54 处 / 2 条 blocked / 5 条 prerelease。行号漂移映射 —— `README.md` 569 → 572 行（旧 `:505` 原位展开为 4 行，其后每行 **+3**：旧 `:511` → 新 `:514`）；`CHANGELOG.md` 1,061 → 1,104 行（旧 `:246` 起 **+34**，旧 `:417` 起 **+42**，旧 `:425` 之后 **+43**：`## 0.2.1` 由 `:435` → **`:478`**，pack 读数行由 `:425` → **`:468`**，指向 `README.md:11` 的那条由 `:947` → **`:992`**）；`scripts/check-package.mjs` 改写成同长两行故**净零**（354 行、`UNPACKED_LIMIT` 仍在 `:66`、`:63` 这个既有引用点不动）；本节让 `docs/API-ERGONOMICS-GAPS.md` 由 876 → 901 行，该文件不入包故不动任何字节。入包文档变长 ⇒ `pack:check` 现读从 `688,689 B` 改到 **692,966 B**（+4,277 B，仍 159 entries / 40 components / 68 runtime exports / 39 子路径，barrel 3,776 B of 243,319 B shipped JS），四处现读点 `README.md:508`、`CHANGELOG.md:468`、`scripts/check-package.mjs:63`、`vite.config.ts:34` 已同步；`UNPACKED_LIMIT = 900_000` 未动，占比 77.0%（余量 207,034 B）。数字是在那之后**等宽改写**（只换位数相同的数字）得到的，连跑两次 `pack:check` 同读 `692966 B` 才算收口。
+
+**仍欠的两件事。** ① 本棒尚未提交——授权只覆盖 `19733cf` 的 push，按追加式历史规矩这次是**独立修复提交**并在提交信息里点名缺陷；② 修复自己的 CI 证据要等新提交触发的那条 run **两腿全绿**才成立，在那之前「发布链在 `>=18` 上成立」仍是未验证主张（`docs/test-report-0.3.0.md:395` 与 `:611` 里的 `688689 B` 是 2026-12-13 早先的带日期快照，按该报告自己的「版本自足」原则不回去改写）。
+
+---
+
 *本文为 2026-12-12 只读审计产物（§0–§8）。所有「现状」数字均可用 §0 与附录 A 的命令复算；对标 API 凡未逐条核实者已在 §8 标注。实现与设计不在本轮范围——后续施工与其结论见 §9。*

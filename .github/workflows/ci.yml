@@ -1,8 +1,17 @@
 # Release gates for soforge-design, run on every push and pull request.
 #
 # ---------------------------------------------------------------------------
-# STATUS: green on GitHub Actions — for the step list that existed at run 48884145483, which is no
-# longer this file. Corrected 2026-12-12 (Round 5); the line before that read "never executed".
+# STATUS: the step list in THIS file ran for the first time on run 49060591684 (event=push, head
+# 19733cf, 2026-12-13). Split verdict: the `node: 22` leg is green through step 12 (`Peer contract`);
+# the `node: 18` leg FAILED at step 10 (`Tree-shaking budget`), which left step 11 `Package check` and
+# step 12 `Peer contract` **skipped** on that leg. `Typecheck playground` (step 07) passed on both.
+# The red was the gate script's own Node-version handling, not a product-shape regression — the fix
+# and its counterfactuals are in CHANGELOG 0.3.0 *Fixed* and docs/API-ERGONOMICS-GAPS.md §9.7.
+# Per-step table read from the unauthenticated jobs endpoint, saved at D:/tmp/n18fix/steps.txt.
+# Caveat that survives the correction: 49060591684 ran the file as of `19733cf`, so no run has yet
+# executed THIS content — a green both-legs run for the fixed gate is still ahead of us.
+# Before that: green for the step list that existed at run 48884145483, which is no longer this
+# file. Corrected 2026-12-12 (Round 5); the line before that read "never executed".
 #
 # Reproduced by hand against the public API on 2026-12-12:
 #   curl -s https://api.github.com/repos/iMocking/soforge-design/actions/runs?per_page=5
@@ -38,22 +47,32 @@
 # release paths now cover it; the matrix Node versions are still only proven on a runner (see below).
 #
 # STILL unclaimed:
-#   * Node 18 / 22 locally. Only Node v24.21.0 is installed in this checkout, so the two matrix
-#     rows are proven on a runner only; nothing about them is reproducible by hand here.
+#   * Node 18 / 22 as installed toolchains. Only Node v24.21.0 is installed in this checkout, so the two
+#     matrix rows are proven on a runner. 〔Corrected 2026-12-13〕 "nothing about them is reproducible by
+#     hand here" no longer holds for the tree-shaking gate: `npx --yes node@18` fetches a real v18.20.8,
+#     which is how the 49060591684 red was reproduced locally and how the fix was verified on both
+#     engines. That is a downloaded binary, not this checkout's toolchain, so `npm ci` behaviour on 18
+#     and 22 stays runner-only.
 #   * behaviour beyond those steps (cache hit/miss, runner image drift, action versions).
 #   * action versions stay at checkout@v4 / setup-node@v4 on purpose: those exact refs are what the
 #     green run above exercised. Bumping to v5 in the same commit that documents a proven-green file
 #     would make the file's claim apply to content that has never run — do it in its own commit.
 #   * the `Typecheck playground` step below: added after run 48884145483, whose 13-step list (recorded
-#     above) has no such row, so NO run has executed it. Proven locally only — reverting the annotation
+#     above) has no such row. 〔Corrected 2026-12-13〕 It HAS now run — 49060591684 step 07, conclusion
+#     success on both matrix legs — so this step is no longer local-proof-only. The local counterfactual
+#     still stands and is what makes the step meaningful rather than merely green: reverting the annotation
 #     in `playground/src/main.tsx:125` makes `npm run typecheck:playground` exit 2 with
 #     `main.tsx(68,15) TS6196` and `main.tsx(276,19) TS2322`, while `npm run typecheck` stays at rc=0.
-#     A green run for this file's content is still ahead of us; do not cite 48884145483 for this step.
-#   * the `Tree-shaking budget` step (批次三 G0-6): added after run 48884145483 too, so NO run has
-#     executed it — same status as the playground row above, and the 13-step list quoted there does not
-#     contain it. Proven locally only: `npm run bundle:check` exits 0 here (SoButton-only 1,141 B via
-#     esbuild / 1,837 B via vite+rollup against a 12,000 B budget, 39/39 `./components/*` subpaths
-#     resolved by Node's own exports resolver). The injected-red proof is D:/tmp/gate-red-batch3.txt
+#   * the `Tree-shaking budget` step (批次三 G0-6): 〔Corrected 2026-12-13〕 it has now run on a runner —
+#     49060591684 step 10 — success on `node: 22`, FAILURE on `node: 18`, and that failure skipped the two
+#     steps below it. The defect was in the gate, not the artifact: it took Vite's `build` as a named ESM
+#     export, but on Node 18 `require.resolve('vite')` lands on `vite/index.cjs`, whose dynamic import
+#     exposes only `default` / `defineConfig` (cjs-module-lexer), so `viteBuild` was undefined. Fixed in
+#     `scripts/check-tree-shaking.mjs` (namespace import + `default` fallback + a typed fail-fast that
+#     prints `process.version`, and a separate lock so a `null` cell can never pass). Both engines now
+#     print the identical table — SoButton-only 1,141 B (esbuild) / 1,837 B (rollup), 39/39 subpaths — on
+#     v18.20.8 and v24.21.0 (`D:/tmp/n18fix/node18.log`, `node24.log`). The earlier injected-red proof is
+#     D:/tmp/gate-red-batch3.txt
 #     (four legs: `sideEffects` back to `true`, a top-level token-table import in `src/utils.ts`, one
 #     deleted `./components/*` export, and a padded `dist/index.js` past the 10% barrel ratio); the gap
 #     entry it closes is docs/API-ERGONOMICS-GAPS.md §3 G0-6. 更正 2026-12-12: this block first named
@@ -146,7 +165,7 @@ jobs:
       - name: Tree-shaking budget
         run: npm run bundle:check
 
-      # --skip-registry decouples this gate from the version question: check-package.mjs:217 throws
+      # --skip-registry decouples this gate from the version question: check-package.mjs:338 throws
       # "… already exists on the registry (<version>) — bump the version" whenever the manifest version
       # resolves on npm — true for the release commit itself right after publish, and for any push that
       # still carries a published version. Measured today (0.2.1 unpublished): the default probe prints
