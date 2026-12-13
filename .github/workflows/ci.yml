@@ -8,8 +8,16 @@
 # The red was the gate script's own Node-version handling, not a product-shape regression — the fix
 # and its counterfactuals are in CHANGELOG 0.3.0 *Fixed* and docs/API-ERGONOMICS-GAPS.md §9.7.
 # Per-step table read from the unauthenticated jobs endpoint, saved at D:/tmp/n18fix/steps.txt.
-# Caveat that survives the correction: 49060591684 ran the file as of `19733cf`, so no run has yet
-# executed THIS content — a green both-legs run for the fixed gate is still ahead of us.
+# CLOSED 2026-12-13: the gate fix is commit a699876 and its run 49070469363 is completed/success on BOTH
+# legs — jobs 150942608325 (node: 18) and 150942608598 (node: 22), 15 listed rows each (post-job rows are
+# numbered 23-25), every step success including step 10 Tree-shaking budget, step 11 Package check and step
+# 12 Peer contract on Node 18, which 49060591684 had skipped. Table: D:/tmp/focus-ring/ci-a699876.txt.
+# So the step list as of a699876 is CI-proven on the engines.node ">=18" floor. What starts that certification
+# over is a change to a STEP or to the command a step runs — this closure block and the check-package.mjs:337
+# anchor below are comment-only (git diff -U0 on this file: 11 changed lines, 0 of them non-comment, measured
+# 2026-12-13), so the a699876 run still describes the steps this file executes. It does NOT describe the tree:
+# the focus-carrier round changes src/styles/** and src/preset-tokens.ts, and its own run is what certifies
+# those two gates against that payload.
 # Before that: green for the step list that existed at run 48884145483, which is no longer this
 # file. Corrected 2026-12-12 (Round 5); the line before that read "never executed".
 #
@@ -165,7 +173,7 @@ jobs:
       - name: Tree-shaking budget
         run: npm run bundle:check
 
-      # --skip-registry decouples this gate from the version question: check-package.mjs:338 throws
+      # --skip-registry decouples this gate from the version question: check-package.mjs:337 throws
       # "… already exists on the registry (<version>) — bump the version" whenever the manifest version
       # resolves on npm — true for the release commit itself right after publish, and for any push that
       # still carries a published version. Measured today (0.2.1 unpublished): the default probe prints

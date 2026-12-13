@@ -17,11 +17,12 @@ const PALETTES = ['ironcore:dark', 'ironcore:light', 'nexus:dark', 'nexus:light'
 /**
  * Inks styles.css paints with `color:` on a tinted or plain host surface. Not the
  * three "semantic" tokens only:
- * - `--so-color-info`: `.so-tag--info` (:1113), `.so-alert--info .so-alert__icon`
- *   (:1632), `.so-message__icon` (:1913), `.so-result__icon` (:2206);
- * - `--so-color-primary`: `.so-tag--primary` (:1089), `.so-step[data-status='current']`
- *   (:1016), `.so-dropdown__item[aria-checked] .so-dropdown__check` (:1057),
- *   `.so-icon-button:hover` (:201).
+ * - `--so-color-info`: `.so-tag--info` (:1204), `.so-alert--info .so-alert__icon`
+ *   (:1724), `.so-message__icon` (:2010), `.so-result__icon` (:2303);
+ * - `--so-color-primary`: `.so-tag--primary` (:1180), `.so-step[data-status='current']`
+ *   (:1107), `.so-dropdown__item[aria-checked] .so-dropdown__check` (:1148),
+ *   `.so-icon-button:hover` (:249).  // `:NNNN` = the `color:` line, re-read 2026-12-13 after GAPS §9.9
+ *   (the all-inner focus round inserted 25 lines ahead of every one of them).
  * `--so-color-secondary`/`--so-color-on-secondary` stay out: no `color:` reference
  * exists for them in styles.css (P1-12).
  */
@@ -45,6 +46,14 @@ const HOST_SURFACES = [
 ] as const;
 
 /**
+ * GAPS §9.9: the band colour an accent-painted state switches to (`outline-color` in the
+ * emphasis group at styles.css:129-140). Named as a constant so the readability sweep below
+ * covers it — a `color-mix()` rewrite of this token would otherwise turn the 2:1 bar into NaN
+ * comparisons that pass vacuously.
+ */
+const FOCUS_BAND_TOKEN = '--so-color-focus-on-accent';
+
+/**
  * Tint weights the real consumers use under the same ink: `.so-tag--*` mixes 12%,
  * `.so-button--danger` mixes 14%, 10% is the lighter hover/tag family. 0 is the
  * untinted surface itself.
@@ -52,7 +61,7 @@ const HOST_SURFACES = [
 const TEXT_TINTS = [0, 10, 12, 14] as const;
 const AA_TEXT = 4.5;
 /**
- * `.so-button--danger:hover` (styles.css:157) mixes the ink at 24% under the same
+ * `.so-button--danger:hover` (styles.css:205) mixes the ink at 24% under the same
  * ink text. docs/RELEASE-GAPS.md P0-5 adjudicates that pressed state as a
  * non-text-level surface, so it is gated at 3:1 — deliberately NOT the AA text bar.
  */
@@ -199,6 +208,54 @@ describe('semantic ink contrast (P0-5 gate)', () => {
 
     expect(failures).toEqual([]);
   });
+
+  /**
+   * GAPS §9.9 / A′-F1. `--so-color-focus` is byte-identical to `--so-color-primary` in every
+   * theme block, so on an accent-painted state the band used to merge into its own fill — the
+   * measured same-colour side was exactly 1.00. The derived `--so-color-focus-on-accent` breaks
+   * that tie, and because this round bans any outward push the fix had to be chromatic.
+   *
+   * Two bars, both read from PRESET_TOKENS (no hex re-copied):
+   * - 2:1 against the accent fill: a visible hue step, deliberately NOT the AA 3:1 bar. One
+   *   single-coloured band cannot reach 3:1 on both sides at once unless its two neighbours are
+   *   9:1 apart (a/x≥3 and x/p≥3 ⇒ a/p≥9); the real accent↔bg-page spans are 8.10 ironcore:dark,
+   *   6.04 ironcore:light, 13.98 nexus:dark, 7.14 nexus:light, 6.76 daylight:light — four of five
+   *   are below 9, and counting the whole gradient ramp as the inner neighbour set drops nexus:dark
+   *   to a 4.54 two-sided window too. Measured band-vs-fill: 2.15 / 3.07 / 4.12 / 2.69 / 2.89.
+   * - 3:1 (`AA_NON_TEXT`) against `--so-color-bg-page`, the neighbour the band touches outside the
+   *   control. Measured minima: 17.40 / 18.51 / 3.39 / 19.18 / 19.53. Card surfaces are NOT gated
+   *   here: nexus:dark's #5f5f9e reads 2.93 on `--so-color-bg-elevated`/`--so-color-bg-input`, a
+   *   near-miss registered as a known limitation in GAPS §9.9 rather than tuned away in the gate.
+   */
+  it('keeps the accent-state focus band off its own fill and off the page background', () => {
+    const BAND_ON_FILL = 2;
+    const failures: string[] = [];
+
+    for (const paletteKey of PALETTES) {
+      const palette = PRESET_TOKENS[paletteKey];
+      const band = palette[FOCUS_BAND_TOKEN];
+
+      if (band === palette['--so-color-focus']) {
+        failures.push(`${paletteKey}: ${FOCUS_BAND_TOKEN} equals --so-color-focus (${band})`);
+        continue;
+      }
+
+      const fill = contrastRatio(band, palette['--so-color-focus']);
+      const page = contrastRatio(band, palette['--so-color-bg-page']);
+      if (fill < BAND_ON_FILL) {
+        failures.push(
+          `${paletteKey}: band(${band}) vs accent(${palette['--so-color-focus']}) = ${fill.toFixed(2)} < ${BAND_ON_FILL}`
+        );
+      }
+      if (page < AA_NON_TEXT) {
+        failures.push(
+          `${paletteKey}: band(${band}) vs --so-color-bg-page(${palette['--so-color-bg-page']}) = ${page.toFixed(2)} < ${AA_NON_TEXT}`
+        );
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
 });
 
 describe('custom theme coverage', () => {
@@ -303,7 +360,9 @@ describe('stylesheet source contract', () => {
 
     // Endorsed status quo at the time of writing: 9 color-function literals in
     // styles.css = 7 box-shadow colors + 2 `::after` white-sheen gradients
-    // (styles.css:214 nexus, :249 ironcore). Anything text/background otherwise fails.
+    // (styles.css:262 nexus, :297 ironcore — re-measured after GAPS §9.9, which moved them
+    // +25 from the :237 / :272 that §9.8 recorded. The comment used to cite :214 / :249,
+    // which were already wrong before that change). Anything text/background otherwise fails.
     expect(shadow).toHaveLength(7);
     expect(sheen).toHaveLength(2);
     expect(violations).toEqual([]);
@@ -362,7 +421,7 @@ describe('gate inputs are readable colors', () => {
 
     for (const paletteKey of PALETTES) {
       const palette = PRESET_TOKENS[paletteKey];
-      for (const token of [...SEMANTIC_INKS, ...HOST_SURFACES]) {
+      for (const token of [...SEMANTIC_INKS, ...HOST_SURFACES, '--so-color-focus', FOCUS_BAND_TOKEN]) {
         if (!isColor(palette[token])) unreadable.push(`${paletteKey} ${token} = "${palette[token]}"`);
       }
     }

@@ -610,3 +610,184 @@ npm run bundle:check                esbuild.barrel 1141 B / subpath 1141 B / all
 ALLOW_DIRTY=1 npm run pack:check -- --skip-registry
                                     159 files, 688689 B unpacked, 40 components, 68 runtime exports, 39 subpaths (barrel 3776 B of 243319 B)
 ```
+
+### A′ 焦点指示改内侧 outline（工作树未提交）独立验收（2026-12-13 追加，测试验收）
+
+**对象**：HEAD `a699876` 之上的未提交改动。本轮复测 `git status --porcelain` = 10 个 `M`（`.github/workflows/ci.yml`、`CHANGELOG.md`、`README.md`、`docs/API-ERGONOMICS-GAPS.md`、`scripts/check-package.mjs`、`src/contrast.test.ts`、`src/interactions.test.tsx`、`src/style-scope.test.ts`、`src/styles/styles.css`、`vite.config.ts`）+ `?? docs/DOCSITE-PLAN.md`（349 行，未跟踪）。
+
+**改动内容**：焦点带载体从 `outline: none; box-shadow: var(--so-focus-ring)`（双停外环：2px 页面底 + 2px 焦点色）改为 `outline: 2px solid var(--so-color-focus)` + `outline-offset: -2px`（内侧，主焦点组 `styles.css:91-101`）；`.so-button` / `.so-icon-button` 单独外推 `outline-offset: 2px`（`:112-115`）；错误态焦点改 `outline-color: var(--so-color-danger)`（`:104-107`）；删掉改前的 `.so-select__trigger:focus-visible { outline: none; }`（`lib-before/styles.css:549-551`）。
+
+**判定标准（用户原话）**：「期望的是选中时**内侧的边框高亮**，现在的行为是这类选中状态高亮是最外层多出来一个高亮框。」
+
+**我的基线（实测，不引用实现棒读数）**：`src/styles/styles.css` md5 `910ad363402adb15bfed604756281e89` / 3,573 行 / 73,123 B（mtime 2026-12-13 13:33:48）；`dist/styles.css` 同 md5；`src/styles/tokens.css` `c66b1f130944787b396fb7d17528975b`（未动）；`src/preset-tokens.ts` `536aec743f6238a3736a7b8ba29ed926`（未动）。改前对照腿 = 我用 `git archive HEAD src/styles` 重建的 `D:/tmp/accept-a/lib-before/styles.css`（3,563 行 / 75,906 B / md5 `bfcc0aa126ccc9697fc67495220c20d2`）。
+
+**取证环境**：Chrome `--headless=new` + 自写最小 CDP 客户端（`D:/tmp/accept-a/cdp.mjs`，无第三方依赖）；`Emulation.setDeviceMetricsOverride` 1280×2000 / dpr=2；键盘 modality 由真 `Input.dispatchKeyEvent`（Tab）建立，鼠标态由真 `Input.dispatchMouseEvent` 点击；截图 `Page.captureScreenshot` + 自写无依赖 PNG 解码（`png.mjs`）；比值用 WCAG 相对亮度，色值经 canvas 1×1 解出（覆盖 `color-mix()` / `oklab` / `color(srgb …)`）。页面腿 5 条 × 6 模式 = 30 个静态页（`D:/tmp/accept-a/pages/`，另有 `inv__<腿>__<模式>.html` 12 张错误态自造夹具、`clip-oracle.html`、`hostoff*` 3 张 → `pages/` 共 46 个 `.html`）+ 真 playground（`/pg/` → 仓库 `dist-playground`）。
+
+**方法学更正（先写，否则下面的数字会被误读）**：`Page.captureScreenshot` 的 `clip` 是**页面坐标**，不是 `getBoundingClientRect` 的视口坐标。我首轮像素脚本（`_diffpix.txt` / `_clip2.txt` 胶囊段）按视口口径取区，页面一旦滚动就截到别处，表现为「帧差=0」「描边像素=0」。`coordtest.mjs` 用同一时刻两种口径各截一张对照证实：`scrollY=458` 的 `.so-switch` 视口口径 焦点色像素 焦=0 失=0，页面口径 焦=20688 失=1055；`scrollY=0` 的 `.so-card--interactive` 两口径逐字相同。`pix2.mjs` / `pix3.mjs` / `pix4.mjs` / `invalid.mjs` 全部改用页面坐标 + `captureBeyondViewport: true` 重取；旧脚本与旧读数留在盘上但**不作判据**。`_clip2` 的裁切段在修正口径下由 `pix2.mjs` C 段逐行复现同值（该页无需滚动）→ c3 的原始读数本就成立。另需登记：`sweep.mjs --shots` 的样张循环只用 `el.focus()` 取景、未先写真键盘，故 `shots/now__*__<probe>__focus.png` 里按钮类可能呈现**非焦点态**；可视样张一律以 `pix2__*` / `pix4__*`（真 Tab 后取）为准。
+
+#### 判据 1 内侧高亮生效 —— 通过
+
+每腿 6 模式 × 26 探针，真 Tab 焦点态 156 条 + 真点击焦点态 156 条（`count1.mjs` 汇总自 `readings/*.json`）：
+
+| 腿 | 真 Tab 的 outline 三元组分布 | 双停环 | boxShadow 含 `0px 0px 0px Npx` 外扩 |
+| --- | --- | --- | --- |
+| `now` | `2px/solid/-2px`×108、`2px/solid/2px`×24、`0px/none/0px`×12、`1px/auto/2px`×12 | 0/312 | 0/312 |
+| `pg`（真 playground） | `2px/solid/-2px`×84、`2px/solid/2px`×18、`0px/none/0px`×12、`1px/auto/2px`×12 | 0/246 | 0/246 |
+| `before`（改前对照） | `3px/none/0px`×120、`0px/none/0px`×12、`1px/auto/2px`×12、`3px/none/1px`×6、`2px/solid/-2px`×6 | 92/312 | 137/312 |
+
+改前那 6 条 `2px/solid/-2px` 不是回归残留，而是 HEAD 里本就存在的唯一一条内侧规则 `.so-table__row:focus-visible`（`lib-before/styles.css:1406-1409`）。`1px/auto/2px` 是被视觉隐藏的原生控件自身 UA 环（checkbox 原生盒 1×1 / opacity 0，radio 原生盒 1×1 / `clip-path: inset(50%)`，实测见 `readings/_host2.txt`）→ 不构成双重可见指示。输入面两条路径都成立：真点击下 `2px/solid/-2px` 出现 18 行（6 模式 × `.so-control` / `.so-textarea` 走 `:focus-within`），其余 126 行 `3px/none/0px` 是按钮/标签点击不匹配 `:focus-visible` 的正确语义，不计失败。
+
+#### 判据 2 primary 按钮零指示缺陷已修 —— 通过
+
+改前机制（文本级，`lib-before`）：焦点组声明 `outline: none; box-shadow: var(--so-focus-ring)`（11 处 `box-shadow: var(--so-focus-ring)`，12 行 `outline: none`），而 `html[data-theme-style='ironcore'] .so-button--primary`（`lib-before/styles.css:248`，特异性 0,2,1）与 daylight 同构块（`:286`）整条吃掉焦点组的 `box-shadow` → 计算值 `none/3px/0px` + 只剩主题自身投影。
+
+我独立的像素判据（焦点帧 vs 失焦帧，取景 2504×108 设备像素，`readings/_pix3.txt`）：
+
+| 控件 | 改后 6 模式帧差 | 改前 6 模式帧差 |
+| --- | --- | --- |
+| `button-primary` | 20428 / 20434 / 20434 / 20434 / 20444 / 20445 | **0 / 0 / 0 / 0** / 40603 / 45508 |
+| `tab` | 15354 / 15356 / 15353 / 15353 / 10124 / 10125 | 20462 / 20469 / 35852 / 35852 / **0 / 0** |
+
+改前 primary 按钮在 ironcore 与 daylight 的 4 个模式下键盘焦点**零像素变化**（不是"不明显"，是逐像素相同），nexus 两模式因主题自带投影侥幸有环；改后 6/6 全部 `2px/solid/2px` 且颜色 = 各模式 `--so-color-focus`。附带修掉一条我没在工单里预期的同类缺陷：改前 `.so-tab` 在 nexus-dark / nexus-light 帧差同样为 0。真页面自然几何复测（`readings/_pix4.txt`，pg 腿）：`button-primary` 帧差 2438（ironcore-dark）/ 2411（nexus-dark），新增指示色像素 2172 / 2192。
+
+#### 判据 3 新风险：外描边被祖先 `overflow: hidden` 裁切 —— 通过（附宿主注意事项）
+
+`pages/clip-oracle.html` 十例，band = 4px（`outline-width 2px` + `offset 2px`），逐区域数指示色像素，每例带失焦负对照（负对照全为 0，`readings/_pix2.txt` C 段）：
+
+| 例 | 外环 top / left / right / bottom | 内侧带 | 判读 |
+| --- | --- | --- | --- |
+| `self-overflow`（`.so-button` 自身 `overflow: hidden`） | 1324 / 207 / 207 / 1320 | 0 | 元素自身裁切不裁自己的 outline ✓ |
+| `flush-clip`（祖先裁切且贴顶贴左） | 0 / 0 / 208 / 0 | 0 | 最坏情况只剩一条边存活 |
+| `flush-visible`（同几何 `overflow: visible`） | 684 / 207 / 207 / 680 | 0 | 对照：四边全存活 ✓ |
+| `clip-pad6`（留 6px） | 580 / 208 / 207 / 576 | 0 | 留白 > band 即完整 ✓ |
+| `clip-pad1`（留 1px） | 20 / 0 / 208 / 20 | 0 | 留白 < band 即被裁 |
+| `real-table` / `real-cell-ellipsis` | 669 / 207 / 207 / 667 与 556 / 207 / 207 / 552 | 0 | 库真实表格内不被裁 ✓ |
+| `real-modal` / `real-modal-close` | 788 / 207 / 207 / 784 与 286 / 221 / 220 / 286 | 0 | 库真实弹窗内不被裁 ✓ |
+| `flush-clip-inset`（`outline-offset: -2px`） | 0 / 0 / 0 / 0 | 448 | 内侧描边对贴边裁切免疫 ✓ |
+
+结论：库自带的 `overflow: hidden` 容器（`.so-table`、`.so-table__cell--ellipsis`、`.so-modal`）默认留白都 > 4px band，A′ 的外推描边在其中完整存活；只有宿主自己把按钮贴边塞进裁切盒才会裁掉，而同一条规则改成内侧描边就不受影响。指针更正：工单写 `.so-table` 在 `styles.css:1332`、`.so-modal` 在 `:1821`，实测 `overflow: hidden` 分别在 **`:1341`** 与 **`:1831`**（`:1332` 落在规则结束括号、`:1821` 是空行）。
+
+#### 判据 4 对比度 —— 取证完成，发现两条同色碰撞（见 A′-F1 / A′-F2）
+
+`readings/_contrast2.json` 234 行（6 模式 × 22 控件 × `now` / `pg` 两腿），比值 = WCAG 相对亮度对比。按相邻轴分派（`c4tab.mjs`）：
+
+| 相邻轴 | 有值行 | < 3 的行 | 最低 | 中位 |
+| --- | --- | --- | --- | --- |
+| 页面底 | 234 | **0** | 6.04 | 7.14 |
+| 环下容器底 | 234 | 8 | 2.55 | 7.27 |
+| 自身填充 | 192 | 78 | 1.00 | 3.07 |
+| 静置边 | 88 | 34 | 1.00 | 4.76 |
+| hover 边 | 112 | 84（其中 ≤1.05 同色 52） | 1.00 | — |
+
+每模式最低值：page底 6.04–13.98 全部达标；容器底在 ironcore-dark 6.09 / nexus-dark 12.08 达标，在四个亮色模式由 `tag-close` 拉到 2.55–2.89（`nexus-light/tag-close` = 2.55 为全局最低）。与实现棒口径不同：棒报最差 4.08、`adj<3` = 0/54，我测得 2.55、100/234 行 <3——差异来自相邻集定义（我单列「环下容器底」与「静置边」两轴）与探针集大小（22 vs 其 9），**不采用其读数**。
+
+机制（不是测量噪声）：`src/styles/tokens.css` 五个主题块里 `--so-color-focus` 与 `--so-color-primary` 字面相同（`#f0a030` / `#00f0ff` / `#155e75` / `#854d0e` / `#005b66`），所以在本身铺强调色的态（勾选、选中、active）上，内侧同色带只剩厚度变化。我用像素量尺把它落实成自然几何的对照（`readings/_pix4.txt`，pg 腿）：
+
+| 态 | 盒（CSS px） | 帧差（设备像素） | 新增指示色像素 |
+| --- | --- | --- | --- |
+| `pagination-active` | 30×30 | 44 / 71 | **8 / 17** |
+| `pagination-idle`（同控件未激活） | 30×30 | 884 / 888 | 816 / 774 |
+| `checkbox-checked` | 16×16 | **24** | **8** |
+| `checkbox-unchecked` | 16×16 | 444 | 420 |
+| `radio-selected` | 16×16 | 336 / 347 | 202 / 205 |
+| `radio-unselected` | 16×16 | 428 / 434 | 264 / 258 |
+| `tab-selected` / `tab-unselected` | 104×34 / 78×34 | 1818 / 1722 | 1784 / 1688 |
+| `switch-on` | 42×28 | 638 / 405 | 481 / 342 |
+
+同一控件的中性态与强调态并列，说明塌陷来自状态同色而非取景或选择器错误。错误态我另起一条腿自取（`invalid.mjs` → `readings/_invalid.txt`，6 模式 × 改后/改前）：`.so-control--invalid` 的焦点描边色与边框色都是 `--so-color-danger`，比值 **恰为 1.00（6/6 模式）**，帧差 4998–15151（改前 25394–55558）；工单里那条已裁定的 `nexus-dark/input-invalid` hover↔focus = 1.11 我复现为 1.00（同令牌，非近似），按用户裁定本轮**不计失败**。
+
+#### 判据 5 宿主出口仍在（0.3.0 的 `@layer` 包裹）—— 通过
+
+三条腿各 6 模式，`readings/now-host*__*.json`（`count1.mjs` + 直读）：
+
+- 未分层一条形状声明（`host/host1.css`：`.so-button:focus-visible, .so-control:focus-within { outline: 3px dashed rgb(255, 0, 0); outline-offset: 0px; }`，无 `!important`）→ `button-primary` 与 `input-carrier` 均 `3px/dashed/0px rgb(255, 0, 0)`，未点名的 `switch` / `tab` 仍是库值 `2px/solid/-2px rgb(240, 160, 48)`。
+- 未分层 `:root` 令牌改写（`hostroot.css`：`--so-color-focus: rgb(18, 52, 86)`，特异性 (0,1,0)）→ 四个探针描边色全部变 `rgb(18, 52, 86)`，**压过库内 (0,2,1) 主题块**（令牌通路，不靠特异性）。
+- 宿主自带层且 rank 排在库层之前（`hostearly.css`：`@layer hvhost, so-tokens, so-base, so-components;`）→ 四个探针仍是库值 → 按层序应当输，对照组成立。
+- README:82 字面那条「宿主只加一条未分层 `outline-offset`」：`hostoff__*.html` 复测 `2px/solid/4px rgb(240, 160, 48)`（ironcore-dark）、`rgb(21, 94, 117)`（daylight-light）、`rgb(0, 240, 255)`（nexus-dark），均 `fv=true`（`readings/_clip2.txt:19-21`）。
+
+#### 判据 6 探针集外控件（胶囊贴合）—— 通过（附可见性提醒）
+
+`readings/_pix2.txt` B 段（outline 计算值 + 环区/核心区指示色像素）与样张 `shots/pix2cap__<模式>__<控件>__focus.png`、`shots/pix4__<模式>__<控件>__focus.png`：
+
+| 控件 | radius（ironcore-dark / daylight-light） | outline | 环区指示色像素 | 核心区同色像素 |
+| --- | --- | --- | --- | --- |
+| `.so-switch`（`styles.css:795` `999px`） | 999px / 999px | `2px/solid/-2px` | 20688 / 20822 | 462 / 539 |
+| `.so-tag[tabindex]` | 2px / 4px | `2px/solid/-2px` | 19972 / 19920 | 0 / 0 |
+| `.so-segmented__option` | 2px / 6px | `2px/solid/-2px` | 1635 / 1505 | 105 / 99 |
+| `.so-pagination__item` | 4px / 8px | `2px/solid/-2px` | 3428 / 3253 | 345 / 339 |
+| `.so-checkbox__box` | 2px / 4px | `2px/solid/-2px` | 420 / 368 | 0 / 0 |
+| `.so-radio__control` | 50% / 50% | `2px/solid/-2px` | 465 / 466 | 99 / 99 |
+| `.so-card--interactive` | 6px / 10px | `2px/solid/-2px` | 20985 / 20850 | 0 / 0 |
+| `.so-tab` | 4px / 8px | `2px/solid/-2px` | 25764 / 25640 | 0 / 0 |
+
+内侧描边沿 `border-radius` 走，胶囊上贴合、无直角外溢（核心区同色像素 ≤ 539，说明色带集中在边缘）。但 `switch` / `pagination` 的核心区同色像素非零，与判据 4 的同族：当控件自身已铺 `--so-color-primary` 时，带子落在同色上。肉眼看样张 `shots/pix2__now__ironcore-dark__button-primary__focus.png` 也印证：琥珀按钮 + 琥珀外环在深色底上边界很弱，靠的是 2px 间隙而非色差。
+
+#### 判据 7 台账 / 产物一致性 —— 通过
+
+md5 与计数见上文基线段。文本层复核（`grep -c`，`src/styles/styles.css`）：`outline: 2px solid var(--so-color-focus)` = 12、`outline-offset: -2px` = 12、`outline-offset: 2px` = 1、`var(--so-focus-ring)` = **0**、`outline: none` = **0**、`!important` = 4 行（`:2443` 与 `:2490` 是注释文本，真正生效的是 `:3569 animation: none !important;` / `:3570 transition: none !important;`，仍是 reduced-motion 那对）。`src/style-scope.test.ts:363-364` 台账 `{ segments: 658, namespaced: 650, themeGated: 32, hostPainting: 9, leaks: 0 }` 由该测试自己算并比对，我跑通即等于独立复算吻合。`tokens.css` 仍有 4 处 `--so-focus-ring`（`:47 :98 :140 :209`）、`src/preset-tokens.ts` 6 处（`:47 :100 :153 :206 :259 :312`），全仓 `styles.css` 消费者 0 —— 与 `README.md:82`、`CHANGELOG.md:435` 的自述一致（不是遗漏，是有意保留的死令牌，见 U-9）。
+
+#### 判据 8 闸门集 —— 通过
+
+`D:/tmp/accept-a/gates/rc.txt`（14:05:21–14:06:15）：`vitest rc=0`、`build rc=0`、`bundle rc=0`、`pack1 rc=0`、`pack2 rc=0`、`packdirty rc=1`。
+
+```
+npx vitest run --reporter=basic     Test Files  36 passed (36) / Tests  433 passed (433)
+npm run bundle:check                esbuild.barrel 1141 B / subpath 1141 B / all 154546 B / vite 1837 B / 1837 B / 234951 B / 39/39
+ALLOW_DIRTY=1 npm run pack:check    159 files, 705180 B unpacked, 40 components, 68 runtime exports, 39 component subpaths exported (barrel 3776 B of 243319 B)   ← 两次同值
+```
+
+`packdirty`（不带 `ALLOW_DIRTY`）报错原文：`Error: working tree is not clean — publish ships what is here, not what is committed:` + 上述 porcelain 清单 + `Commit the release revision, or set ALLOW_DIRTY=1 to opt out.` → 属闸门按设计拦，不是缺陷。`scripts/check-package.mjs` 的 `UNPACKED_LIMIT = 900_000` 未动。`gates/md5-before.txt` 与 `md5-after.txt` 逐字节相同 → 闸门期间无并发写。705,180 B 与实现棒的 704,386 B 不同，差 794 B，与「棒的读数是台账同步前」的解释相容；我以我复跑两次的同值为准。
+
+#### 判据 9 判据有效性（我自己另做的反向注入）—— 通过
+
+工单说 `src/interactions.test.tsx` 里原为恒真的 `not.toContain`，现换成三条可伪证断言（实测在 `:102`、`:105-106`、`:109-110`）。我在**沙箱副本**（`D:/tmp/accept-a/sandbox/`，`node_modules` 用 PowerShell `New-Item -ItemType Junction` 接仓库目录）注入，工作树零改动（`logs/c9-rc.txt` 每条都打印 `repoUntouched=true` 与实时 md5）：
+
+| 注入 | 改动 | 结果 | 失败断言位置 |
+| --- | --- | --- | --- |
+| 控制 | 无 | `Tests 16 passed (16)` rc=0 | — |
+| I1 | 把 checkbox 载体那一对声明改回 `box-shadow: var(--so-focus-ring)` | `Tests 1 failed \| 15 passed (16)` rc=1 | `src/interactions.test.tsx:102:75` — `expected [ 'box-shadow: var(--so-focus-ring)' ] to have a length of +0 but got 1` |
+| I2 | 把裸 `.so-select__trigger:focus-visible { outline: none }` 注回 | rc=1 | `src/interactions.test.tsx:110:81` |
+| I3 | `.so-card--interactive:focus-visible` 换成非 token 外环 `box-shadow: 0 0 0 3px #ff0000` | rc=1 | `src/interactions.test.tsx:106:8` |
+
+三条注入各自变红且归因到对应断言（I1→G1、I2→断言 5、I3→G4），跑完 `md5sum` 核回 `910ad363402adb15bfed604756281e89`、`git status --porcelain` 与注入前一致。我没有跑实现棒的 `D:/tmp/focus-ring/inject-red.mjs`（它会临时改工作树），用的是自己的 `inject.mjs` + `inject.sh`。
+
+#### 缺陷登记（经 Leader 路由，实现归属实现棒）
+
+- **A′-F1（本轮主要遗留）**：强调色态与错误态上的同色碰撞使焦点带退化为「仅厚度变化」。自然几何实测：`checkbox-checked` 帧差 24、`pagination-active` 帧差 44–49、`.so-control--invalid` 描边 vs 边框比值 1.00（6/6 模式）。`styles.css:110-111` 的注释已经写明这个机制并据此把 `.so-button` / `.so-icon-button` 外推 2px，`README.md:82` 也复述了同一理由，但同一理由没有应用到勾选态 / 激活态 / 错误态。改前这些态有外扩双停环（帧差 522–1,623），所以对本轮涉及的控件而言这是一次**可见性回退**，尽管 primary 按钮同时被修好。
+- **A′-F2（可一行修的确定性缺陷）**：`styles.css:106` 的 `.so-textarea--invalid:focus-within { outline-color: var(--so-color-danger); }` 不生效。它与 `:500-502` 的 `.so-textarea:focus-within { outline: 2px solid var(--so-color-focus); … }` 特异性同为 (0,2,0)，后者源序在后且用简写，把 `outline-color` 改回焦点色。实测 6/6 模式 `.so-textarea--invalid` 的描边色 = `--so-color-focus`（ironcore-dark 计算值 `2px solid -2px rgb(240, 160, 48)`，而同一页 `--so-color-danger` = `#ff8f8f`），对照 `.so-control--invalid` 计算值 = `rgb(255, 143, 143)` 正常生效。`:104` 的注释因此对 textarea 是错的。
+- **A′-F3（文档精度）**：`README.md:82` 写 `--so-focus-ring` "still ships with four theme definitions"，对 `src/styles/tokens.css`（4 处）成立，对 `src/preset-tokens.ts`（6 处）不成立。
+- **A′-F4（指针）**：工单与 GAPS 里 `.so-table` `:1332` / `.so-modal` `:1821` 应为 `:1341` / `:1831`（见判据 3）。
+
+#### 总体判决：**有条件通过**
+
+用户诉求（选中/聚焦时高亮内侧边框、而不是最外层多一个框）在工作树这版已成立并有跨 6 模式、真键盘、真页面、像素级证据（判据 1/2/3/5/6/7/8/9 全通过）；改前 primary 按钮在 4 个模式零指示的缺陷确证已修，且顺带修好 nexus 的 tab 零指示。条件有三：① A′-F1 的同色碰撞需要么按 README 给按钮的同一理由外推/换色，要么在文档里明确「这些态上焦点只改厚度」；② A′-F2 的 textarea danger 描边失效应修（源序或特异性）；③ 本轮改动尚未提交，发布链路的默认腿在脏树上按设计拦（判据 8）。
+
+#### 未取证 / 登记清单
+
+- **U-1 forced-colors**：CDP 模拟可用且已取读数（`Emulation.setEmulatedMedia` `forced-colors=active` → 描边仍 `2px/solid/2px`，颜色被系统调色板替换为 `rgb(55, 0, 110)`；样张 `shots/forced-colors__ironcore-dark__full.png`）。**真实 OS 高对比 / Windows 对比度主题未验证**，模拟器不还原用户调色板。
+- **U-2 `prefers-contrast`**：模拟 `more` 下描边色不变（`rgb(240, 160, 48)`）→ 库无 `prefers-contrast` 分支，登记为后续项而非本轮失败。
+- **U-3 像素量尺的边界**：帧差阈值 `|ΔR|+|ΔG|+|ΔB| > 12`、dpr=2 固定；dpr=1 / dpr=3 与亚像素舍入未复测，绝对像素数只在同 dpr 内可比。
+- **U-4 几何口径**：静态片段腿的片段被 `.so-field--wide` 拉成 1,232 CSS px 宽，故 `_pix2` / `_pix3` 的绝对像素数只代表该几何；自然几何一律以 `_pix4`（pg 腿）为准。
+- **U-5 pg 腿缺态**：`.so-switch[aria-checked="false"]`、`.so-segmented__option[aria-selected="true"]`、`.so-tag[tabindex]` 在 playground DOM 里没渲染出来（`NO-TARGET-OR-NOFOCUS`）→ 这三个态只有片段腿读数。
+- **U-6 规则面板级证据未取得**：`CSS.getMatchedStylesForNode` 对改前腿与 `inv__now__*` 腿都返回 `matchedStyles=0`（两次尝试，`readings/_why2.txt`），吞写/覆盖机制的证据停在「声明原文 + 特异性推算 + 计算值」级，未拿到 DevTools 命中列表。A′-F2 的判定不依赖它（计算值已足够）。
+- **U-7 `docs/DOCSITE-PLAN.md`**：未跟踪属实（349 行）。工单说它「仍写旧字节数」——我按 `grep -nE "688689|704386|705180|unpacked|files," docs/DOCSITE-PLAN.md` 复扫 = **0 命中**，该断言不成立，按实测更正登记。
+- **U-8 未提交**：本轮 A′ 未 commit，默认腿 `pack:check` 在脏树 rc=1（原文见判据 8）；发布前须提交并重跑。
+- **U-9 死令牌**：`--so-focus-ring` 在 `tokens.css` 4 处 + `preset-tokens.ts` 6 处仍在发，库内消费者 0。`README.md:82` 与 `CHANGELOG.md:435` 已自述此事并给出宿主迁移路径，故登记为清理项而非缺陷。
+- **U-10 未做**：`D:/tmp/focus-ring/inject-red.mjs` 未执行（它会临时改工作树）；判据 9 由我自己的注入覆盖。
+- **U-11 错误态无样张**：`invalid.mjs` 里的 `shot()` 辅助只返回解码缓冲、忽略第二个路径参数，故 `shots/inv__*` 这批 Blur/Focus 成对图**没有落盘**（盘上 0 个 `inv` 前缀样张）。判据 4 与 A′-F1/F2 的结论建立在 `readings/_invalid.txt` 的描边/边框 RGB、WCAG 比值与帧差像素上（同一脚本内的读数，非借用实现棒），未 take 截图作为附加留证；复现需在该脚本 `shot()` 内补 `writeFileSync`。
+
+#### 证据索引与复现入口
+
+读数：`D:/tmp/accept-a/readings/`（`_pix2.txt`、`_pix3.txt`、`_pix4.txt`、`_invalid.txt`、`_coord.txt`、`_count1.txt`、`_c4tab.txt`、`_clip2.txt`、`_host2.txt`、`_why2.txt`、`_why3.txt`、`_sweep.txt`、`_contrast2.json` + 36 个 `<腿>__<模式>.json` 逐腿读数：`before` / `now` / `pg` / `now-host1` / `now-hostearly` / `now-hostroot` × 6 模式）；闸门：`D:/tmp/accept-a/gates/`（15 份日志）；注入：`D:/tmp/accept-a/logs/c9-rc.txt`；样张：`D:/tmp/accept-a/shots/`（`pix2__<腿>__<模式>__<探针>__{focus,blur}.png` 88 张、`pix2cap__<模式>__<控件>__focus.png` 16 张、`pix2clip__*` 10 张裁切用例、`pix3__*` 168 张低帧差留证、`pix4__<模式>__<控件>__{focus,blur}.png` 44 张自然几何、`forced-colors__ironcore-dark__full.png` 1 张）。错误态（判据 4 的 A′-F1/F2）只有文本读数 `readings/_invalid.{txt,json}` 与夹具 `pages/inv__<腿>__<模式>.html`，**无样张**（见 U-11）。
+
+```bash
+node /d/tmp/accept-a/coordtest.mjs      # 截图坐标系口径的对照（页面坐标 vs 视口坐标）
+node /d/tmp/accept-a/pix2.mjs           # A 可视足迹（2 模式）+ B 胶囊 + C 裁切
+node /d/tmp/accept-a/pix3.mjs           # 可视足迹全矩阵：2 腿 × 6 模式 × 11 探针
+node /d/tmp/accept-a/pix4.mjs           # pg 腿自然几何：强调态 vs 中性态对照
+node /d/tmp/accept-a/invalid.mjs        # 错误态描边（自造 fixture，6 模式 × 2 腿）
+node /d/tmp/accept-a/count1.mjs         # 判据 1 的 outline 三元组 / 双停环计数汇总
+node /d/tmp/accept-a/c4tab.mjs          # 判据 4 的相邻轴分派表
+bash  /d/tmp/accept-a/gates.sh          # 判据 8 闸门（含 packdirty 的设计拦）
+bash  /d/tmp/accept-a/inject.sh         # 判据 9 沙箱注入（跑完 md5 核回 910ad363…）
+```

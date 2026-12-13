@@ -60,8 +60,8 @@ const skipRegistry = process.argv.includes('--skip-registry');
  *       ships a `.js`/`.js.map`/`.d.ts` triple — and buys tree-shakability: 1,141 B (esbuild) / 1,837 B
  *       (rollup) for a SoButton-only import, against 62,946 / 102,469 B with the flag off, and 56,581 /
  *       90,196 B on the published `v0.2.0` tarball, which exported no `./components/*` subpath at all.
- *   Current reading (2026-12-13, after the Node 18 gate fix): unpacked 692,966 B in 159 entries = 77.0% of
- *   the limit (207,034 B spare) — it moves with every edit to `README.md`/`CHANGELOG.md`, both of which ship.
+ *   Current reading (2026-12-13, after the all-inner round): unpacked 721,534 B in 159 entries = 80.2% of
+ *   the limit (178,466 B spare) — it moves with every edit to `README.md`/`CHANGELOG.md`, both of which ship.
  */
 const UNPACKED_LIMIT = 900_000;
 

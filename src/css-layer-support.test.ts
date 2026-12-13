@@ -87,9 +87,10 @@ describe('@layer 支持基线（P0 破坏性变更守卫）', () => {
     const components = layerBlock(styles, 'so-components');
     const tokens = layerBlock(read('src/styles/tokens.css'), 'so-tokens');
 
-    // 188 = 184 条 --so-* 令牌 + 4 条 color-scheme（postcss 实测口径一致）。
-    expect(codeLines(tokens).filter((line) => /^[a-z-]+:/.test(line)).length, 'so-tokens 里的声明数').toBe(188);
-    expect(codeLines(tokens).filter((line) => line.startsWith('--so-')).length, '其中令牌数').toBe(184);
+    // 193 = 189 条 --so-* 令牌 + 4 条 color-scheme（postcss 实测口径一致）。
+    // 188/184 → 193/189 on 2026-12-13：§9.9 在 5 个主题块各加 1 条派生令牌 --so-color-focus-on-accent。
+    expect(codeLines(tokens).filter((line) => /^[a-z-]+:/.test(line)).length, 'so-tokens 里的声明数').toBe(193);
+    expect(codeLines(tokens).filter((line) => line.startsWith('--so-')).length, '其中令牌数').toBe(189);
     for (const reset of [
       'html[data-so-theme] {',
       'html[data-so-theme] body {',

@@ -96,9 +96,47 @@ html[data-so-theme] *::after {
 .so-tag:focus-visible,
 .so-switch:focus-visible,
 .so-checkbox__box:focus-visible,
-.so-checkbox__native:focus-visible + .so-checkbox__box {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+.so-checkbox__native:focus-visible + .so-checkbox__box,
+/* 本轮补齐：以下部件此前在 styles.css 里没有任何焦点载体，键盘焦点露出的是浏览器 UA 环，
+   而 UA 环画在 border box 之外（Chrome 的 computed `outline-offset` 仍是 0，只看偏移量抓不到它）。
+   内侧带补上以后，「盒外不得有高亮环」才在全量探针上成立。 */
+.so-control__clear:focus-visible,
+.so-date-picker__day:focus-visible,
+.so-option:focus-visible,
+.so-dropdown__item:focus-visible,
+.so-mobile-nav__item:focus-visible,
+.so-table__sort:focus-visible,
+.so-tabs__panel:focus-visible {
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
+}
+
+/* 内侧描边压在 2px 边框的位置上，会盖掉 .so-control--invalid 的 danger 边色，故错误态焦点改用 danger 描边。
+   两条路径都写成复合类名 (0,3,0)：`.so-textarea:focus-within`（:525）同为 (0,2,0) 且用 `outline` 简写，
+   靠源码顺序在后取胜把颜色复位成焦点色——A′-F2 实测 6/6 模式读到的都是焦点色而非 danger（数值见 §9.9 表③）。
+   抬特异性后结果与源码顺序无关，注入简写也复现不出旧行为（反向注入见 §9.9）。 */
+.so-control.so-control--invalid:focus-within,
+.so-textarea.so-textarea--invalid:focus-within {
+  outline-color: var(--so-color-danger);
+}
+
+/* 强调态（自身填充/边框就是强调色）：带色改用 `--so-color-focus-on-accent`，环整条留在盒内
+   （offset 仍是 -2px；本轮裁决撤销了上一轮给按钮的正值 offset 外推）。
+   同色时内侧带只剩粗细变化（A′-F1 实测勾选态盒内帧差 24px、primary 按钮 52px，里侧比值恒等 1.00），换色才有可见色差。
+   选择器一律 ≥(0,3,0)：既压过上面 (0,2,0) 的简写组，也不与主题级 `html[data-theme-style=…] .so-button--primary`
+   (0,2,1) 争源码顺序；`+ .so-*__box[data-checked]` 那条是 (0,4,0)，因为它要压过同族的 (0,3,0) 兄弟规则。
+   不用 `:has()`（Firefox 97 地板），故 box/control 两层各自命中。 */
+.so-button.so-button--primary:focus-visible,
+.so-pagination__item.so-pagination__item--active:focus-visible,
+.so-date-picker__day.so-date-picker__day--selected:focus-visible,
+.so-checkbox__box[data-checked='true']:focus-visible,
+.so-checkbox__box[data-indeterminate='true']:focus-visible,
+.so-checkbox__native:focus-visible + .so-checkbox__box[data-checked='true'],
+.so-checkbox__native:focus-visible + .so-checkbox__box[data-indeterminate='true'],
+.so-radio__native:focus-visible + .so-radio__control[data-checked='true'],
+.so-tab[aria-selected='true']:focus-visible,
+.so-switch[aria-checked='true']:focus-visible {
+  outline-color: var(--so-color-focus-on-accent);
 }
 
 .so-button--loading {
@@ -485,8 +523,8 @@ html[data-theme-style='daylight'] .so-button--primary:active:not(:disabled) {
 }
 
 .so-textarea:focus-within {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-textarea--invalid {
@@ -544,10 +582,6 @@ html[data-theme-style='daylight'] .so-button--primary:active:not(:disabled) {
   justify-content: space-between;
   cursor: pointer;
   text-align: left;
-}
-
-.so-select__trigger:focus-visible {
-  outline: none;
 }
 
 /* G0-3 挪进来的三条行内样式：`position: relative` 是清除按钮的定位基准，
@@ -1195,8 +1229,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 }
 
 .so-tag__close:focus-visible {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-tag__dot {
@@ -1467,8 +1501,9 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 }
 
 .so-card--interactive:focus-visible {
-  outline: none;
-  box-shadow: var(--so-focus-ring), var(--so-shadow-card-hover);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
+  box-shadow: var(--so-shadow-card-hover);
 }
 
 .so-card__header {
@@ -2459,8 +2494,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 }
 
 .so-table__expand:focus-visible {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-table__expand[aria-expanded='true'] {
@@ -2553,8 +2588,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 }
 
 .so-radio__native:focus-visible + .so-radio__control {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-radio__content {
@@ -2636,8 +2671,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 .so-segmented__option:focus-visible {
   position: relative;
   z-index: 1;
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-segmented__option:disabled {
@@ -2722,8 +2757,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 }
 
 .so-breadcrumb__link:focus-visible {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-breadcrumb__link[aria-disabled='true'] {
@@ -2954,8 +2989,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 }
 
 .so-timeline__button:focus-visible {
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-timeline__item--pending .so-timeline__dot {
@@ -3074,8 +3109,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 .so-menu__trigger:focus-visible {
   position: relative;
   z-index: 1;
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-menu__item--selected > .so-menu__trigger {
@@ -3263,8 +3298,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 .so-collapse__trigger:focus-visible {
   position: relative;
   z-index: 1;
-  outline: none;
-  box-shadow: var(--so-focus-ring);
+  outline: 2px solid var(--so-color-focus);
+  outline-offset: -2px;
 }
 
 .so-collapse__trigger:disabled {

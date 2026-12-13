@@ -237,7 +237,7 @@ npm pack --pack-destination /d/tmp
 
 ### 2.6 可访问性
 
-**现状（实测机制，非声明）.** 焦点陷阱 `trapFocus`（`src/overlay.ts:103`）；滚动锁 `document.body.style.overflow='hidden'` 计数式获取/释放（`overlay.ts:23-37`）；z 序递增 `OVERLAY_Z_INDEX + seed`；退场生命周期 `useOverlayLifecycle`（`overlay.ts:254-271`，Modal/Drawer 都走，旧 P1-8 已修）；键盘导航 7 处 `scrollIntoView` 保证高亮项可见（旧 P1-9 已修）；`Escape` 处理覆盖 5 个浮层组件；`ArrowDown` 覆盖 6 个；`aria-live="polite"` 在 MessageHost:160 与 DatePicker:610；焦点环是**双环**（`--so-focus-ring` = `0 0 0 2px bg-page, 0 0 0 4px focus`，tokens.css:42，作用于 `:focus-within` 组 styles.css:82-92）；`prefers-reduced-motion` 有整块兜底（styles.css:3472，含 `animation/transition: none !important`）；`color-scheme` 以内联 CSS 属性写入（`theme.tsx:133`，旧 P1-10 的伪验证已修）。
+**现状（实测机制，非声明）.** 焦点陷阱 `trapFocus`（`src/overlay.ts:103`）；滚动锁 `document.body.style.overflow='hidden'` 计数式获取/释放（`overlay.ts:23-37`）；z 序递增 `OVERLAY_Z_INDEX + seed`；退场生命周期 `useOverlayLifecycle`（`overlay.ts:254-271`，Modal/Drawer 都走，旧 P1-8 已修）；键盘导航 7 处 `scrollIntoView` 保证高亮项可见（旧 P1-9 已修）；`Escape` 处理覆盖 5 个浮层组件；`ArrowDown` 覆盖 6 个；`aria-live="polite"` 在 MessageHost:160 与 DatePicker:610；焦点指示现为**内侧 2px `outline`**（`outline: 2px solid var(--so-color-focus)` + `outline-offset: -2px`；组规则 `styles.css:91-112` 共 16 个选择器，另有 11 处同名规则同批承载，全文件 12 条 `outline-offset` 声明**全是 `-2px`、0 条正值**——上一轮给 `.so-button` / `.so-icon-button` 的 `outline-offset: 2px` 外推已按裁决撤销，盒外不再有库画的任何环；强调态改用派生 token `--so-color-focus-on-accent`（`styles.css:123-140`，10 段），invalid 焦点态走 danger 描边（`styles.css:114-121`，control 与 textarea 两条 (0,3,0) 路径），落地过程、读数与新旧锚点见 §9.9）；旧的**双环** `--so-focus-ring`（= `0 0 0 2px bg-page, 0 0 0 4px focus`，定义在 `tokens.css:52/105/148/219`；A′ 轮那四个锚点是 `:47/98/140/209`，本轮在四个主题块各插一行派生 token 后整体下移）自 2026-12-13 起在 `styles.css` **零消费者**，落地过程与新旧锚点见 §9.8（改前该组规则实测在 `styles.css:91-102`，本句此前写的 `tokens.css:42` / `styles.css:82-92` 是更早一轮的旧锚点）；`prefers-reduced-motion` 有整块兜底（`styles.css:3547-3572`，两条 `animation/transition: none !important` 在 `:3569-3570`；本句此前写 `styles.css:3472`，实测该轮已在 `:3537`）；`color-scheme` 以内联 CSS 属性写入（`theme.tsx:133`，旧 P1-10 的伪验证已修）。
 
 **主流做法.** APG（W3C ARIA Authoring Practices）为组合范式基线；Radix 逐部件对齐并暴露 `data-state`（本轮核实 Tabs 页明确写明遵循 APG、含 `activationMode`/`loop`/`forceMount`）；React Aria 直接把焦点管理/滚动锁/`inert`/屏幕阅读器播报做成库内不变量。
 
@@ -245,7 +245,7 @@ npm pack --pack-destination /d/tmp
 1. **背景内容未 `inert` / 未 `aria-hidden`**，焦点陷阱只拦 `Tab`（`overlay.ts:103`），无 `focusin` 兜底 → 程序化聚焦或浏览器滚动条焦点可漏出对话框（旧 P2-7 仍在）。
 2. **滚动锁无补偿**：直接写 `overflow:hidden`，不补 scrollbar 宽度 → 打开 Modal 时页面横向跳动（多数主流库有 `padding-right` 补偿）。
 3. **`Select` 是自绘 combobox + `aria-activedescendant`**，但触发器是 `<button>` 而非 `role="combobox"` 的原生语义？（本轮读到 `SoSelect.tsx:444-…` 的 trigger 是 button，未逐项复核 ARIA 属性集合）→ 登记为「部分核实」。
-4. **`forced-colors` 0 处**（高对比模式下 `box-shadow` 焦点环会被系统丢弃，双环设计直接失效）、**`prefers-color-scheme` 0 处**（旧 P2-4 仍在）。
+4. **`forced-colors` 0 处**（高对比模式下 `box-shadow` 焦点环会被系统丢弃，双环设计直接失效）、**`prefers-color-scheme` 0 处**（旧 P2-4 仍在）。〔2026-12-13 更新：焦点载体已由 `box-shadow` 改为 `outline`（§9.8），本条括号里的「`box-shadow` 环被丢弃」不再是生效载体；但 `@media (forced-colors: active)` 在 `src/**` 仍实测 0 命中、该模式仍未实测，故本条结论不变，缺口按 §2.6 / G2-1 继续开放。〕
 5. 图标按钮的可访问名称依赖调用方传 `aria-label`（Select/DatePicker 的 `aria-label` 在 `Pick<AriaAttributes,…>` 白名单里，但 Popconfirm/Tooltip 的闭合集合更窄）。
 
 **建议.** ①`inert` + `focusin` 兜底是「一次改动、全库浮层受益」的最高性价比 a11y 投入；②滚动锁加 `scrollbar-gutter: stable` 或显式 padding 补偿；③补 `@media (forced-colors: active)` 的 `outline` 回落；④给每个浮层组件补一条 APG 对照表放进 README（现在只有 README「Accessibility」一节 12 行泛述）。
@@ -895,6 +895,207 @@ npm pack --pack-destination /d/tmp        # 只写 /d/tmp，不碰仓库
 **数字与锚点影响登记（照 §9.5 的做法给映射）。** 本棒只动 `scripts/**`、`README.md`、`CHANGELOG.md`、`vite.config.ts`、`.github/workflows/ci.yml` 与本节：`src/**` 与 `dist/**` 无实质变更，`styles.css` / `tokens.css` / `css-layer-support.test.ts` 的 md5 仍是 `751fa84e…` / `c66b1f13…` / `139a637a…`，重建后 `dist/styles.css` / `dist/tokens.css` 与源码同 md5。`ci.yml` 改的全是注释（STATUS 头、两条「NO run has executed it」步骤条目、`STILL unclaimed` 的本地可复现条、以及 `check-package.mjs:217` 这个已失效锚点 → **`:338`** 实测抛出行），矩阵 `node: ['18','22']` 与 11 个 step 一字未动，改后 `npx js-yaml` 解析通过并复核 steps/matrix（`D:/tmp/n18fix/ci-parsed.json`）；该文件不入包故不动任何字节。门集在修复后全量重跑：`tsc --noEmit` rc=0、`typecheck:playground` rc=0、`vitest run` **36 files / 433 tests**、`build` rc=0、`verify-peer` **PASS**、`gen:tokens` 无漂移（`src/preset-tokens.ts` 未变）、`codemod` 预览仍是 54 处 / 2 条 blocked / 5 条 prerelease。行号漂移映射 —— `README.md` 569 → 572 行（旧 `:505` 原位展开为 4 行，其后每行 **+3**：旧 `:511` → 新 `:514`）；`CHANGELOG.md` 1,061 → 1,104 行（旧 `:246` 起 **+34**，旧 `:417` 起 **+42**，旧 `:425` 之后 **+43**：`## 0.2.1` 由 `:435` → **`:478`**，pack 读数行由 `:425` → **`:468`**，指向 `README.md:11` 的那条由 `:947` → **`:992`**）；`scripts/check-package.mjs` 改写成同长两行故**净零**（354 行、`UNPACKED_LIMIT` 仍在 `:66`、`:63` 这个既有引用点不动）；本节让 `docs/API-ERGONOMICS-GAPS.md` 由 876 → 901 行，该文件不入包故不动任何字节。入包文档变长 ⇒ `pack:check` 现读从 `688,689 B` 改到 **692,966 B**（+4,277 B，仍 159 entries / 40 components / 68 runtime exports / 39 子路径，barrel 3,776 B of 243,319 B shipped JS），四处现读点 `README.md:508`、`CHANGELOG.md:468`、`scripts/check-package.mjs:63`、`vite.config.ts:34` 已同步；`UNPACKED_LIMIT = 900_000` 未动，占比 77.0%（余量 207,034 B）。数字是在那之后**等宽改写**（只换位数相同的数字）得到的，连跑两次 `pack:check` 同读 `692966 B` 才算收口。
 
 **仍欠的两件事。** ① 本棒尚未提交——授权只覆盖 `19733cf` 的 push，按追加式历史规矩这次是**独立修复提交**并在提交信息里点名缺陷；② 修复自己的 CI 证据要等新提交触发的那条 run **两腿全绿**才成立，在那之前「发布链在 `>=18` 上成立」仍是未验证主张（`docs/test-report-0.3.0.md:395` 与 `:611` 里的 `688689 B` 是 2026-12-13 早先的带日期快照，按该报告自己的「版本自足」原则不回去改写）。
+
+〔Corrected 2026-12-13，Leader，本棒收口后〕上面那两句都已被实测推翻，按现状重写：**①②均已闭环** —— 修复作为独立提交 `a699876` 提交并快进推送（`19733cf..a699876`），其 run `49070469363` 两腿 `completed / success`：job `150942608325`（`node: 18`）与 `150942608598`（`node: 22`）各 **15 行**，`Tree-shaking budget` / `Package check` / `Peer contract` 在 Node 18 上全部 success（`49060591684` 曾 skip 的那两步这次真跑了），步表存 `D:/tmp/focus-ring/ci-a699876.txt`；默认腿 `npm run pack:check`（不带 `ALLOW_DIRTY`、不带 `--skip-registry`）在该干净树上 rc=0 并自证 `692,966 B`。顺带更正本节前文的一处计数：「两个 job 各 13 步」取自**完成前**的读数 —— 作业跑完后 post 行才出现（编号跳到 23–25），终态是 15 行；`49060591684` 的判决本身不变。这条教训并入 §9.7 的判据：读 CI 步表必须等 `status=completed` 再取，中途读数会把「13 步」写进台账。
+
+### 9.8 焦点指示换载体（A′）的落地结果与新旧数字对照（2026-12-13 Round 6，实现棒）
+
+**四条拍板原样执行，本节不复诉。** ① 采纳 A′：焦点带改由内侧 `outline` 承载（`outline: 2px solid var(--so-color-focus); outline-offset: -2px;`），先例是改前 `styles.css:1406-1409` 的 `.so-table__row:focus-visible`（落地后该先例在 `:1415-1418`）；② 鼠标不对称保持现状——输入面仍用 `:focus-within`、其余仍用 `:focus-visible`，**未**改成 `:has(:focus-visible)`；③ hover→focus 色差本轮接受（数值登记在下方）；④ 基线 `HEAD = a699876`、开工时工作树干净。
+
+**`src/styles/styles.css` 的 12 个 hunk（`git diff -U0` 口径；旧行号 = `a699876`，新行号 = 落地态）。**
+
+| # | 旧 `:…` | 新 `:…` | 规则 | 变更 |
+| --- | --- | --- | --- | --- |
+| 1 | `100-101` | `91-102` | 9 段焦点组（`.so-button` / `.so-control` / `.so-icon-button` / `.so-tab` / `.so-pagination__item` / `.so-tag` / `.so-switch` / `.so-checkbox__box` / `.so-checkbox__native:focus-visible + .so-checkbox__box`） | `outline: none` + `box-shadow: var(--so-focus-ring)` → 内侧 outline；同 hunk 内插入 #1a、#1b 两条新规则 |
+| 1a | 新增 | `104-108` | `.so-control--invalid:focus-within, .so-textarea--invalid:focus-within` | `outline-color: var(--so-color-danger)`（内侧描边压在 2px 边框位，否则会盖掉 danger 边色） |
+| 1b | 新增 | `110-115` | `.so-button:focus-visible, .so-icon-button:focus-visible` | `outline-offset: 2px` 外推到边框盒之外 |
+| 2 | `488-489` | `500-503` | `.so-textarea:focus-within` | 同 #1 |
+| 3 | `549-551` | **删除** | `.so-select__trigger:focus-visible { outline: none; }` | 裸去环规则删掉（hunk 记作 `-549,4`，第 4 行是其后的空行；该节点带 `.so-control`，载体由组规则给） |
+| 4 | `1198-1199` | `1206-1209` | `.so-tag__close:focus-visible` | 同 #1 |
+| 5 | `1470-1471` | `1478-1482` | `.so-card--interactive:focus-visible` | 拆链式阴影：`box-shadow: var(--so-focus-ring), var(--so-shadow-card-hover)` → `outline` + `box-shadow: var(--so-shadow-card-hover)`，hover 阴影留住 |
+| 6 | `2462-2463` | `2472-2474` | `.so-table__expand:focus-visible` | 同 #1 |
+| 7 | `2556-2557` | `2566-2568` | `.so-radio__native:focus-visible + .so-radio__control` | 同 #1 |
+| 8 | `2639-2640` | `2649-2651` | `.so-segmented__option:focus-visible` | 同 #1 |
+| 9 | `2725-2726` | `2735-2737` | `.so-breadcrumb__link:focus-visible` | 同 #1 |
+| 10 | `2957-2958` | `2967-2969` | `.so-timeline__button:focus-visible` | 同 #1 |
+| 11 | `3077-3078` | `3087-3089` | `.so-menu__trigger:focus-visible` | 同 #1 |
+| 12 | `3266-3267` | `3276-3278` | `.so-collapse__trigger:focus-visible` | 同 #1 |
+
+**新旧指纹对照（历史读数不改写，只点名哪些是改前快照）。**
+
+| 文件 | 改前（`a699876`） | 落地态 | 差 |
+| --- | --- | --- | --- |
+| `src/styles/styles.css` | md5 `751fa84ed2c4ce93850230dd8b357599`、72,343 B、3,563 行 | md5 `910ad363402adb15bfed604756281e89`、73,123 B、3,573 行 | +780 B / +10 行 |
+| `src/styles/tokens.css` | md5 `c66b1f130944787b396fb7d17528975b`、9,040 B、211 行 | **同值未变** | 0 |
+| `src/preset-tokens.ts` | md5 `536aec743f6238a3736a7b8ba29ed926` | **同值未变**（`npm run gen:tokens` 无漂移） | 0 |
+
+`tokens.css` 未动的证明是两条独立的：`git diff --numstat` 里没有该文件，且 `git show HEAD:src/styles/tokens.css | md5sum` 与工作树 `md5sum` 实测同为 `c66b1f130944787b396fb7d17528975b`。四条 `--so-focus-ring` 定义仍留在 `tokens.css:47 / :98 / :140 / :209`——**未删 token**，但 `styles.css` 里 `var(--so-focus-ring)` 的消费点由 **11 → 0**（`grep -c` 现读 0）。同批不变量按行计数：`!important` HEAD 4 / NOW 4（2 条声明在 `:3569-3570`，其余是注释文字）、`outline: none` HEAD 12 / NOW **0**、`outline-offset` HEAD 1 / NOW 13、`:focus-within` HEAD 2 / NOW 4、`:focus-visible` HEAD 19 / NOW 20（−#3 一条、+#1b 两条）。`playground/**` 与 `package-lock.json` 在 `git status` 里 0 命中，仓库内未 `npm install`。
+
+历史快照点名：§9.5 / §9.6 / §9.7 里出现的 `styles.css` md5 `751fa84e…`、`3,563 行`、reduced-motion `:3559-3560`、`css-layer-support.test.ts` md5 `139a637a…`、以及各处 `styles.css:NNNN` 现读锚点，都是**改前快照**，按「版本自足」不回去改写；本轮之后 `pack:check` 与 `bundle:check` 的字节读数已刷新（见本节末「门禁重跑」），§9.7 的 `692,966 B` 同样是改前读数。
+
+**本轮真正修的缺陷：`.so-button--primary` 在 6 个主题模式里的 4 个上键盘焦点零指示。** 根因是主题级 `html[data-theme-style='ironcore'] .so-button--primary { box-shadow: var(--so-button-shadow-…) }`（改前 `:248-253` / `:286-290`，现读 `:261-266` / `:299-303`，特异性 0,2,1）整条吃掉了焦点组（0,2,0）的 `box-shadow` 载体；换 `outline` 载体后天然免疫。下表的键值都是**在真实落地产物上直读**（`D:/tmp/focus-ring/lib/libLand/`，由 `landlib.mjs` 从仓库工作树构造，宿主零覆盖；`libA3`（patch 腿）与 `libLand` 去注释/去空行后的声明集相等，故两者读数一致）：
+
+| 模式 | 改前 kind / adj | 落地 kind / adj | 改前键盘态 boxShadow | 落地键盘态 outline |
+| --- | --- | --- | --- | --- |
+| `ironcore:dark` | none / **1.00** | outline:out / 8.10 | 仅按钮自身阴影（无环） | `solid 2px rgb(240,160,48) off 2px` |
+| `ironcore:light` | none / **1.00** | outline:out / 6.04 | 同上 | `solid 2px rgb(133,77,14) off 2px` |
+| `nexus:dark` | ring / 13.98 | outline:out / 13.98 | 双环（本就可见） | `solid 2px rgb(96,165,250) off 2px` |
+| `nexus:light` | ring / 7.14 | outline:out / 7.14 | 双环 | `solid 2px rgb(37,99,235) off 2px` |
+| `daylight:light` | none / **1.00** | outline:out / 6.76 | 仅按钮自身阴影 | `solid 2px rgb(21,94,117) off 2px` |
+| `daylight:dark` | none / **1.00** | outline:out / 6.76 | 仅按钮自身阴影 | 同上（`daylight:dark` 无 CSS 块，按库做法内联 preset） |
+
+改前那 4 个落点是 idle 与 keyboard 计算值**逐字段相同**（`before-after.mjs`），即焦点态不可见；`indicatorKind=none` 的判定见 `contrast.mjs:127`（真 outline > 等色外环 > 换边色，都没有 = 无指示）。
+
+**相邻对比度汇总（键盘腿，54 个真被 Tab 到达的落点）。** base：`kind=ring` 50 / `kind=none` 4；libLand：`kind=outline:in` 48 / `kind=outline:out` 6。无指示落点 **4 → 0**；`adj`（WCAG 2.4.11 相邻色最差值）区间 **1.00–13.98 → 4.08–13.98**，`adj<3` 落点 **0 → 0**；`selfFill` 只在落地态有定义（内侧载体才与自身填充相邻），最差 **4.08**（`ironcore-dark/input-invalid`，即 danger 描边对输入框渐变顶色）。两条读数口径要点名，否则会以为互相矛盾：`_contrast.txt` 汇总把 base 的 4 个无指示单列，故其 `adj<3` 记 `0/50`；同一批数据按 `adj` 数值统计（`land-numbers.mjs`）是 4 个 <3 落点（都是那 4 个 `adj=1.00` 的按钮）。裁定 3 接受的那组数：非按钮落点的「指示色对 hover 边色」比值 改前 **1.76–2.18** → 落地 **1.11–2.46**，最差 `nexus-dark/input-invalid` 1.11——按 `contrast.mjs` 自己的列义它不计入 <3（hover 边不与指示带相邻），但**验收棒若改立「hover 态与焦点态可分辨」判据，这一处会红**。
+
+**测试侧改动的断言（原值 → 新值，逐条）。**
+
+| 文件 | 位置 | 原值 | 新值 | 性质 |
+| --- | --- | --- | --- | --- |
+| `src/interactions.test.tsx` | 原 `:94-96` 的循环 → 现 `:94-110` | `for (const p of ['ui-','so-']) expect(tableFocusRule).not.toContain('outline: 2px solid var(--'+p+'color-focus-ring);')` | 三条能变红的载体判据（断言行现读 `:102` / `:106` / `:110`） | 原断言恒真：`--ui-color-focus-ring` / `--so-color-focus-ring` 在 `src/**` 实测 **0 命中**，改前改后都绿 |
+| `src/interactions.test.tsx` | 行数 | 263 | 277（`+17/-3`） | 换判据 |
+| `src/style-scope.test.ts` | `:360-361` | `{ segments: 655, namespaced: 647, themeGated: 32, hostPainting: 9, leaks: 0 }`（SRC 与 DIST 同值） | `{ segments: 658, namespaced: 650, themeGated: 32, hostPainting: 9, leaks: 0 }` | 净 +3 段 = 新增 4 段（#1a 两条 + #1b 两条）− 删除 1 段（#3）；`themeGated` / `hostPainting` / `leaks` 三项未动 |
+| `src/style-scope.test.ts` | 注释锚点 | `styles.css:3345` / `@media one at 3410` / `popconfirm icon (3328)` / `3,563-line file` | 现读 `:11`（追加 `styles.css:3419`）、`:495`（同一 `:3419`）、`:525-527`（`3420` / `3338` / `3,573-line`） | 注释，无断言变化 |
+| `src/contrast.test.ts` | 注释锚点 | `:1113 / :1632 / :1913 / :2206 / :1089 / :1016 / :1057 / :201`（inks）、`styles.css:157`（danger hover）、`:214 / :249`（sheen） | `:1179 / :1699 / :1985 / :2278 / :1155 / :1082 / :1123 / :224`、`:180`、`:237 / :272` | 全部是注释；`toHaveLength(7)` / `toHaveLength(2)` 两条断言一字未动 |
+| `src/contrast.test.ts` | 行数 | 373 | 374 | 注释换行 |
+
+`:237 / :272` 那处顺带记录一个**既有缺陷**：该注释在改前引用的 `:214 / :249` 就已经是错的（与本轮 +13 无关），本轮按实测改写并注明。
+
+**反向注入红证（每条替代判据都要能变红）。** 脚本 `D:/tmp/focus-ring/inject-red.mjs`：把旧写法注回真实仓库的 `src/styles/styles.css`，每轮跑 `npx vitest run src/interactions.test.tsx --reporter=basic`，跑完立刻还原并核 md5（起始与每轮终态都断言 `910ad363…`，不符即抛错）。产物 `D:/tmp/focus-ring/inject-red.txt`，备份 `D:/tmp/focus-ring/landed_styles_backup.css`。
+
+| 用例 | 注入内容 | 注入后 `--so-focus-ring` 消费点 | 结果 | 变红位置 |
+| --- | --- | --- | --- | --- |
+| `G0 landed (control)` | 无（落地态） | 0 | 16 passed，rc=0 | — |
+| `G-HEAD full revert` | 整份换回 `a699876` 版本 | 11 | 1 failed | `interactions.test.tsx:102` |
+| `G1 single pair back` | 只把 9 段焦点组那对声明换回 `outline:none` + `box-shadow:var(--so-focus-ring)` | 1 | 1 failed | `:102` |
+| `G4 card rule back` | 只把卡片规则换回链式 `box-shadow: var(--so-focus-ring), var(--so-shadow-card-hover)` | 1 | 1 failed | `:102` |
+| `G4b box-shadow focus block` | 插入一条只靠 `box-shadow: var(--so-shadow-button)` 承载、不含 token 消费的焦点规则 | 0 | 1 failed | `:106`（单独证明第 4 条判据） |
+| `G5 trigger outline:none back` | 把删掉的 `.so-select__trigger:focus-visible { outline: none }` 注回 | 0 | 1 failed | `:110`（单独证明第 5 条判据） |
+
+即「pristine 全绿 / 旧写法逐条变红」：`G1`/`G4` 撞第一条判据，`G4b` 只撞第二条（:106），`G5` 只撞第三条（:110）。**取证纪律的执行**：jsdom 全程不参与级联结论（jsdom 25.0.1 拒解析 `@layer`），所有形态读数来自 `--headless=new` 的真实 Chrome；注入窗口内并发读仓库会拿到脏锚点（实测一度读到 `!important` 在 `:3573-3574`），故本轮把仓库读全部串行到注入完成之后，终态复核 `!important` 回在 `:3569-3570`、文件 3,573 行、md5 `910ad363…`。
+
+**消费者出口实测（文档里承诺的那一条）。** 落地后宿主想复原改前的外双环，只需**一条未分层、裸选择器**的块（`page.mjs` 的 `libLandHost` 腿，实测 `ironcore-dark` 与 `daylight-light`）：
+
+```css
+.so-button:focus-visible, /* …共 19 段… */ .so-collapse__trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--so-focus-ring);
+}
+.so-card--interactive:focus-visible { box-shadow: var(--so-focus-ring), var(--so-shadow-card-hover); }
+```
+
+键盘态计算值：`input-default` 在两个模式下都回到 `rgb(26,26,26) 0 0 0 2px, rgb(240,160,48) 0 0 0 4px`（与 base 腿逐字段相同），未用 `!important`、未参与特异性竞争（未分层 > 分层）。**一处要点名的不完全等价**：复原态的 `.so-button--primary` 也拿到了双环，而改前它一个都没有——因为未分层块同样压过主题级 `box-shadow` 覆盖。也就是说该出口复原的是「作者意图」，不是「改前那个缺陷」。`forced-colors` 模式仍未处理、仍未测（`@media (forced-colors: active)` 在 `src/**` 0 命中），该缺口按 §2.6 / G2-1 的归口继续开放，本轮不因换载体而收窄，也不因换载体而扩大。
+
+**锚点漂移映射（CSS 三档 + 各文件自身行号）。** `styles.css` 旧行 → 新行：`:1-101` 不变、`:102-552` **+13**、`:553-1471` **+9**、`:1472-3563` **+10**（映射生成器 `D:/tmp/focus-ring/anchor-map.mjs`，读 `git diff -U0`）。据此重导的现读锚点已写进当前态文案：`README.md:443` 的 reduced-motion 块 `3537-3562 → 3547-3572`、`CHANGELOG.md` 的 overlay `z-index` 规则 `1789 → 1799` 与 `3559-3560 → 3569-3570`、`docs/API-ERGONOMICS-GAPS.md:240` 的 `tokens.css:42 → :47/98/140/209` 与 `styles.css:82-92 → :91-102`、`styles.css:3472 → :3547-3572`（那条 `:240` 是原地改写，行数不变）。文件自身行号：`README.md` 572 → 572（`+2/-2`，两处都在原地）、`CHANGELOG.md` 1,104 → **1,207**（`+109/-6`，净 +103；旧 `:13-160` → +2、`:161-278` → +12、`:279-298` → +27、`:299-400` → +32、`:401-` → +103，故旧 pack 读数行 `:468`（§9.7 的现读）→ 现 `:571`）、`src/interactions.test.tsx` 263 → 277、`src/contrast.test.ts` 373 → 374、`src/style-scope.test.ts` 538 → 545、本文件 901 → **999 行**（§9.8 自 `:899` 追加 98 行，页脚 `---` 与审计说明顺延到 `:997` 之后，§9.1–§9.7 的行号与读数不受影响）。入包面：`package.json` 的 `files` 是 `["dist","CHANGELOG.md"]`，但 npm 恒定收 `README.md`（实测最近一次 tarball 里 `package/README.md` 与 `package/CHANGELOG.md` 都在），`docs/**` 不入包——故本节自身不动任何字节，而 README/CHANGELOG 的措辞会变。四处 pack 现读点为 `README.md:508`、`CHANGELOG.md:571`、`scripts/check-package.mjs:63`、`vite.config.ts:34`，本轮以等宽数字改写（`UNPACKED_LIMIT = 900_000` 未动），新读数记在本节末。
+
+**消费者影响与破坏性定级**（完整措辞在 `CHANGELOG.md` 的 *Breaking changes*：token 变成无人读、`--so-focus-ring: none` 那个「一行关环」陷阱消失、宿主 `box-shadow` 不再与库竞争、复原代价是一条未分层块、`forced-colors` 仍未处理），本节不重复正文，只登记台账侧的对应关系。
+
+**门禁重跑读数（落地态，2026-12-13 13:42–13:50）。** `npx vitest run --reporter=basic` **36 files / 433 tests 全绿**，与 §9.6/§9.7 的基线**同数**（本棒没删用例、也没加用例，只换了 `interactions.test.tsx` 里那三条判据的写法）；`npm run build` rc=0，`dist/styles.css` / `dist/tokens.css` 与源码同 md5（`910ad363…` / `c66b1f13…`）；`npm run bundle:check` 在 `v24.21.0` 与 `npx --yes node@18`（`v18.20.8`）上打出同一张表——esbuild `1141 / 1141 / 154546`、vite `1837 / 1837 / 234951`、39/39 子路径经 Node 自己的 exports 解析器，与 §9.7 的跨引擎收敛读数一字不差（本轮未动 JS）；`ALLOW_DIRTY=1 npm run pack:check` 的读数按改写顺序连跑复现：数字同步前 703,127 B（两次同值；对 §9.7 的 692,966 B 净 +10,161 B = `CHANGELOG.md` +8,757 + `README.md` +624 + `styles.css` +780），改写 CHANGELOG 那句相邻对比度以消歧（+79 B）后 703,206 B（两次同值），补一条「测试侧闸的是载体」bullet（+1,180 B）后终值 **705,180 B / 159 files**（两次同值；累计净 +11,420 B，逐文件 = `CHANGELOG.md` +10,016、`README.md` +624、`styles.css` +780，余者 0），40 components / 68 runtime exports / barrel 3,776 B of 243,319 B，即 78.4% 的上限、余量 194,820 B，`UNPACKED_LIMIT = 900_000` 未动；四处现读点（`README.md:508`、`CHANGELOG.md:571`、`scripts/check-package.mjs:63`、`vite.config.ts:34`）都以等宽数字改写并核过字节中性：终态 `README.md` 51,475 B / 572 行、`CHANGELOG.md` 84,766 B / 1,207 行；`node scripts/verify-peer.mjs` **PASS**（third-party lib noise 0）；`npm run gen:tokens` 无漂移（`src/preset-tokens.ts` md5 `536aec74…` 未变，6 模式各 51 token）；`npx tsc --noEmit` 与 `npm run typecheck:playground` 均 rc=0；`node scripts/codemod.mjs src playground` 预览仍是 54 处 / 0 处需复核 / 9 文件、2 条 blocked、5 条 prerelease。`src/css-layer-support.test.ts` 的分层归属断言与 `style-scope.test.ts` 的 hostPainting 9 / leaks 0 两项都在上面的全绿里。
+
+两处顺带登记：① `.github/workflows/ci.yml:168` 引的抛出行写作 `check-package.mjs:338`，实测 `:338` 是 `} catch (error) {`，真正抛「already exists on the registry」的是 **`:337`**，已就地改这一个数字（`ci.yml` 仍 180 行、11 steps、矩阵 `node: ['18','22']` 未动，`npx js-yaml` 复核通过，解析产物 `D:/tmp/focus-ring/ci-parsed-round6.json`）；② 未跟踪的 `docs/DOCSITE-PLAN.md:299` 仍写「预期仍 159 entries / 692,966 B」——那是文档站的待办基线，不在本棒授权面内，故未编辑，留给该文档的下一棒按 703,127 B 更新。
+
+**仍欠验收棒独立复测的清单。** ① `docs/test-report-0.3.0.md` 归验收棒，本棒 0 编辑；② `@media (forced-colors: active)` 下的 `outline` 行为未实测；③ 焦点环在 `prefers-reduced-motion` 与 `pointer: coarse` 两条媒体查询叠加下的表现未重测（两处现读 `:3547-3572`、`:3419`）；④ 探针只覆盖到 `radius` 2–8px 的控件（`libLand` 腿实测 10 个探针分别是 4/8/6/2px），而 `.so-switch` 在 `styles.css:795` 用 `border-radius: 999px`、`.so-tag` / `.so-segmented__option` / `.so-pagination__item` 也都在改动组里却没进探针集，胶囊/小尺寸控件上内侧描边的贴合与可见性未立数值判据；⑤ 验收棒若按「hover 与焦点可分辨」立判据，`nexus-dark/input-invalid`（1.11）需要先给结论；⑥ 本棒未提交、未 push、未 publish。
+
+### 9.9 焦点带全内收（B′）的落地结果、三腿对照与算术上限（2026-12-13 Round 7，实现棒）
+
+**三条裁决照办，本节不复诉。** ① 「所有情况都不要有外部额外的高亮边框」→ 撤销 §9.8 #1b 那条 `outline-offset: 2px` 按钮外推；负判据三条：`styles.css` 正向 `outline-offset` 声明 = 0、全部可见探针 computed offset ≤ 0、`0 0 0 Npx` 双档分离环 = 0。② A′-F1 只能靠换色解决（不许靠位移到盒外）。③ 本棒只把树做到可提交，提交 / push / bump / publish 由用户执行。
+
+**机制与落点。** 载体组 `styles.css:91-112` 由 9 段扩到 **16 段**（新增 `.so-control__clear` `:103`、`.so-date-picker__day` `:104`、`.so-option` `:105`、`.so-dropdown__item` `:106`、`.so-mobile-nav__item` `:107`、`.so-table__sort` `:108`、`.so-tabs__panel` `:109`），声明仍是 `outline: 2px solid var(--so-color-focus); outline-offset: -2px;`（`:110-111`）；另有 11 处同名规则各自承载（`:525-528` / `:1231-1234` / `:1440-1443` / `:1503-1507` / `:2496-2499` / `:2590-2593` / `:2671-2676` / `:2759-2762` / `:2991-2994` / `:3109-3114` / `:3298-3303`），全文件 12 条 `outline-offset` 声明实测全是 `-2px`。新增那 7 段是本轮真正的覆盖面扩张：它们此前在 `styles.css` 里没有任何焦点规则，键盘焦点露出的是 **UA 环**——UA 环画在 border box 之外而 computed `outline-offset` 仍是 `0px`（`outline-style: auto`），所以「正向 offset 计数」这一条判据单抓不到它，必须靠载体清单（表①）+ 像素帧差补齐。invalid 对 `:114-121` 写成两条 (0,3,0) 复合类名路径（A′-F2 根因是 `:525` 的 `.so-textarea:focus-within` 同 (0,2,0) 且用 `outline` 简写在后复位颜色）；强调态组 `:123-140` 共 10 段、`(0,3,0)`～`(0,4,0)`，声明在 `:139` 读派生令牌 `--so-color-focus-on-accent`（定义在 `tokens.css:29 / :86 / :128 / :174 / :207`，5 处，生成表 6 模式各 52 个令牌）。未动项：`@layer so-tokens < so-base < so-components`、真 `!important` 仍 2 条声明（`:3594-3595`）、载体不回 `box-shadow`、不用 `color-mix()` 作唯一焦点色来源（地板 Firefox 97 / Safari 15.4 也不用 `:has()`）。
+
+**三腿基线。** `before` = 由 `git archive a699876` 重建（**未用 stash**），`prev` = §9.8 落地的 A′ 态，`now` = 本轮工作树。驱动器 `D:/tmp/focus-ring2/probe3.mjs`（CDP 9423，profile `chrome-profile3`，:5299 起静态页），两趟像素腿：先取静止态截图，再发真 `Input.dispatchKeyEvent`（`key=Tab`，非 `el.focus()`）后取键盘态截图 + 计算样式，逐目标做帧差。视口高度按内容实测高（`contentH`）设置，故无滚动：六腿 `采样时滚动过的目标=0`，`contentH` 分别是 `ironcore` 两模式 2,665、`nexus` 两模式 2,652、`daylight-light` 2,657、`daylight-dark` 2,777（每腿 `focusable=37 / reached=35`，20 份 JSON 全在 `readings3/`）。
+
+**表① 载体清单（`node census3.mjs` → `out/census.txt`；六模式同值，点名差异另列）。** 每腿 35 个走焦落点。
+
+| 腿 | 三元组分布（width/style/offset） | 正值 offset | `outline-style:auto` | 双档分离环 | 盒外像素 > 0 的落点数（峰值） |
+| --- | --- | --- | --- | --- | --- |
+| `before` | `3px/none/0px`×26 + `1px/auto/0px`×9 | 0 | **9** | **25** | 28–33 / 模式（9,634–12,725 px） |
+| `prev`（A′） | `2px/solid/-2px`×23 + `1px/auto/0px`×9 + `2px/solid/2px`×3 | **3**（`btn-primary#0` / `btn-default#1` / `icon-button#31` 各 +2px） | 9 | 0 | 6–11 / 模式（1,698–4,122 px） |
+| `now` | `2px/solid/-2px`×35 | **0** | **0** | **0** | **0（六模式全清）** |
+| `ctl`（已知答案对照） | 33×`-2px` + 1×`+6px` + 1×`-3px` | 1 | 0 | 0 | 1（`btn-primary#0` = 3,128 / 3,135 px） |
+
+`ctl` 腿是**采样前**跑的判据力对照（同一探针、同一页、同一流程）：把 `.so-button--primary` 的环改成外推洋红 `+6px` → 越界 3,128 px / 近环 2,798 px / 盒内 0；改成内收绿 `-3px` → 盒内 1,522 px / 越界 0。两向都按预期分流，探针有判别力，之后才读 `before` / `prev` / `now`。两次运行（`readings3-run1/` 与 `readings3/`）的判定一致，run 1 崩在 `probe3.mjs:171` 的 `docH` 残名（重命名为 `contentH` 后 `node --check` 通过再跑），崩溃日志保留 `probe3-crash.log`。
+
+**表② 强调态的带色与盒内帧差（`node emph3.mjs` → `out/emph3.txt`，截图口径）。** 摘 `ironcore-dark` 全 7 行，其余模式给 `btn-primary`。
+
+| label | `before` 带色 / 盒内px | `prev`(A′) 带色 / 盒内px | `now` 带色 / 盒内px |
+| --- | --- | --- | --- |
+| `btn-primary` | rgb(26,26,26) / **0** | rgb(240,160,48) / 52 | rgb(255,255,255) / **1,499** |
+| `pager-active` | rgb(26,26,26) / 0 | rgb(240,160,48) / 39 | rgb(255,255,255) / 1,324 |
+| `day-selected`(复刻) | rgb(16,16,16) / 397 | rgb(16,16,16) / 397 | rgb(255,255,255) / 806 |
+| `checkbox-checked` | rgb(26,26,26) / 0 | rgb(240,160,48) / **16** | rgb(255,255,255) / 444 |
+| `radio-checked` | rgb(212,208,200) / 40 | rgb(240,160,48) / 294 | rgb(255,255,255) / 403 |
+| `tab-selected` | rgb(240,160,48) / 21 | rgb(240,160,48) / 1,206 | rgb(255,255,255) / 1,206 |
+| `switch-on` | rgb(212,208,200) / 763 | rgb(240,160,48) / 1,142 | rgb(255,255,255) / 1,144 |
+
+`prev` 那一列就是 A′-F1 的形状：**带色 == 自身填充**（`rgb(240,160,48)` 是 ironcore 暗皮 primary 渐变的顶停色），盒内帧差只有 16–52 px，即只有粗细变化。`nexus:dark` 同列：`btn-primary` 139 → 14 → **1,494**，`checkbox-checked` 0 → 17 → 444，`tab-selected` 0 → 686 → 1,240。其余模式的 `btn-primary` 三腿：`ironcore-light` 0 → 52 → 1,498、`nexus-light` 221 → 14 → 1,506、`daylight-light` 0 → 42 → 1,485、`daylight-dark` 0 → 40 → 1,587（两 daylight 腿的令牌与表④ 的逐边比值逐字段相同，帧差却不同：`contentH` 分别是 2,657 与 2,777，页面几何本身不一样）。
+
+**表③ 错误态描边（`out/tables-now.txt` 表③ + `out/sum-now.txt`）。** 6/6 模式两条路径都读到该模式的 danger 令牌值：`ironcore-dark` rgb(255,143,143)=`#ff8f8f`、`nexus-dark` rgb(248,113,113)=`#f87171`、`ironcore-light` / `nexus-light` / `daylight-*` rgb(153,27,27)=`#991b1b`。表里的「描边/danger = 1.00」是**同色命中**（1.00 = 完全相等），不是缺陷信号——它与表⑤ `prev` 列那个 1.00 语义相反，读表必须点名。
+
+**表④ 渲染像素逐边相邻（`node fillprobe.mjs now` → `out/fill-now.txt`）。** 每边取「带 / 带内侧 4px / 带外侧 4px」三条中段像素带取中位数，并把该边带色与计算 `outline` 颜色不符（差 > 24/通道）的边判为「该边没画出环」而不参与比值。强调态的 `带/内` 最差值，`带/外` 跟在斜杠后：
+
+| 模式 | btn-primary | checkbox | radio | tab-selected | pager-active | switch-on | day-selected | 被剔除的边 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `ironcore-dark` | 1.76 / 17.58 | 2.15 / 17.40 | 4.14 / 17.40 | 17.40 / 17.40 | 2.15 / 17.40 | 4.60 / 17.40 | 2.14 / 13.20 | `switch-on` left |
+| `ironcore-light` | 2.46 / 16.92 | 3.07 / 18.51 | 7.52 / 18.51 | 18.51 / 18.51 | 3.07 / 18.51 | 9.28 / 18.51 | 3.00 / 18.51 | `switch-on` left |
+| `nexus-dark` | 2.74 / 3.18 | 4.12 / 3.39 | 1.70 / 3.39 | 2.89 / 3.28 | 4.12 / 3.39 | 1.52 / 3.39 | 4.12 / 3.00 | `switch-on` left |
+| `nexus-light` | 2.23 / 18.28 | 2.69 / 19.18 | 6.93 / 19.18 | 16.32 / 18.13 | 2.69 / 19.18 | 9.46 / 19.18 | 2.65 / 19.77 | `switch-on` left |
+| `daylight-light` = `daylight-dark` | 2.89 / 19.53 | 2.89 / 19.53 | 7.28 / 19.53 | 17.52 / 19.53 | 2.89 / 19.53 | 10.40 / 19.53 | 2.85 / 19.95 | `switch-on` left |
+
+**表⑤ 反事实：若沿用 `--so-color-focus` 作带色（`node emph6.mjs` → `out/emph6.txt`）。** 「焦点色 / 自身填充」列在**每个模式**都是 `pager-active` / `day-selected` / `checkbox-checked` / `tab-selected` = **1.00**（`btn-primary` 只在 daylight 也是 1.00，其余模式 1.30–1.64 或 n/a，因为渐变按钮的 `background-color` 计算值是 transparent），换用派生令牌后同一批落点变成 2.15 / 3.07 / 4.12 / 2.69 / 2.89（按模式），`带/底` 全部 ≥ 3.39。这一列把 A′-F1 从「上一轮的实测缺陷」升级为「本轮可复算的算术事实」：同色带的里侧比值恒等于 1.00，与偏移方向无关。
+
+**表⑥ 单色内侧带双侧 3:1 的可达性（`node bound.mjs now` → `out/bound.txt`）。** 设带亮度 L、邻侧亮度 `Lfill` / `Lpage`：`L` 落在两者之间时两侧比值之积恒为 `R=(Lhi+.05)/(Llo+.05)`，故最差侧上限 = `√R`；`L` 在区间外时上限是纯墨（`墨/填`）或纯白（`白/底`）。全局上限 = `max{墨/填, 白/底, √R}`；上限 < 3 时**任何颜色都做不到双侧 ≥3**。
+
+| 模式 | 带色 | 填充（带内侧 6px 像素中位） | 页面底 | `R` | 上限 | 达成最差侧 | 双侧 ≥3? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ironcore-dark` | rgb(255,255,255) | rgb(240,162,51) | `#1a1a1a` | 8.22 | 2.87（`√R`） | 2.12 | 不可能 |
+| `ironcore-light` | rgb(0,0,0) | rgb(134,79,17) | `#eef1f3` | 5.90 | 3.14（`墨/填`） | 3.14 | **已达成** |
+| `nexus-dark` | rgb(95,95,158) | rgb(0,212,226) | `#0a0a14` | 10.80 | 3.29（`√R`） | 3.18 | **已达成** |
+| `nexus-light` | rgb(0,0,0) | rgb(0,82,93) | `#f1f5fa` | 8.11 | 2.85（`√R`） | 2.36 | 不可能 |
+| `daylight-light` | rgb(0,0,0) | rgb(21,94,117) | `#f4f7fa` | 6.76 | 2.89（`墨/填`） | 2.89 | 不可能（已在上限） |
+| `daylight-dark` | 同上（light-only 皮肤） | 同上 | 同上 | 6.76 | 2.89 | 2.89 | 不可能 |
+
+取舍要写明（这一段是表⑥ 的算术 + 表④ 的现读，没有新采样）：`ironcore-dark` 选纯白（实测达成 2.12）而不是 `√R` 均衡色（理论上限 2.87），理由有两条。① 均衡那一档只对 `btn-primary` 一个落点的填充求解，而组里 10 个强调落点的填充各不相同（渐变按钮 / 选中 tab 底 / switch 轨道 / 日历格），没有哪个色能同时把它们的填充侧抬到 3。② 走均衡色意味着两侧同时压在 2.87，也就是**页面侧会从 17.40 掉到 2.87**——17.40 是 `ironcore-dark` 强调组「带 / 外侧 4px」的最差值（把 `day-selected` 复刻落点算进来是 13.20），而页面那一侧才是键盘用户找环的位置。纯墨 / 纯白保住了这一侧：强调组（含复刻落点）的带/外最差值 `ironcore-dark` 13.20、`ironcore-light` 16.92、`nexus-light` 18.13、`daylight` 两腿 19.53；唯一低的是 `nexus-dark` 3.00–3.39，因为该预设的页面底本身就是同族青色。这条不是「已达标」，是「双侧不可达时保住规范那一侧」，登记为 G-1 / G-2。
+
+**判据分类（读数 vs 截图）。** 靠 computed 读数下的判定：表① 全部（宽度 / 样式 / 偏移 / 双档环 / `auto`）、表③ 的颜色相等、表⑤ 的令牌比值。靠像素下的判定：盒外像素 > 0 的落点计数、表② 的帧差、表④ 与表⑥ 的邻侧填充与环色。截图全部落盘：`shots3/` 1,400 张（三腿各目标的 kbd + idle），已知答案腿在同一目录（`ctl__*`）；本轮没有「只有截图未落盘」的判定，第一次运行的 1,402 张归档在 `shots3-run1/`。
+
+**反向注入红证（`node inject3.mjs`，只动 `D:/tmp/focus-ring2/sandbox`；日志 `inject-out/*.log`）。** 沙盒副本的 `node_modules` 是指向仓库的 junction，脚本不写它；注入前 `sandbox` 与 `pristine/` 三文件 md5 逐字节相等，每轮跑完立刻还原并复核 md5（终态 `styles.css 2c86b717…` / `tokens.css 8d06efc3…` / `preset-tokens.ts b1d05c7b…` 全一致，`final md5 … (基线 …)` 三段同名）。下表是在注释改写（`styles.css:125`，见本节末）之后的**终态文件**上重跑的读数：六腿仍全红、还原后 md5 仍与基线一致，`sandbox/src` 的五个测试文件与仓库同名文件 md5 逐字节相同（`interactions.test.tsx f0523bcc…` 等）。
+
+| 腿 | 注入内容 | 命中的门 | 实际断言产物（摘录） | 结果 |
+| --- | --- | --- | --- | --- |
+| I-1 | 载体组 offset `-2px` → `2px` | `interactions.test.tsx:146` | `expected [ 2 ] to deeply equal []` | 红 |
+| I-2 | 错误态拆回两条、textarea 改 `outline` 简写 | `:163` | `expected '\n  outline: 2px solid var(--so-color…' to contain 'outline-color: var(--so-…'` | 红 |
+| I-3a | `tokens.css:86` 派生带色塌回 `#00f0ff`（authored 源） | `preset-tokens.test.ts:105` | `"nexus:dark --so-color-focus-on-accent: preset-tokens.ts=#5f5f9e tokens.css=#00f0ff"` | 红 |
+| I-3b | 同值塌色注进 `preset-tokens.ts:133`（门的真实输入） | `contrast.test.ts:257` | `"nexus:dark: --so-color-focus-on-accent equals --so-color-focus (#00f0ff)"` | 红 |
+| I-4 | 载体组补 `box-shadow: 0 0 0 2px bg-page, 0 0 0 4px focus` | `:152` | `expected [ '0 0 0 4px var(--so-color-focus' ] to have a length of +0 but got 1` | 红 |
+| I-5 | 从载体组删掉 `.so-tabs__panel:focus-visible` | `:~205` | `.so-tabs__panel: expected [ '.so-button', '.so-control', …(24) ] to include '.so-tabs__panel'` | 红 |
+
+一条方法论要点（本棒踩到的）：**I-3 第一版只注 `tokens.css`，`contrast.test.ts` 全绿**——该门的调色板来自 `import { PRESET_TOKENS } from './preset-tokens.js'`，读的是生成表而不是 authored 源，注入打在门的输入之外就是假绿。拆成 I-3a（drift 门，证明源侧改色必被拦）+ I-3b（对比度门，证明同色塌缩必被拦）两条腿，才把 A′-F1 的两侧都钉住。`-t` 过滤串还踩过一次坑：vitest 把它当正则，含 `(drift guard)` 的用例名匹配不到 → `12 skipped` 的假绿，缩短过滤串后才见红。
+
+**未走焦的两个落点不是判据漏检（非恒真解释）。** 清单选择器是 `a[href],button,input,textarea,select,[tabindex]` 再滤掉 `disabled` / `tabindex="-1"` / `aria-hidden="true"`（`reader2.js:21-22`），37 条里有 2 条是 `SoSelect` / `SoDatePicker` 内部承载值的 `<input type="hidden">`（索引 23 / 25）——HTML 规定 hidden 输入不可聚焦，Tab 环永不落在其上，故 `hop:null`；同组件的可见焦点落点 `.so-select__trigger`(24) 与 `.so-date-picker__trigger`(26) 都已到达并读数（表④ 的 `select-trigger#24`、`control-default#26`）。`reached=35` 是「可聚焦者全到」，不是「35/37 待补」。
+
+**门禁重跑读数（2026-12-13，Node v24.21.0）。** `npm run typecheck` rc=0、`npm run typecheck:playground` rc=0、`npx vitest run --reporter=basic` **36 files / 435 tests 全绿**（基线 433 + 本棒两条新门）、`npm run build` rc=0 且 `dist/styles.css` / `dist/tokens.css` 与源码同 md5（`2c86b717…` / `8d06efc3…`，源码终态 `styles.css` 3,598 行 / 75,117 B）、`npm run bundle:check` 通过（SoButton-only 1,141 / 1,837 B 不变，`esbuild.all` 154,546 → 154,780 B、`vite.all` 234,951 → 235,221 B，增量全部来自生成的 `src/preset-tokens.ts` 多一个令牌）。产物计数复测：`src/styles/styles.css` 与 `dist/styles.css` 同为 `outline-offset:` 12 / `var(--so-focus-ring)` 0 / `outline: none` 0 / `!important` 4 行（真声明 2 条）。Node-18 的 `bundle:check` 腿未重跑（本轮未动 JS 与脚本，§9.7 的双腿收敛读数对应当时的步骤表），登记为未执行项。取证腿之后只剩一次注释改写（`styles.css:125` 把 A′-F1 的 24px 归给勾选态、primary 按钮改记实测 52px，+28 B）：剥掉全部 `/* */` 后新旧两份都是 60,309 字符且逐字节相同，`diff` 只出这一行，故表①–⑥ 的像素与 computed 读数无需重取；注入腿随后在这份终态上重跑过一遍（六腿仍全红，见上方注入段）。
+
+**仍开放的缺口（本棒不修，点名给验收棒）。**
+- **G-1** `ironcore:dark` 强调带的填充侧渲染比值 1.76（4px 采样）/ 2.12（6px 采样），低于 3:1；表⑥ 上限 2.87 ⇒ 该模式下「带色同时与自身填充和页面底都 ≥3」对任何颜色都不可能（`R=8.22 < 9`）。
+- **G-2** `nexus:light` 达成 2.36（上限 2.85）、`daylight` 达成 2.89 = 上限；同理不可能。三处都保住了页面侧 ≥ 13.2。
+- **G-3** `.so-switch` 胶囊（`border-radius: 999px`）的左缘中段在 6/6 模式都读不到带色像素，被表④ 的带色命中过滤剔除 ⇒ 该落点的环周长只有三条边被像素证明，第四条边靠声明推断。
+- **G-4** invalid 落点的带色 == 控件自身 1px 边色（表③ 的同色命中，token 口径 `border=1.00`）⇒ 走焦后 danger 边与环并成一条 3px 同色线，形态上与 A′-F1 的「只有粗细」同类；内侧邻（输入底）≥ 5.5、外侧页面 ≥ 7.12 是本状的缓解，不是达标。修它要动 A′-F2 的同色判据，需裁决。
+- **G-5** 默认落点里 `.so-control__clear` / `.so-tag__close` / `.so-table__sort` / `.so-mobile-nav__item` / `.so-icon-button` 的带色 == 自身 focus 边色（渲染口径 1.02–1.33），但静止态边框是灰色，状态变化里含换色，故与 G-4 不同级。
+- **G-6** `src/components/SoDropdown.tsx:280` 那条 `<span role="button" tabIndex={0}>` 没有任何 class，本轮按类名匹配的载体组覆盖不到它 ⇒ 该触发器仍吃 UA 的盒外环。修法是给组件加类名（或宿主自带规则），越出本棒「只改 CSS + 令牌」的授权面。
+- **G-7** `@media (forced-colors: active)` 在 `src/**` 仍 0 命中，未实测。
+- **G-8** 浮层类落点（`.so-option` / `.so-dropdown__item` / `.so-date-picker__day`）用的是复刻 markup（`ov-*`），非组件挂载产物；复刻与真实挂载的等价性未单独证明。
+- **G-9** `daylight:dark` 是 light-only 皮肤的映射（`preset-tokens.test.ts:144` 断言），故六腿实际只有 **5 组独立读数**：daylight 两腿的令牌与表④ 逐边比值 15/15 行逐字段相同，但**不是同一份像素**——`contentH` 2,657 vs 2,777，表② 的帧差随之不同（`btn-primary` 1,485 vs 1,587）。
+- **G-10** 宿主用 `colors.primary` 自定义主色时，`src/theme-config.ts:156` 会把 `--so-color-focus` 一起改写，但**不写** `--so-color-focus-on-accent` ⇒ 派生带色仍是皮肤预设的中性色；若与自定义强调色相撞，需按 `README.md:82` 那句改 `tokens: { '--so-color-focus-on-accent': … }`。
+- **G-11** 本棒未提交、未 push、未 bump、未 publish；`docs/test-report-0.3.0.md` 归验收棒，本棒 0 编辑。
+- **G-12** 本棒的 pack 增量 **+16,354 B** 无法逐项复算：§9.8 记的终态每文件字节（CHANGELOG 84,766 / README 51,475 / styles.css 73,123 / tokens.css 9,040）加出来是 +16,770，与实测差 416 B，且 A′ 态的 `CHANGELOG.md` / `README.md` 已不在盘上、无法重取。当前态的每文件入包字节可用 `npm pack --dry-run --json` 复算（本节末），只有「对上一轮的差值」这一条是残缺的。
+
+**锚点漂移与本文数字更正。** `styles.css` 的 A′ → 本轮映射是**统一 +25**（逐段清单写在 `CHANGELOG.md:177-191`，本棒逐条核对：`91-102 → 91-112`、invalid `105-108 → 114-121`、按钮外推 `112-115` **删除**、textarea `500 → 525`、tag-close `1206-1209 → 1231-1234`、table row `1415-1418 → 1440-1443`、card `1478-1482 → 1503-1507`、overlay `z-index` `1799 → 1824`、expand `2471-2474 → 2496-2499`、radio `2565-2568 → 2590-2593`、segmented `2646-2651 → 2671-2676`、breadcrumb `2734-2737 → 2759-2762`、timeline `2966-2969 → 2991-2994`、menu `3084-3089 → 3109-3114`、collapse `3273-3278 → 3298-3303`、reduced-motion `3569-3570 → 3594-3595`（块 `3572-3597`））；`tokens.css` 内四条 `--so-focus-ring` 定义 `47/98/140/209 → 52/105/148/219`（+5 / +7 / +8 / +10）。三处对既往断言的实测更正：① §9.8 末段写「本文件 901 → 999 行」——`git show HEAD:docs/API-ERGONOMICS-GAPS.md | wc -l` 复核确为 **901**，但 §9.8 落盘后是 **1,001**（追加本节前的 `wc -l` 实读），故那句少算 2 行；② §9.8 表 #1b 描述的 `outline-offset: 2px` 规则本棒已删除，其 `:110-115` 锚点自本节起只作历史快照；③ §9.8 记「barrel 3,776 B of 243,319 B」，本棒派生令牌使 shipped JS 变成 **243,589 B**（+270 B），`CHANGELOG.md:118` 那句已就地改分母（等宽），§9.7/§9.8 两处保留为当时的快照。四处 pack 现读点（`README.md:508`、`CHANGELOG.md:700`、`scripts/check-package.mjs:63`、`vite.config.ts:34`）与本节末的 `pack:check` 读数在下条所述顺序里等宽改写。
+
+**pack:check 收口读数（2026-12-13，Node v24.21.0 / npm 11.19.0；日志都在 `D:/tmp/focus-ring2/`）。** 按改写顺序连跑复现：散文初冻首跑 rc=0 读 **719,485 B / 159 files**（`pack1.log`）；补两条 provenance 状态条（证据目录 + 工作树状态更正）后读 **721,312 B**（`pack4.log`，当时 `CHANGELOG.md` 97,902 B）；第一轮等位数字改写后连跑两次同值（`pack5.log` / `pack6.log`）；但紧接着又补了一句 JS 侧手改清单（`CHANGELOG.md` +222 B），`pack7.log` 因此读 **721,534 B**——于是把 `README.md:508`、`CHANGELOG.md:700`、`vite.config.ts:34`、`scripts/check-package.mjs:63-64` 的数字再改一次（`705,180`→`721,534`、`194,820`→`178,466`、`78.4%`→`80.2%`、barrel 分母 `243,319`→`243,589`，脚本逐一核过改写前后字节相同：README 52,040 / CHANGELOG 98,124 / check-package 16,193 / vite.config 2,891），**`pack8.log` 与 `pack9.log` 同读 721,534 B / 159 files（均 rc=0）⇒ 数字收口成立**。教训记在这里：等宽数字改写必须排在散文彻底冻结之后，本棒因此跑了三轮才闭合。
+
+同一条 `npm pack --dry-run --json` 的 `unpackedSize` 实测等于 159 个 `files[].size` 之和（721,534 = Σ），即它是**逐文件真实字节和**而非 tar 块对齐值；该口径在本棒得到一次相邻核验：最后两次 `pack:check` 之差 721,534 − 721,312 = 222 B，与 `CHANGELOG.md` 那次编辑的字节增量（98,124 − 97,902）逐字节相等。入包现读：`CHANGELOG.md` 98,124 / 1,336 行、`README.md` 52,040 / 572 行、`package.json` 5,294、`dist/styles.css` 75,117、`dist/tokens.css` 9,893、`dist/preset-tokens.js` 15,644（其 map 5,901）、barrel `dist/index.js` 3,776 of 243,589 B shipped JS = 1.55%（门在 10%）。对 §9.8 的 705,180 B 净 **+16,354 B**；本节仍**不给逐项归因**：拿 §9.8 记的终态每文件字节去加（CHANGELOG 84,766 / README 51,475 / styles.css 73,123 / tokens.css 9,040）得到 +16,770，比实测多 **416 B**，而 A′ 态的两份文档已不在盘上、无法重取，登记为 G-12。`UNPACKED_LIMIT = 900_000` 未动，现占 80.2%、余量 178,466 B；40 components / 68 runtime exports / 39 子路径未动。pack 全程 `--dry-run`（不落 tarball），仓库根目录 `.tgz` 计数 0；`D:/tmp/soforge-design-0.2.1.tgz` 是 12-12 的旧归档，本棒未覆盖。本节让本文件由 1,001 行增至 1,102 行（含下面那段 `ci.yml` 登记），该文件不入包故不影响上面的任何字节数。
+
+**本棒对 `.github/workflows/ci.yml` 的编辑（§9.8 之后，全部注释行）。** §9.8 只登记了 `check-package.mjs:338 → :337` 那一个数字的就地更正，没有登记本棒随后对这份 workflow 的另外两处：① 顶部 STATUS 段原先写「no run has yet executed THIS content」，该 caveat 已按实测关闭——`a699876` 的 run `49070469363` **双腿** completed/success（jobs `150942608325` `node: 18` / `150942608598` `node: 22`），逐步骤表读自不鉴权 jobs 端点、存在 `D:/tmp/focus-ring/ci-a699876.txt`（13:52 落盘，`ci.yml` 13:53 改）；② 那次写进去的结论句最初是「Any content change to this file or to the gates it runs starts that certification over」，它与本编辑自身冲突（改注释也是改这份文件），已重写为「改 **step 或 step 的命令** 才算」，并给出可判据：`git diff -U0 .github/workflows/ci.yml` 现读 **14 条变更行、其中非注释行 0**（本棒以 `grep -vc '^[[:space:]]*#'` 实跑，输出存 `D:/tmp/focus-ring2/ciyml-diff.txt`），`npx js-yaml` 复核解析产物（`D:/tmp/focus-ring2/ci-parsed-final.json`）仍是 **1 job `gates` / 11 steps / 矩阵 `node: ['18','22']` / `node-version: ${{ matrix.node }}`**，与 HEAD 那份结构一致——即 `49070469363` 对这份文件执行的步骤表依然成立。文件本身从 HEAD 的 **180 行** 增至 **188 行**（+8 行全是注释），故 §9.8 末段那句「`ci.yml` 仍 180 行」与它引的锚点 `:168` 都只作 13:50 的快照；本棒复扫时该句注释已在 **`:176`**。这份 workflow 不入包（`npm pack` 的 159 条里没有它），故对本节 pack 读数无影响；但工作树里它带 diff，属于上面「14 tracked paths」中的第 13 条，验收棒按 `git status` 复算时不要漏。
 
 ---
 

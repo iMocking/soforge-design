@@ -91,12 +91,132 @@ describe('component interactions', () => {
       ".so-divider__text[data-orientation='left']::before,\n.so-divider__text[data-orientation='right']::after {\n  display: none;"
     );
     expect(tableFocusRule).toContain('outline: 2px solid var(--so-color-focus);');
-    for (const p of ['ui-', 'so-']) {
-      expect(tableFocusRule, `--${p}color-focus-ring`).not.toContain(`outline: 2px solid var(--${p}color-focus-ring);`);
-    }
+    // 焦点指示载体判据。原先这里是「tableFocusRule 不含 --{ui,so}-color-focus-ring」的负断言，
+    // 而这两个名字在 styles.css 里 0 命中 —— 恒真，改前改后都绿，抓不到任何回归。换成三条能变红的判据
+    // （编号沿用反向注入用例，实测见 docs/API-ERGONOMICS-GAPS.md §9.8）：
+    const focusBlocks = [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map((match) => ({ selector: match[1].trim().replace(/\s+/g, ' '), body: match[2] }))
+      .filter((block) => /:focus-(visible|within)/.test(block.selector));
+    expect(focusBlocks.length).toBeGreaterThan(0);
+    // G1) 焦点带不再由 --so-focus-ring 的 box-shadow 承载（内侧 outline 才是载体）。
+    expect(styles.match(/box-shadow:[^;]*var\(--so-focus-ring\)/g) ?? []).toHaveLength(0);
+    // G4) 任何焦点块都不得「只靠 box-shadow 承载指示」—— 主题级 .so-button--primary 的 box-shadow
+    //    覆盖（特异性 0,2,1）会把它整条吃掉，那正是改前 primary 按钮键盘焦点零指示的根因。
+    expect(focusBlocks.filter((block) => /box-shadow:/.test(block.body) && !/outline:\s*\d/.test(block.body)))
+      .toHaveLength(0);
+    // 5) 任何焦点块都不得「只清 outline、不另给载体」—— A1 换成 outline 载体后，
+    //    一条裸 outline: none 就能让该控件焦点态彻底不可见（.so-select__trigger 改前正是这样）。
+    expect(focusBlocks.filter((block) => /outline:\s*none/.test(block.body)
+      && !/box-shadow:/.test(block.body) && !/border-color:/.test(block.body))).toHaveLength(0);
     expect(menuPopupRule).toContain('z-index: var(--so-z-dropdown);');
     expect(menuPopupRule).toContain('box-shadow: var(--so-shadow-popover);');
     expect(menuPopupRule).not.toMatch(/rgb\(/);
+  });
+
+  /**
+   * 焦点环「全内侧」形状判据（GAPS §9.9）。本轮裁决撤销了 A′ 那轮把按钮环外推的做法：任何控件、
+   * 状态、主题都不得在元素盒外画可见高亮。jsdom 25.0.1 不接受 `@layer`，取不到层联级后的 computed
+   * 值，所以这里只做源码文本层面的形状断言；联级与像素结论的证据是无头 Chrome 的读数腿（§9.9 表①②③）。
+   * 每条负断言都配了非恒真的一侧（同文件另一处对同一形状的正面计数），反向注入变红的实测见 §9.9。
+   */
+  it('keeps every focus band inside the element box', () => {
+    const styles = readFileSync(resolve(process.cwd(), 'src/styles/styles.css'), 'utf8');
+    const tokens = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8');
+    // 先剥注释：CSS 里写了「正值 offset 外推」这类说明文字，留着判据就会自我满足。
+    const css = styles.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+      selector: match[1].trim().replace(/\s+/g, ' '),
+      body: match[2]
+    }));
+    const segments = (selector: string) => selector.split(',').map((s) => s.trim().replace(/\s+/g, ' '));
+    const findRule = (segment: string) => {
+      const rule = rules.find((r) => segments(r.selector).includes(segment));
+      expect(rule, `missing rule: ${segment}`).toBeDefined();
+      return rule!;
+    };
+    // 极简特异性：只数 (0,b,0) 那一列（类名 + 属性选择器 + 伪类），`:where()` 记 0、伪元素 `::` 不计。
+    // 参与比较的规则都不带类型选择器，所以这一列足以定胜负。
+    const classWeight = (segment: string) =>
+      (segment.replace(/:where\([^)]*\)/g, '').match(/\.[\w-]+|\[[^\]]+\]|:(?!where|:)[\w-]+/g) ?? []).length;
+
+    // R1) 盒外无环的第一半：没有任何正向 outline-offset，且载体组确实把带压在盒内。
+    //     offsets 正面计数 12 条 -2px —— 注入一条正值（上一轮的按钮外推）这里立刻非空。
+    const offsets = [...css.matchAll(/outline-offset:\s*([^;}]+)/g)].map((m) => Number.parseFloat(m[1]));
+    expect(offsets).toHaveLength(12);
+    expect(offsets.filter((v) => !Number.isFinite(v) || v > 0)).toEqual([]);
+    expect(findRule('.so-button:focus-visible').body).toContain('outline-offset: -2px;');
+
+    // R2) 盒外无环的第二半：两圈分离形态清零。`--so-focus-ring` 的 `0 0 0 2px 底 + 0 0 0 4px 环`
+    //     正是在盒外再画一圈；令牌本身按已登记清理项 U-9 保留，所以消费者侧与定义侧都要钉住，
+    //     否则「把令牌删掉」也能让这条判据变成恒真。
+    expect(css.match(/0 0 0 \d+px var\(--so-color-focus(?![\w-])/g) ?? []).toHaveLength(0);
+    expect(css.match(/var\(--so-focus-ring\)/g) ?? []).toHaveLength(0);
+    expect(tokens.match(/^\s*--so-focus-ring:/gm) ?? []).toHaveLength(4);
+
+    // R3) A′-F2：错误态两条路径分别钉住，且赢在特异性而不是源码顺序。
+    //     竞争者是宿主自身的 `outline` 简写（把 outline-color 复位成焦点色）——旧拼法与它同为
+    //     (0,2,0)，靠排在后面取胜；新规则排在宿主规则之前，只有抬到 (0,3,0) 才压得住。
+    for (const [invalid, host] of [
+      ['.so-control.so-control--invalid:focus-within', '.so-control:focus-within'],
+      ['.so-textarea.so-textarea--invalid:focus-within', '.so-textarea:focus-within']
+    ] as const) {
+      expect(findRule(invalid).body, invalid).toContain('outline-color: var(--so-color-danger);');
+      expect(findRule(host).body, host).toMatch(/outline:\s*2px solid var\(--so-color-focus\)/);
+      expect(classWeight(invalid), invalid).toBeGreaterThan(classWeight(host));
+    }
+    expect(css.indexOf('.so-textarea.so-textarea--invalid:focus-within')).toBeLessThan(
+      css.indexOf('.so-textarea:focus-within {')
+    );
+
+    // R4) A′-F1：六个强调态（含 checkbox 两态与原生 input 相邻变体，共 10 段）改用派生带色。
+    //     漏掉任一段，那个状态的里侧带就退回与自身填充同色（A′ 实测比值 1.00、只剩粗细变化）。
+    const accentRule = findRule('.so-button.so-button--primary:focus-visible');
+    expect(accentRule.body).toContain('outline-color: var(--so-color-focus-on-accent);');
+    expect(segments(accentRule.selector)).toHaveLength(10);
+    for (const segment of [
+      '.so-button.so-button--primary:focus-visible',
+      '.so-pagination__item.so-pagination__item--active:focus-visible',
+      '.so-date-picker__day.so-date-picker__day--selected:focus-visible',
+      ".so-checkbox__box[data-checked='true']:focus-visible",
+      ".so-checkbox__box[data-indeterminate='true']:focus-visible",
+      ".so-checkbox__native:focus-visible + .so-checkbox__box[data-checked='true']",
+      ".so-checkbox__native:focus-visible + .so-checkbox__box[data-indeterminate='true']",
+      ".so-radio__native:focus-visible + .so-radio__control[data-checked='true']",
+      ".so-tab[aria-selected='true']:focus-visible",
+      ".so-switch[aria-checked='true']:focus-visible"
+    ]) {
+      expect(segments(accentRule.selector), segment).toContain(segment);
+    }
+    // 派生令牌与默认焦点色在五个主题块里都不同名不同值（同名同值 = A′-F1 复现）。
+    expect(tokens.match(/--so-color-focus-on-accent:/g) ?? []).toHaveLength(5);
+
+    // R5) 载体覆盖面：这 7 个部件此前在 styles.css 里没有任何焦点规则，键盘焦点露出的是画在盒外的
+    //     UA 环（Chrome 的 computed outline-offset 仍是 0，只看偏移量抓不到）。内侧带补上后，
+    //     「盒外不得有高亮环」才在全量探针上成立；从载体组里删掉任意一条，这里变红。
+    const carried = rules
+      .filter((rule) => /:focus-(visible|within)/.test(rule.selector) && /outline:/.test(rule.body))
+      .flatMap((rule) => segments(rule.selector).map((segment) => (/\.[\w-]+/.exec(segment) ?? [''])[0]))
+      .filter(Boolean);
+    for (const part of [
+      '.so-control__clear',
+      '.so-date-picker__day',
+      '.so-option',
+      '.so-dropdown__item',
+      '.so-mobile-nav__item',
+      '.so-table__sort',
+      '.so-tabs__panel'
+    ]) {
+      expect(carried, part).toContain(part);
+    }
+
+    // R6) 原生宿主的读数解释（不是恒真断言）：无头探针在 `.so-checkbox__native` / `.so-radio__native`
+    //     上会读到 UA 的 `outline-style: auto` 与 1–2px offset，但隐藏由我们自己的规则负责——
+    //     1×1 + opacity:0 与 clip-path 的节点在盒外没有可见像素，可见带在代理节点（组里
+    //     `+ .so-*__box` / `+ .so-*__control` 那几条）上。删掉下面任一条声明，读数腿上的盒外环就是真缺陷。
+    expect(readStyleRule(css, '.so-checkbox__native {')).toContain('opacity: 0;');
+    expect(readStyleRule(css, '.so-radio__native {')).toContain('clip-path: inset(50%);');
+    // 内层原生输入不是隐藏节点：由 `outline: 0` 消掉 UA 环，宿主自己画内侧带。
+    expect(readStyleRule(css, '.so-control__input,')).toContain('outline: 0;');
   });
 
   it('associates field errors with the input', () => {

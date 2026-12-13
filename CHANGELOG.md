@@ -9,8 +9,10 @@ All notable changes to this project are documented here. The format follows
 Interface-shape release: three batches of work off `docs/API-ERGONOMICS-GAPS.md` — 批次一 (G0-1 blur
 exits, G0-2 `rootRef`, `valueType`), 批次二 (G0-3 style parts, G0-4 overlay mounting, G1-2 interface
 widening, G1-6 placement, G1-13 icon registry, G2-4 `SoStepItem.key`) and 批次三 (G0-6 package shape,
-G1-8 `enUS` + date formatting, G1-10 deprecation channel) and a CSS cascade round (`@layer` wrapping,
-G0-6 §3). **No prop is removed and no prop is renamed in this release** — the JS interface is additive.
+G1-8 `enUS` + date formatting, G1-10 deprecation channel) and two CSS rounds — the cascade wrap (`@layer`
+wrapping, G0-6 §3) and the focus-carrier swap (a 2px inner `outline` on every focusable surface, A′ decided
+2026-12-13 and the all-inner correction B′ the same day; see *Breaking changes* and *Fixed*). **No prop is
+removed and no prop is renamed in this release** — the JS interface is additive.
 The *CSS* interface is not: the shipped stylesheets are now wrapped in `@layer`, which changes who wins a
 cascade fight against unlayered host CSS, so *Breaking changes* below is a real section rather than a
 placeholder. The renames 0.4.0 will perform are shipped here as *data*
@@ -92,8 +94,9 @@ belongs to the release commit, not to this round.
   (`chrome`/`edge` 99, `safari` 15.4, `firefox` 97), and every baseline engine must actually *appear* in
   the config, so deleting `safari 16.2` fails too; ② the order statement precedes both the `@import` and
   every `@layer` block in each sheet, and openers/closers pair up (1 statement + 1 block in `tokens.css`,
-  1 statement + 2 blocks in `styles.css`); ③ segmentation is locked by content — `so-tokens` holds the 188
-  declarations incl. 184 `--so-*` tokens, `so-base` holds the five resets and must *not* contain
+  1 statement + 2 blocks in `styles.css`); ③ segmentation is locked by content — `so-tokens` holds the 193
+  declarations incl. 189 `--so-*` tokens (188/184 at the layer round; the all-inner round adds one derived
+  token to each of the five theme blocks), `so-base` holds the five resets and must *not* contain
   `.so-button`, `so-components` must contain `.so-button {`, `@keyframes so-spin` and the reduced-motion
   block, and `so-base` must contain no `@media`; ④ the `!important` census is exactly the two
   reduced-motion declarations, in that order, after the media query opens.
@@ -112,9 +115,9 @@ belongs to the release commit, not to this round.
   `pack:check` read 657,569 B at that point (the layer round's number is at the end of this section).
   `preserveModules` costs rather than saves: one 227,847 B bundle becomes 51
   totalling 243,319 B, 638,020 B / 59 entries → 656,933 B / 159, and buys the tree-shaking pair under
-  *Added*. `dist/index.js` is a re-export barrel: 3,776 B = 1.55% of 243,319 B, gated at 10%.
+  *Added*. `dist/index.js` is a re-export barrel: 3,776 B = 1.55% of 243,589 B, gated at 10%.
 - **Overlay stacking**: the mask no longer gets an absolute inline `z-index`. `overlayStyle()` in
-  `src/overlay.ts` writes `--so-overlay-step`, and `src/styles/styles.css:1789` computes
+  `src/overlay.ts` writes `--so-overlay-step`, and `src/styles/styles.css:1824` computes
   `z-index: calc(var(--so-z-modal) + var(--so-overlay-step, 0))`, so the stacking base has one place to
   change (G2-3) instead of a JS constant welded into inline style. An explicit `zIndex` prop still
   writes inline `z-index` and wins.
@@ -150,7 +153,8 @@ belongs to the release commit, not to this round.
   - `src/interactions.test.tsx` is why nothing was re-indented: it asserts zero-indent, multi-line
     substrings verbatim, so the wrappers are separate inserted lines and a `diff` of `styles.css` against
     its pre-wrap self reports 0 deleted lines. `src/style-scope.test.ts:520`'s "3,549-line file" comment
-    moved to 3,563 with it.
+    moved to 3,563 with it (same comment: `:527` and "3,573-line" after the focus round; after the all-inner
+    round it sits at `:532` and reads "3,598-line file").
 - **Every `styles.css:NNNN` anchor predating this round is stale by the insertion offsets**: +5 above the
   `@import`, +7 through the `so-base` body, +10 from the `@layer so-components` opener down to the utility
   column rules, +13 after them, +14 at the tail. `styles.css:1779` above is now `:1789`; in
@@ -158,6 +162,33 @@ belongs to the release commit, not to this round.
   which 批次二 accounts for +52 and this round +10, and the `!important` sites `2373,2374,2417 + 3494,3495`
   are now the two reduced-motion declarations at `3559-3560`. GAPS §9.5 carries the mapping; the counts in
   §0–§8 stay as the plan-time readings §9's preamble says they should.
+- **The focus round shifts `styles.css:NNNN` anchors again, by three offsets, and the shift depends on where
+  the anchor sits in the file** (2026-12-13, `D:/tmp/focus-ring/anchor-map.mjs` builds the map from
+  `git diff -U0`): `:1-101` unchanged, `:102-552` **+13** (the focus group's 2 lines became 15), `:553-1471`
+  **+9** (the deleted `.so-select__trigger:focus-visible { outline: none }` gives 4 back), `:1472-3563`
+  **+10**. Re-derived on the landed file: the `z-index: calc(…--so-overlay-step…)` rule `1789 → 1799`, the
+  two reduced-motion `!important` declarations `3559-3560 → 3569-3570` (block `3547-3572`), the theme-gated
+  `.so-button--primary` overrides `248-253 → 261-266` and `286-290 → 299-303`. Current-state prose in this
+  file and in README was repointed; the dated GAPS §9.5–§9.7 entries and this file's own historical numbers
+  were not, and GAPS §9.8 carries both maps (CSS anchors and this file's line numbers, which this round
+  moves by +103 net: 1,104 → 1,207 lines. Point-name the defect in that sentence's first draft: it printed
+  "+92 net: 1,104 → 1,196", a self-reading taken before the last two prose inserts; `git
+  show HEAD:CHANGELOG.md | wc -l` is 1,104 and the landed file was 1,207.)
+- **The all-inner round shifts every `styles.css:NNNN` anchor below the focus block by exactly +25**, so this
+  file and README are repointed by one offset (2026-12-13; `diff -u` of the A′ copy against the landed file
+  is a single hunk, `@@ -96,22 +96,47 @@`, because the widened carrier group, the (0,3,0) invalid pair and the
+  10-segment accent-state rule are all inserted where the previous focus rules already lived). Re-derived
+  on the landed file: the carrier group `91-102 → 91-112` (nine selectors → sixteen), the invalid rule
+  `105-108 → 114-121`, the button push `112-115` **deleted**, `.so-textarea:focus-within` `500 → 525`,
+  `.so-tag__close:focus-visible` `1206-1209 → 1231-1234`, `.so-table__row:focus-visible` `1415-1418 →
+  1440-1443`, `.so-card--interactive:focus-visible` `1478-1482 → 1503-1507`, the overlay `z-index` rule
+  `1799 → 1824`, `.so-table__expand:focus-visible` `2471-2474 → 2496-2499`, `.so-radio__native:focus-visible
+  + .so-radio__control` `2565-2568 → 2590-2593`, `.so-segmented__option:focus-visible` `2646-2651 →
+  2671-2676`, `.so-breadcrumb__link` `2734-2737 → 2759-2762`, `.so-timeline__button` `2966-2969 →
+  2991-2994`, `.so-menu__trigger` `3084-3089 → 3109-3114`, `.so-collapse__trigger` `3273-3278 →
+  3298-3303`, the two reduced-motion `!important` declarations `3569-3570 → 3594-3595` (block
+  `3572-3597`), and inside `tokens.css` the four `--so-focus-ring` definitions `47/98/140/209 →
+  52/105/148/219` (that file gains a derived token per theme block, so its offsets are not uniform: +5/+7/+8/+10).
 - **A tool defect in `scripts/check-tree-shaking.mjs` was fixed, with authorisation.** The bundle sandbox
   had no `package.json` of its own, so the nearest manifest above the probe entry was the repository's
   (`"name": "soforge-design"` + `exports` → `./dist`) and Node's package self-reference resolved
@@ -254,7 +285,9 @@ length of an earlier rename.
   `viteBuild` was `undefined`, the three `vite.*` rows printed `no output`, the step failed with
   `viteBuild is not a function`, and everything after it (`Package check`, `Peer contract`) was **skipped**
   rather than executed. That is CI run `49060591684` on `19733cf`: the `node: 18` leg failed at step 10 of
-  13, the `node: 22` leg green through step 12 (`Peer contract`). `Typecheck playground` — the other step
+  15, the `node: 22` leg green through step 12 (`Peer contract`). (Each job lists 15 rows once it has
+  completed — the post-job rows are numbered 23–25; a step table read before completion shows 13.)
+  `Typecheck playground` — the other step
   this release added — passed on both legs. Step tables: `D:/tmp/n18fix/steps.txt`. Since `engines.node`
   advertises `>=18`, the leg that broke was
   the supported floor — and no local run had ever seen it, because this machine is on Node 24.
@@ -276,6 +309,48 @@ length of an earlier rename.
   `esbuild.all` 154,546 B, `vite.all` 234,951 B, 39/39 subpaths through Node's own exports resolver, rc=0
   (`D:/tmp/n18fix/node18.log` vs `node24.log`; `diff` shows the node version line and Vite's CJS notice as
   the only differences).
+- **`.so-button--primary` painted no keyboard focus indicator in four of the six shipped theme modes.** The
+  band was a `box-shadow` (`outline: none` + `box-shadow: var(--so-focus-ring)`), and two theme blocks write
+  their own resting button shadow at higher specificity — `html[data-theme-style='ironcore'] .so-button--primary`
+  (`styles.css:286-291`) and its `daylight` twin (`styles.css:324-328`) are (0,2,1) against the focus group's
+  (0,2,0) — so the (0,2,0) `box-shadow` never applied. Measured on `ironcore:dark` before the change: idle and
+  keyboard reads are byte-equal (`box-shadow: rgba(0, 0, 0, 0.45) 0px 2px 6px 0px, …`, `outline-style: none`),
+  i.e. Tab to a primary button and nothing moves on screen
+  (`D:/tmp/focus-ring/shots/base__ironcore-dark__button__kbd.png`). `nexus` carries no such override, which is
+  why the hole was invisible on the default skin. After the carrier swap the property is `outline`, which those
+  theme rules do not touch, and the band is inside the box: the same landing now reads
+  `outline: solid 2px rgb(255, 255, 255)` at `outline-offset: -2px` in `ironcore:dark` — the accent-filled
+  state recolours the band to `--so-color-focus-on-accent` instead of pushing it outward, so the button keeps
+  a colour change rather than only a thickness change (measured inside-frame delta 1,499 px against the
+  pre-swap 0 px, and 52 px for the intermediate same-colour band; `D:/tmp/focus-ring2/out/emph3.txt`).
+  Sites with no indicator go 4 → 0 over the 37 inventory entries the Tab ring actually reaches (35 of them;
+  the 2 non-landing entries are the `<input type="hidden">` value carriers inside `SoSelect` / `SoDatePicker`,
+  which HTML makes unfocusable — their sibling triggers are both measured). Legs `before` / `prev` / `now`
+  (`a699876` / the intermediate round / this tree) come from `D:/tmp/focus-ring2/probe3.mjs`, and
+  `readings3/*.json` holds the per-landing computed-style transcripts. This is the one defect class the
+  previous test suite could not see — see the replaced assertions in GAPS §9.8 and §9.9.
+- **An accent-filled landing painted a focus band in its own fill colour, so keyboard focus moved only the
+  stroke width** (acceptance finding A′-F1). `--so-color-focus` is byte-identical to `--so-color-primary` in
+  every theme block, so a band drawn inside an accent surface had no colour neighbour to differ from: on
+  `ironcore:dark` the primary button's inside-frame delta was 52 px of `rgb(240, 160, 48)` — the fill colour
+  itself — and `checkbox-checked` moved 16 px. Each theme block now also ships a derived
+  `--so-color-focus-on-accent` (`tokens.css:29 / :86 / :128 / :174 / :207`, carried into the generated
+  `src/preset-tokens.ts`), and the ten accent-state selectors at `styles.css:129-138` read it
+  (`:139`). The same button then paints `rgb(255, 255, 255)` with a 1,499 px inside-frame delta, and the
+  band/page adjacency is 17.40 / 18.51 / 19.18 / 19.53 in the ink-on-ink themes and 3.39 in `nexus:dark`
+  (worst emphasis landing per mode, `D:/tmp/focus-ring2/out/sum-now.txt`). `src/contrast.test.ts:230`
+  gates the collapse three ways per preset — the derived token must differ from `--so-color-focus`, sit at
+  ≥ 2:1 against it, and stay at ≥ 3:1 against `--so-color-bg-page`; injecting the collapse back goes red in
+  both the authored sheet and the generated table (`D:/tmp/focus-ring2/inject3.mjs`, legs I-3a / I-3b).
+- **`.so-textarea--invalid` lost the error-coloured band to a later shorthand** (acceptance finding A′-F2).
+  `.so-textarea:focus-within` (`:525-528`) is the same (0,2,0) as the invalid rule and restates the `outline`
+  shorthand, which resets `outline-color`; source order made it win, so all six modes read the focus colour
+  instead of `--so-color-danger` on an invalid textarea. Both invalid paths are now compound-class (0,3,0)
+  rules written separately (`styles.css:118-121`), which removes the dependence on source order, and
+  `src/interactions.test.tsx` asserts the two paths independently rather than as one group. Measured:
+  `control-invalid` and `textarea-invalid` both compute to the danger value in 6/6 modes (stroke/danger =
+  1.00, i.e. an exact colour match — `D:/tmp/focus-ring2/out/tables-now.txt` 表③), and re-injecting the
+  shorthand spelling on the textarea path alone turns that assertion red (leg I-2).
 
 ### Breaking changes
 
@@ -295,6 +370,22 @@ rule moved between blocks, nothing was re-indented, so `dist/styles.css` stays b
 source (`md5 751fa84e…`) and line-wise comparable. The two stylesheets add 1,459 B to the tarball
 (657,569 → 659,028 B unpacked); the current `pack:check` reading, at the end of this section, also carries
 this file's own growth.
+
+〔Addendum 2026-12-13, focus round〕 Those numbers are a pre-change snapshot of this same tree: the
+focus-carrier round below re-measures `styles.css` to 3,573 lines / 73,123 B / `md5 910ad363…` (+13 −4
+lines, +780 B, 12 hunks), while `tokens.css` stays at 211 lines / 9,040 B / `md5 c66b1f13…` — re-read, not
+assumed. `dist/*.css` is still byte-identical to its source after a rebuild.
+
+〔Addendum 2026-12-13, all-inner round〕 The paragraph above is a snapshot of the intermediate round, not of
+this tree. The all-inner round measures `styles.css` at **3,598 lines / 75,117 B / `md5 2c86b717…`**
+(+25 lines / +1,994 B over `910ad363…`; +35 lines / +2,774 B over the `a699876` baseline `751fa84e…`, all of
+it inside one hunk `@@ -96,22 +96,47 @@`), `tokens.css` at **221 lines / 9,893 B / `md5 8d06efc3…`** (6 hunks,
++11 −1: five `--so-color-focus-on-accent` definitions plus their comments and one corrected anchor), and the
+regenerated `src/preset-tokens.ts` at 330 lines / 15,862 B / `md5 b1d05c7b…` (6 modes × 52 tokens, from 51).
+`dist/**` is rebuilt from these and stays byte-identical to its source. The last edit of the round is a
+comment reword at `styles.css:125` (+28 B over an intermediate `75,089 B / 6d15b1c7…` read, which is what the
+evidence legs were taken on): stripping every `/* … */` block and running the two files through
+`diff` shows 60,309 stripped chars on both sides and one changed comment line, i.e. no declaration moved.
 
 What a consumer actually feels — each leg measured in Chrome/150.0.7871.250 against a host page that
 declares its own unlayered rules *after* the library (`D:/tmp/layer/readings/compare.md`, 6,966
@@ -316,7 +407,7 @@ of this):
    them.
 3. **`!important` inverts inside a layer — and this one can bite.** Layered `!important` beats *unlayered*
    `!important`. The library keeps exactly two `!important` declarations, both deliberate, in
-   `@media (prefers-reduced-motion: reduce)` (`styles.css:3559-3560`: `animation: none !important`,
+   `@media (prefers-reduced-motion: reduce)` (`styles.css:3594-3595`: `animation: none !important`,
    `transition: none !important`), across 21 selectors — so the affected surface is `animation` and
    `transition` and nothing else. A host that today defeats that collapse with its own `!important` no
    longer wins: measured with `--force-prefers-reduced-motion`, `.so-button--primary`
@@ -398,18 +489,142 @@ Migration:
   `dist/styles.css` last to win): that lever is gone for the two reset rules and for every component rule;
   the reset half is exactly what `so-base` exists to be replaced by.
 
+**Focus indicators changed carrier — `box-shadow` → an inner `outline` — and no band paints outside the
+element box. `--so-focus-ring` now drives nothing.**
+The twelve rules that painted focus used to read `outline: none; box-shadow: var(--so-focus-ring)`: the
+nine-selector group at this file's `:91-102`, then `.so-textarea:focus-within`, `.so-tag__close`,
+`.so-card--interactive`, `.so-table__expand`, `.so-radio__native:focus-visible + .so-radio__control`,
+`.so-breadcrumb__link`, `.so-timeline__button` and the three `position: relative; z-index: 1` triggers
+`.so-segmented__option`, `.so-menu__trigger`, `.so-collapse__trigger`. Every one of them, plus the
+`.so-table__row:focus-visible` precedent, now paints a 2px `outline` **inside** its own border box
+(`outline-offset: -2px`): the group is 16 selectors at `styles.css:91-112` — the original nine plus
+`.so-control__clear`, `.so-date-picker__day`, `.so-option`, `.so-dropdown__item`, `.so-mobile-nav__item`,
+`.so-table__sort` and `.so-tabs__panel`, which had no library carrier at all and showed the UA ring, a ring
+that sits outside the border box while its computed `outline-offset` still reads `0px` — and the eleven
+per-component carriers are `:525-528`, `:1231-1234`, `:1440-1443`, `:1503-1507`, `:2496-2499`, `:2590-2593`,
+`:2671-2676`, `:2759-2762`, `:2991-2994`, `:3109-3114`, `:3298-3303`. Two later rules carry the colour
+exceptions — invalid controls switch the band to `--so-color-danger` (`:114-121`, because the inner band sits
+on the 2px border position and would otherwise hide the error edge), and accent-filled states switch it to
+`--so-color-focus-on-accent` (`:123-140`, because a band in its own fill colour is only a thickness change) —
+and the card keeps its elevation shadow on its own line (`:1506`). Two blocks are gone: the
+`.so-select__trigger:focus-visible { outline: none }` rule (this file's pre-change `:549-551`), inert while
+the carrier was `box-shadow` and a silent zero-indicator on the select trigger — 6/6 modes — once it was not,
+and the intermediate round's `outline-offset: 2px` button push, revoked by adjudication: an outward band is
+exactly the "extra frame around the control" this swap exists to remove. The negative readings are the point
+of the round — 12 `outline-offset` declarations, **all `-2px`, 0 positive**; 0 `outline: none`; 0
+`var(--so-focus-ring)` consumers; 0 separated two-stop rings of the `0 0 0 Npx` form; and 0 landings whose
+computed `outline-style` is `auto` (9 in the pre-change tree), measured over 35 Tab landings × 6 theme modes
+(`D:/tmp/focus-ring2/out/census.txt`).
+
+1. **`--so-focus-ring` has no consumer left in the library.** 0 declarations read it (`src/styles/styles.css`
+   and `dist/styles.css` alike) while all four definitions still ship in `tokens.css` (`:52`, `:105`, `:148`,
+   `:219`). A host that overrode that token to recolour, tighten or switch off the ring now sees no effect at
+   all; the live knobs are `--so-color-focus`, plus the new `--so-color-focus-on-accent` for accent-filled
+   states and `--so-color-danger` for invalid ones. Side effect worth having: the card rule used to chain
+   `box-shadow: var(--so-focus-ring), var(--so-shadow-card-hover)` in one comma list, so the most intuitive
+   host spelling `--so-focus-ring: none` invalidated the *whole* declaration and dropped the hover elevation
+   with it (`D:/tmp/focus-ring/readings/ringnone__*.json`), leaving `0 0 0 0 transparent` as the only safe
+   spelling (`readings/ringclear__*.json`). That trap is gone with the carrier.
+2. **The geometry moved everywhere, and the colour moved on exactly the two groups that needed it.** The old
+   band was a page-coloured 2px gap plus a 2px ring drawn *outside* the control — the "extra frame around the
+   field" — and it is gone: every carrier now uses `outline-offset: -2px`, and the 9 landings that had been
+   showing a UA `outline-style: auto` ring outside their box now read `solid` / `-2px` like the rest. Default
+   landings still take `--so-color-focus`, so README's contrast table is unchanged for them. What is new is
+   that a host that overrides `colors.primary` does *not* move the accent-state band, because
+   `src/theme-config.ts:156` derives `--so-color-focus` from the primary while `--so-color-focus-on-accent`
+   keeps the preset's neutral — override that token (or `colors.focus` plus `tokens`) if the preset neutral
+   collides with your own accent. Worst WCAG 2.4.11 adjacency among the 35 measured landings, read against
+   the *rendered* neighbour rather than a token, is **3.00–3.39 on the page side in `nexus:dark`** (its accent
+   is near-white, so the band was tuned to a mid-tone violet-grey) and **1.76–2.89 on the fill side** for
+   gradient-filled buttons; the arithmetic ceiling for a single-colour inner band (`D:/tmp/focus-ring2/bound.mjs`)
+   is 2.87 / 2.85 / 2.89 in `ironcore:dark`, `nexus:light` and `daylight`, so a band that clears 3:1 on *both*
+   neighbours is not reachable there for any colour — those themes keep the ≥ 3:1 leg on the page side, which is
+   where the ring is looked for, and accept a sub-3 step against their own fill. Pre-change legs measured the
+   same way: 4 landings painted nothing at all (adjacency 1.00) and 25 carried a separated two-stop ring
+   (`D:/tmp/focus-ring2/out/census.txt`, leg `before`, 25 two-stop rings and 9 `auto` rings per mode).
+3. **Your own `box-shadow` on a control no longer competes with its focus state.** The hole in item *Fixed*
+   was a specificity accident: any rule setting `box-shadow` on the focused element — the library's own theme
+   blocks, or your `.so-control { box-shadow: … }` — erased the indicator. `outline` is a separate property,
+   so a host that ships button/control shadows keeps focus visible for free.
+4. **Restoring the old band costs one unlayered block, and no `!important`.** Per the layer round above, an
+   unlayered host declaration outranks every layer at any specificity, so a host block restating the selector
+   list with `{ outline: none; box-shadow: var(--so-focus-ring) }` — bare `.so-control:focus-within`, (0,1,0),
+   no `html[…]` qualifier, no `!important` — brings the double ring back verbatim: measured on the
+   intermediate landing, the host leg recomputes to `outline-style: none` with
+   `box-shadow: rgb(26, 26, 26) 0px 0px 0px 2px, rgb(240, 160, 48) 0px 0px 0px 4px` in `ironcore:dark` and
+   `rgb(255, 255, 255) 0px 0px 0px 2px, rgb(21, 94, 117) 0px 0px 0px 4px` in `daylight:light`, strings
+   identical to the pre-change library's own output, card chain included
+   (`D:/tmp/focus-ring/readings/libLandHost__*.json` vs `readings/base__*.json`). That leg was **not re-run** on
+   this round's tree — the mechanism it depends on (unlayered beats layered) is untouched, and the carriers it
+   overrides are the same declarations, now 16 selectors in the group instead of 9 — so treat the byte-for-byte
+   string match as the intermediate round's reading. It also outranks the theme block that caused the button
+   hole, so the restored band shows on a primary button too. The cost is the selector list: the old band lived
+   in twelve places, and a host that wants the accent and invalid states restored has to restate those two
+   groups (`styles.css:114-121`, `:123-140`) as well.
+5. **`forced-colors` is still unaddressed and this round does not change that** — `@media (forced-colors:
+   active)` remains 0 occurrences (`docs/RELEASE-GAPS.md` G2-1). Moving to `outline` neither fixes nor worsens
+   it: a forced-colors pass discards `box-shadow` (the old design lost both rings) and paints `outline` in the
+   system highlight colour, so the new carrier is the better starting point, but no leg of this round reads
+   that mode.
+6. **The shipped tests now gate the geometry, not the token name.** `src/interactions.test.tsx` used to assert
+   that a rule did not contain `outline: 2px solid var(--ui-color-focus-ring)` / `--so-color-focus-ring`;
+   neither name appears anywhere in `src/**`, so the loop was true before this change and true after it. The
+   intermediate round replaced it with three carrier assertions; this round replaces those with one test,
+   `keeps every focus band inside the element box` (`src/interactions.test.tsx:122`), whose six rounds each fail
+   for their own reason: 12 `outline-offset` declarations and none of them positive (`:145-147`), no
+   separated `0 0 0 Npx` ring and no `var(--so-focus-ring)` consumer while the four token definitions still
+   ship (`:152-154`), both invalid paths recoloured independently and with higher specificity than the
+   shorthand rule that ate them (`:159-169`), the ten accent segments plus five distinct derived-token
+   definitions (`:171-191`), the seven previously-uncarried parts present in the carrier group (`:193-210`),
+   and the hidden-native-host reading explained by `opacity: 0` / `clip-path: inset(50%)` / `outline: 0`
+   instead of asserted as a tautology (`:212-219`). Four reverse injections turn that test red — a `+2px`
+   offset, the textarea shorthand, a two-stop ring, and deleting `.so-tabs__panel` from the group — and two
+   more turn `src/preset-tokens.test.ts` and `src/contrast.test.ts` red for the same-colour collapse (authored
+   sheet vs generated table), all run against a copy of the tree and verified back to the same `md5` after
+   each round (`D:/tmp/focus-ring2/inject3.mjs`, logs in `D:/tmp/focus-ring2/inject-out/`). The contrast gate
+   is new: `keeps the accent-state focus band off its own fill and off the page background`
+   (`src/contrast.test.ts:230`) reads the derived token out of `PRESET_TOKENS` per preset.
+   `src/style-scope.test.ts` moves its selector census 658/650 → **673/665** (+15 segments: seven new group
+   members, ten accent-state segments, minus the two in the revoked button-push rule),
+   and `src/css-layer-support.test.ts` keeps its layer assertions on the new rules. Suite totals move
+   36 files / 433 tests → **36 files / 435 tests** (one test per new gate).
+
+The stylesheet diff for this round, against `a699876`: **12 hunks / +62 −27 lines** in
+`src/styles/styles.css` (3,563 → 3,598 lines, 72,343 → 75,117 B, `md5 751fa84e…` → `2c86b717…`) and **6 hunks /
++11 −1** in `src/styles/tokens.css` (211 → 221 lines, 9,040 → 9,893 B, `md5 c66b1f13…` → `8d06efc3…`) — the
+five `--so-color-focus-on-accent` definitions, their comments, and one stale anchor correction. That new token
+is the whole token-side change: no existing token value moved, none was renamed or deleted, and
+`--so-focus-ring` keeps its four definitions as the registered cleanup item. `src/preset-tokens.ts` is
+regenerated, not hand-edited (`md5 536aec74…` → `b1d05c7b…`, 330 lines, 6 modes × 52 tokens), and
+`dist/**` is byte-identical to source after `npm run build`. No hand-written `.ts` / `.tsx` runtime file
+moves — but `src/preset-tokens.ts` *is* generated JS, and it ships, so the aggregate bundle figures move with
+it: `bundle:check` keeps the single-component readings identical (SoButton-only **1,141 B** esbuild /
+**1,837 B** rollup, 39/39 subpaths) while `esbuild.all` goes 154,546 → **154,780 B** and `vite.all`
+234,951 → **235,221 B** (+234 / +270 B, the extra token in 6 presets). The only hand-edited JS-side files are
+`src/*.test.*`, plus two pack-reading comments in `scripts/check-package.mjs:63-64` and `vite.config.ts:34` —
+neither file ships, and both edits were digit-for-digit substitutions of equal width (16,193 B and 2,891 B
+before and after).
+
 The two behaviour-adjacent changes *Deprecated* already covered stay in place: overlay masks carry
 `--so-overlay-step` instead of an inline absolute `z-index`, and the payload shape changed while the
 public surface did not. The 0.4.0 renames remain scheduled behind the alias period.
 
 ### Provenance and tracking state (0.3.0 target)
 
-- Written against the uncommitted working tree on top of `3d4737d` (`0.2.1`). `docs/API-ERGONOMICS-GAPS.md`
-  is still **untracked** (`??`), as are 17 `src/*` files and 4 `scripts/*` files (re-counted
-  `git status --short | grep '^??'` on 2026-12-12 after the layer round added `src/css-layer-support.test.ts`;
-  "thirteen" earlier in this section was the reading before 批次三 and the fix round added theirs). A
-  release commit that omits any of them breaks CI: `npm test` imports the new test files, and
-  `scripts/check-package.mjs` now fails on a shipped component that has no `./components/*` entry.
+- Written against the uncommitted working tree on top of `a699876` (`0.2.1` is `3d4737d`, the Node-18 gate fix
+  is `a699876`, both pushed; `version` still reads `0.2.1`).
+  〔Corrected 2026-12-13, all-inner round〕 This bullet opened "written against the uncommitted working tree
+  on top of `3d4737d` … `docs/API-ERGONOMICS-GAPS.md` is still **untracked** (`??`), as are 17 `src/*` files
+  and 4 `scripts/*` files (re-counted 2026-12-12)" — that re-count was overtaken by the release commits and
+  became a false current-state claim. Re-run: `git status --short | grep '^??'` prints exactly one line,
+  `?? docs/DOCSITE-PLAN.md` (the doc-site plan, untracked by design, and the reason a default clean-tree
+  `pack:check` still refuses to pass); `docs/API-ERGONOMICS-GAPS.md` and every new `src/*` / `scripts/*` file
+  are tracked and modified here — 14 tracked paths carry a diff in this worktree, 13 of them written by these
+  CSS rounds; the 14th is `docs/test-report-0.3.0.md` (+181 / −0), the acceptance bar's artifact, which this
+  bar edited 0 lines of (shared-worktree attribution comes from the diff's own content, not from the author
+  field). The CI consequence stands: a release commit that
+  omits a new test file breaks `npm test`, and `scripts/check-package.mjs` fails on a shipped component that
+  has no `./components/*` entry.
 - Gate evidence stays outside the repository, per this batch's rule that the tree gains no evidence
   files: `D:/tmp/gate-red-batch3.txt` holds the four injected-red legs (`sideEffects` back to `true`, a
   top-level token-table import in `src/utils.ts`, a deleted `./components/*` export, a padded
@@ -430,6 +645,16 @@ public surface did not. The 0.4.0 renames remain scheduled behind the alias peri
   `host-misplaced.css` / `host-first.css` / `import-*.html` / `import-order-legs.mjs` /
   `import-none-leg.mjs` the browser-side control pair for the same trap; `before-src-scripts.md5` the
   101-file manifest that holds this round to documentation-only changes.
+- The two focus rounds' evidence, same rule (outside the tree): `D:/tmp/focus-ring/` is the carrier round
+  (`anchor-map.mjs`, the `readings/ringnone__*.json` host-override legs, `shots/base__*`), `D:/tmp/focus-ring2/`
+  the all-inner round — `probe3.mjs` drives the three-leg pixel pass (6 modes × 35 landings, a real
+  `Input.dispatchKeyEvent` Tab and a known-answer control run *before* sampling), `census3.mjs` /
+  `tables3.mjs` / `emph3.mjs` / `emph6.mjs` / `fillprobe.mjs` / `bound.mjs` write `out/*.txt`, `readings3/`
+  holds 20 JSON and `shots3/` 1,400 PNG (the first run is archived in `readings3-run1/` / `shots3-run1/`),
+  `inject3.mjs` plus `inject-out/I-*.log` are the six red legs, and `pack1.log` … `pack3.log` / `bundle.log`
+  / `peer.log` / `gen.log` / `codemod.log` are the gate re-runs. Nothing from those directories is required
+  to build, test or ship the package — which also means the pixel proof behind the shipped focus band exists
+  only on this machine and is not reproducible from the repository.
 - **What this release was *not* verified with.** There is no pixel comparison behind the layer change and
   none is claimed: no visual-regression harness exists in this repository, the in-app browser's
   `take_screenshot` is a silent no-op while its panel is hidden (`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE …
@@ -449,25 +674,32 @@ public surface did not. The 0.4.0 renames remain scheduled behind the alias peri
   and `pack:check` refuses a dirty working tree unless `ALLOW_DIRTY=1` (which is how the reading below was
   taken). Commit, bump and tag are the user's call.
   〔Corrected 2026-12-13, this round〕 Two of those clauses are now history rather than state: the tree is
-  committed as `19733cf` and pushed to `origin/main`, and `HEAD` is therefore no longer `3d4737d`. Still
+  committed and pushed to `origin/main`, and `HEAD` is therefore no longer `3d4737d`. Still
   true: `version` is `0.2.1`, nothing is tagged, and **nothing is published** — the registry answers `E404`
   for `soforge-design@0.2.1` and still serves `latest = 0.2.0`, so this `Breaking` CSS change has not been
   released under any number. `pack:check` again refuses a dirty tree while these docs are being edited.
-  The first CI run of `19733cf` (`49060591684`) was green on Node 22 and red on Node 18 at
-  `Tree-shaking budget` — see *Fixed*; the gate fix is the follow-up commit, and until its own run is green
-  on both matrix legs the release chain here is unproven on the advertised `>=18` floor.
+  〔Corrected again 2026-12-13, after the gate fix landed〕 The release chain on the advertised floor is no
+  longer an unproven claim: the fix is commit `a699876` (fast-forward push `19733cf..a699876`), and its run
+  `49070469363` is `completed / success` on **both** matrix legs — jobs `150942608325` (`node: 18`) and
+  `150942608598` (`node: 22`), 15 listed rows each, every one `success` including step 10 `Tree-shaking
+  budget`, step 11 `Package check` and step 12 `Peer contract` on Node 18, which run `49060591684` had
+  skipped. Read from the unauthenticated jobs endpoint (`D:/tmp/focus-ring/ci-a699876.txt`). What that
+  certifies is the step list as of `a699876` — the two focus rounds below change `src/styles/**`, so no CI run
+  behind them exists yet and only the release commit's own run can certify the current tree, and the untracked
+  `docs/DOCSITE-PLAN.md` still makes the
+  default (clean-tree) `pack:check` refuse to pass until it is committed or moved out of the repository.
 - Gate readings, re-measured after the last byte-moving edit of this docs round (2026-12-13; Node v24.21.0, plus the v18.20.8 gate leg noted below / npm 11.19.0):
 
 ```bash
 npx tsc --noEmit                                       # rc=0
 npm run typecheck:playground                           # rc=0
-npx vitest run                                         # 36 files / 433 tests passed
+npx vitest run                                         # 36 files / 435 tests passed
 npm run build                                          # 51 dist JS modules; dist/*.css md5-equal to src
 npm run bundle:check                                   # SoButton-only 1,141 B / 1,837 B; 39/39 subpaths
 npx --yes node@18 scripts/check-tree-shaking.mjs       # same table, byte-for-byte, on v18.20.8 (see *Fixed*)
-ALLOW_DIRTY=1 npm run pack:check -- --skip-registry    # 0.2.1.tgz: 692966 B unpacked, 159 files, 40 components, 68 exports
+ALLOW_DIRTY=1 npm run pack:check -- --skip-registry    # 0.2.1.tgz: 721534 B unpacked, 159 files, 40 components, 68 exports
 node scripts/verify-peer.mjs                           # verdict PASS (react 18.2.0 / @types/react 18.3.32)
-npm run gen:tokens                                     # src/preset-tokens.ts unchanged (51 keys × 6 theme modes)
+npm run gen:tokens                                     # src/preset-tokens.ts unchanged (52 keys × 6 theme modes)
 node scripts/codemod.mjs src playground                # preview: 54 sites, 0 files written
 ```
 

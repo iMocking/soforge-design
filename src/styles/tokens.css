@@ -22,6 +22,11 @@
   --so-color-text-tertiary: #8a8478;
   --so-color-border: #444040;
   --so-color-focus: #f0a030;
+  /* 强调态（自身填充/边框就是强调色）的焦点带色。规则：取该主题在页面/容器底上反差最大的中性极值，
+     使内侧带既不与自身填充同色（A′-F1 实测同色时里侧比值 1.00），又不与环下的底同色。
+     暗皮取纸白；nexus:dark 的强调色本身接近白（白环里侧只剩 1.41），改用中间调；亮皮取墨黑。
+     每主题的两侧比值与「单色带不可能双侧 ≥3」的算术判定见 docs/API-ERGONOMICS-GAPS.md §9.9。 */
+  --so-color-focus-on-accent: #ffffff;
   --so-color-success: #2ecc71;
   --so-color-warning: #f39c12;
   --so-color-danger: #ff8f8f;
@@ -77,6 +82,8 @@ html[data-theme-style="nexus"] {
   --so-color-text-tertiary: #8888bb;
   --so-color-border: #2a2a55;
   --so-color-focus: #00f0ff;
+  /* 青皮上纸白环与填充只差 1.41（比同色的 1.00 好不了多少），取紫灰中间调让两侧同时 ≥2.4。 */
+  --so-color-focus-on-accent: #5f5f9e;
   --so-color-success: #22c55e;
   --so-color-warning: #f59e0b;
   --so-color-danger: #f87171;
@@ -118,6 +125,7 @@ html[data-theme-style="daylight"] {
   --so-color-text-tertiary: #5b6b7c;
   --so-color-border: #d8e1eb;
   --so-color-focus: #155e75;
+  --so-color-focus-on-accent: #000000;
   --so-color-success: #166534;
   --so-color-warning: #92400e;
   --so-color-danger: #991b1b;
@@ -144,7 +152,7 @@ html[data-theme-style="ironcore"][data-theme-mode="light"] {
   color-scheme: light;
   --so-color-primary: #854d0e;
   /* 84% 而非 78%：`--so-color-primary-light` 唯一的消费者是 ironcore 主按钮渐变的 0% 停点
-     （`src/styles/styles.css:238`），那里 `--so-color-on-primary`（白）压在混合色上，78% 时极值只有 4.14。
+     （`src/styles/styles.css:287`），那里 `--so-color-on-primary`（白）压在混合色上，78% 时极值只有 4.14。
      下面 nexus/light 用同一比例，避免两套 light 皮肤走岔。 */
   --so-color-primary-light: color-mix(in srgb, var(--so-color-primary) 84%, white);
   --so-color-primary-hover: #6d3f0b;
@@ -163,6 +171,7 @@ html[data-theme-style="ironcore"][data-theme-mode="light"] {
   --so-color-text-tertiary: #687782;
   --so-color-border: #bcc5cc;
   --so-color-focus: #854d0e;
+  --so-color-focus-on-accent: #000000;
   --so-color-success: #166534;
   --so-color-warning: #92400e;
   --so-color-danger: #991b1b;
@@ -195,6 +204,7 @@ html[data-theme-style="nexus"][data-theme-mode="light"] {
   --so-color-text-tertiary: #64708a;
   --so-color-border: #c9d3e5;
   --so-color-focus: #005b66;
+  --so-color-focus-on-accent: #000000;
   --so-color-success: #166534;
   --so-color-warning: #92400e;
   --so-color-danger: #991b1b;
