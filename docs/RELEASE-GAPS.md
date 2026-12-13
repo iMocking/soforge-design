@@ -1335,4 +1335,19 @@ npm 版本不可变 ⇒ 0.3.0 包内的 CHANGELOG 永远停在 `d150bbc` 版；`
 
 ### 15.5 本节自计数
 
-`docs/RELEASE-GAPS.md` 由 1,289 行增至 **1,338 行**（`wc -l` 口径，+49），删除 0 行；§0–§14 正文未改，唯一例外是 §14.8 末行追加了一句方括号 `〔Superseded …〕` 指路段（该行为本文件自有行、非发布载荷）。本轮改动仅此一文件，`src/**`、`README.md`、`CHANGELOG.md`、`package.json` 均 md5 不变。
+`docs/RELEASE-GAPS.md` 由 1,289 行增至 **1,348 行**（`wc -l` 口径，+59），删除 0 行；§0–§14 正文未改，唯一例外是 §14.8 末行追加了一句方括号 `〔Superseded …〕` 指路段（该行为本文件自有行、非发布载荷）。本轮改动仅此一文件，`src/**`、`README.md`、`CHANGELOG.md`、`package.json` 均 md5 不变。
+
+### 15.6 发布后 `pack:check` 默认腿必红（设计行为）与它暴露的探针文案缺陷
+
+发布完成后在干净树（提交 `356d25b`）跑 `npm run pack:check` 得到 rc≠0：
+
+```
+Error: registry check failed for soforge-design@0.3.0 (offline?). Re-run with --skip-registry.
+soforge-design@0.3.0 already exists on the registry (0.3.0) — bump the version
+```
+
+**判定：拒绝是正确的** —— 该腿的语义是「本版本名额必须还空着才能发」，0.3.0 已占位 ⇒ 任何后续提交在 bump 到 0.4.0 之前都无法通过默认腿，这不是回归。**CI 不受影响**：`.github/workflows/ci.yml:183` 用 `npm run pack:check -- --skip-registry`，把该闸门与版本问题解耦（同文件 `:176` 就是这条理由的注释）。
+
+**但消息本身有一处缺陷（0.4.0 修）**：`scripts/check-package.mjs:329-348` 把「名额已被占」的 `throw new Error('… already exists …')` 写在**自己的 `try` 内**（`:337`），于是紧接着的 `catch` 抓到它、发现文本不匹配 `/E404|not found|conflict/`，便重新包装成 `(offline?)` —— 一个「版本已存在」的正常信号被伪装成「疑似网络故障」，未来的读者会去查代理而不是查版本。修法：把该 `throw` 移到 `try` 之外（或先记 sentinel 变量再在 `try` 后判定），并补一条注入红证，让「E404 未占用」「已占用」「真离线」三种输入分别产出三条互不重叠的消息。
+
+不新造编号（本仓 `API-Q` 只是 §11.7 的「待确认」列标记，全仓 `grep -c 'API-Q-[0-9]'` = 0），因此**本节即为该闸门文案债的登记处**，归 0.4.0，不进已发布的 0.3.0 载荷。
