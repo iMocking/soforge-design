@@ -256,6 +256,76 @@ describe('semantic ink contrast (P0-5 gate)', () => {
 
     expect(failures).toEqual([]);
   });
+
+  /**
+   * GAPS §9.10 / G-4. The invalid-state band used to be `--so-color-danger`, which is exactly the
+   * token the same element's own 1px border paints with (`.so-control--invalid` /
+   * `.so-textarea--invalid`), so band-vs-own-border measured 1.00 in 6/6 palettes — the A′-F1
+   * failure shape the ruling rejected. It now reuses the derived `--so-color-focus-on-accent`
+   * (this round ships no third band-colour token). The token NAME is read out of `styles.css`, so
+   * rewriting the declaration back to danger turns this gate red instead of only the pixel leg.
+   * Bars mirror the accent-band test on purpose: a 2:1 chromatic step against both neighbours the
+   * band actually touches (its own danger border, its own input fill at both gradient ends) and the
+   * AA 3:1 against `--so-color-bg-page`. Measured minima across the five real palettes:
+   * border 2.10, fill 2.05, page 3.39.
+   */
+  it('keeps the invalid-state focus band off its own danger border and off its own fill', () => {
+    const BAND_ON_NEIGHBOUR = 2;
+    const css = stylesSource();
+    const failures: string[] = [];
+
+    for (const invalid of [
+      '.so-control.so-control--invalid:focus-within',
+      '.so-textarea.so-textarea--invalid:focus-within'
+    ]) {
+      const bandToken = /outline-color:\s*var\((--[\w-]+)\)/.exec(readStyleRule(css, invalid))?.[1];
+      if (!bandToken) {
+        failures.push(`${invalid}: no outline-color token reference found in styles.css`);
+        continue;
+      }
+      if (bandToken === '--so-color-danger') {
+        failures.push(`${invalid}: band token is --so-color-danger, the token its own border uses`);
+        continue;
+      }
+
+      for (const paletteKey of PALETTES) {
+        const palette = PRESET_TOKENS[paletteKey];
+        const band = palette[bandToken];
+        if (band === undefined) {
+          failures.push(`${paletteKey}: ${bandToken} is not a preset token`);
+          continue;
+        }
+        if (band === palette['--so-color-danger']) {
+          failures.push(`${paletteKey}: ${bandToken} equals --so-color-danger (${band})`);
+          continue;
+        }
+        const fillTop = mixColors(parseColor(palette['--so-color-bg-input']), parseColor('#ffffff'), 0.88);
+        const border = contrastRatio(band, palette['--so-color-danger']);
+        const fill = Math.min(
+          contrastRatio(band, palette['--so-color-bg-input']),
+          contrastRatio(band, fillTop)
+        );
+        const page = contrastRatio(band, palette['--so-color-bg-page']);
+        if (border < BAND_ON_NEIGHBOUR) {
+          failures.push(
+            `${paletteKey} ${invalid}: band(${band}) vs own danger border(${palette['--so-color-danger']}) = ${border.toFixed(2)} < ${BAND_ON_NEIGHBOUR}`
+          );
+        }
+        if (fill < BAND_ON_NEIGHBOUR) {
+          failures.push(
+            `${paletteKey} ${invalid}: band(${band}) vs own fill = ${fill.toFixed(2)} < ${BAND_ON_NEIGHBOUR}`
+          );
+        }
+        if (page < AA_NON_TEXT) {
+          failures.push(
+            `${paletteKey} ${invalid}: band(${band}) vs --so-color-bg-page(${palette['--so-color-bg-page']}) = ${page.toFixed(2)} < ${AA_NON_TEXT}`
+          );
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
 });
 
 describe('custom theme coverage', () => {

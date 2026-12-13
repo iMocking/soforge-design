@@ -104,6 +104,7 @@ html[data-so-theme] *::after {
 .so-date-picker__day:focus-visible,
 .so-option:focus-visible,
 .so-dropdown__item:focus-visible,
+.so-dropdown__trigger:focus-visible,
 .so-mobile-nav__item:focus-visible,
 .so-table__sort:focus-visible,
 .so-tabs__panel:focus-visible {
@@ -111,13 +112,13 @@ html[data-so-theme] *::after {
   outline-offset: -2px;
 }
 
-/* 内侧描边压在 2px 边框的位置上，会盖掉 .so-control--invalid 的 danger 边色，故错误态焦点改用 danger 描边。
-   两条路径都写成复合类名 (0,3,0)：`.so-textarea:focus-within`（:525）同为 (0,2,0) 且用 `outline` 简写，
-   靠源码顺序在后取胜把颜色复位成焦点色——A′-F2 实测 6/6 模式读到的都是焦点色而非 danger（数值见 §9.9 表③）。
-   抬特异性后结果与源码顺序无关，注入简写也复现不出旧行为（反向注入见 §9.9）。 */
+/* 带色不用 danger（G-4，与 A′-F1 同类）：静止态它自身 1px 边框就是 `--so-color-danger`，内侧带又压在边框的
+   位置上 ⇒ 带/框比恒等 1.00（六模式实测，判据登记在 GAPS §9.10 G-4），走焦只剩粗细差；改复用既有派生带色
+   `--so-color-focus-on-accent`，错误态继续由 danger 边框 + `aria-invalid` + 文案承载（本轮不新增第三个带色令牌）。
+   两条路径都写成 (0,3,0)：`.so-textarea:focus-within`（:526）同为 (0,2,0) 且用 `outline` 简写，靠源码顺序取胜会把颜色复位。 */
 .so-control.so-control--invalid:focus-within,
 .so-textarea.so-textarea--invalid:focus-within {
-  outline-color: var(--so-color-danger);
+  outline-color: var(--so-color-focus-on-accent);
 }
 
 /* 强调态（自身填充/边框就是强调色）：带色改用 `--so-color-focus-on-accent`，环整条留在盒内

@@ -7,6 +7,7 @@ import {
   SoButton,
   SoCheckboxGroup,
   SoDatePicker,
+  SoDropdown,
   SoField,
   SoInput,
   SoMessageHost,
@@ -153,14 +154,24 @@ describe('component interactions', () => {
     expect(css.match(/var\(--so-focus-ring\)/g) ?? []).toHaveLength(0);
     expect(tokens.match(/^\s*--so-focus-ring:/gm) ?? []).toHaveLength(4);
 
-    // R3) A′-F2：错误态两条路径分别钉住，且赢在特异性而不是源码顺序。
+    // R3) G-4 + A′-F2：错误态两条路径分别钉住，且赢在特异性而不是源码顺序。
     //     竞争者是宿主自身的 `outline` 简写（把 outline-color 复位成焦点色）——旧拼法与它同为
     //     (0,2,0)，靠排在后面取胜；新规则排在宿主规则之前，只有抬到 (0,3,0) 才压得住。
-    for (const [invalid, host] of [
-      ['.so-control.so-control--invalid:focus-within', '.so-control:focus-within'],
-      ['.so-textarea.so-textarea--invalid:focus-within', '.so-textarea:focus-within']
+    //     带色不用 danger（G-4）：错误态静止时自身 1px 边框就是 `--so-color-danger`，同色令牌比恒等 1.00，
+    //     环与边框并成一条线只剩粗细差。这里钉的是「生效的带色令牌名 ≠ 该元素自己的边框令牌名」。
+    for (const [invalid, host, ownBorderRule] of [
+      ['.so-control.so-control--invalid:focus-within', '.so-control:focus-within', '.so-control--invalid {'],
+      ['.so-textarea.so-textarea--invalid:focus-within', '.so-textarea:focus-within', '.so-textarea--invalid {']
     ] as const) {
-      expect(findRule(invalid).body, invalid).toContain('outline-color: var(--so-color-danger);');
+      const body = findRule(invalid).body;
+      expect(body, invalid).toContain('outline-color: var(--so-color-focus-on-accent);');
+      expect(body, invalid).not.toContain('outline-color: var(--so-color-danger)');
+      // 结构性比对：带色令牌名与自身 border 令牌名不同名（比数值比值更抗主题改动）。
+      const bandToken = /outline-color:\s*var\((--[\w-]+)\)/.exec(body)?.[1];
+      const borderToken = /border-color:\s*var\((--[\w-]+)\)/.exec(readStyleRule(css, ownBorderRule))?.[1];
+      expect(bandToken, `${invalid} band token`).toBeTruthy();
+      expect(borderToken, `${ownBorderRule} border token`).toBe('--so-color-danger');
+      expect(bandToken, `${invalid} must not re-use its own border token`).not.toBe(borderToken);
       expect(findRule(host).body, host).toMatch(/outline:\s*2px solid var\(--so-color-focus\)/);
       expect(classWeight(invalid), invalid).toBeGreaterThan(classWeight(host));
     }
@@ -190,7 +201,7 @@ describe('component interactions', () => {
     // 派生令牌与默认焦点色在五个主题块里都不同名不同值（同名同值 = A′-F1 复现）。
     expect(tokens.match(/--so-color-focus-on-accent:/g) ?? []).toHaveLength(5);
 
-    // R5) 载体覆盖面：这 7 个部件此前在 styles.css 里没有任何焦点规则，键盘焦点露出的是画在盒外的
+    // R5) 载体覆盖面：这 8 个部件此前在 styles.css 里没有任何焦点规则，键盘焦点露出的是画在盒外的
     //     UA 环（Chrome 的 computed outline-offset 仍是 0，只看偏移量抓不到）。内侧带补上后，
     //     「盒外不得有高亮环」才在全量探针上成立；从载体组里删掉任意一条，这里变红。
     const carried = rules
@@ -202,12 +213,23 @@ describe('component interactions', () => {
       '.so-date-picker__day',
       '.so-option',
       '.so-dropdown__item',
+      '.so-dropdown__trigger',
       '.so-mobile-nav__item',
       '.so-table__sort',
       '.so-tabs__panel'
     ]) {
       expect(carried, part).toContain(part);
     }
+    // G-6：`SoDropdown` 自带的 `<span role="button">` 触发器过去没有类名 ⇒ 按类名匹配的载体组覆盖不到它。
+    //     这里钉两件事：它确实在共享声明的那一组里，且共享的就是内侧带那两条声明（新写一条规则会漏掉
+    //     `outline-offset` 的正面计数，所以 `offsets` 仍是 12 条）。
+    const triggerRule = findRule('.so-dropdown__trigger:focus-visible');
+    expect(triggerRule.body).toContain('outline: 2px solid var(--so-color-focus);');
+    expect(triggerRule.body).toContain('outline-offset: -2px;');
+    // 共享声明 = 必须在 `.so-button:focus-visible` 那一条组里，而不是另起一条规则。
+    expect(segments(findRule('.so-button:focus-visible').selector)).toContain(
+      '.so-dropdown__trigger:focus-visible'
+    );
 
     // R6) 原生宿主的读数解释（不是恒真断言）：无头探针在 `.so-checkbox__native` / `.so-radio__native`
     //     上会读到 UA 的 `outline-style: auto` 与 1–2px offset，但隐藏由我们自己的规则负责——
@@ -217,6 +239,32 @@ describe('component interactions', () => {
     expect(readStyleRule(css, '.so-radio__native {')).toContain('clip-path: inset(50%);');
     // 内层原生输入不是隐藏节点：由 `outline: 0` 消掉 UA 环，宿主自己画内侧带。
     expect(readStyleRule(css, '.so-control__input,')).toContain('outline: 0;');
+  });
+
+  /**
+   * G-6 的组件侧半边：CSS 里有 `.so-dropdown__trigger:focus-visible` 不代表触发器带着这个类名渲染。
+   * 库自有的那个 `<span role="button">` 只在 children 不是单个有效元素时出现（`SoDropdown.tsx:278`
+   * 那条分支，字符串/多子节点才走到），单元素 children 会被 `cloneElement`（`:274-277`）当作宿主触发器
+   * 透传——按裁决那属于宿主焦点呈现，库不注入 class、不并类名。两半都在这里钉住。
+   */
+  it('puts the focus carrier class on its own dropdown trigger only', () => {
+    const own = render(<SoDropdown items={[{ key: 'a', label: 'A' }]}>触发</SoDropdown>);
+    const trigger = own.container.querySelector('.so-dropdown__trigger');
+    expect(trigger, 'lib-owned trigger span carries no focus-carrier class').not.toBeNull();
+    expect(trigger?.getAttribute('role')).toBe('button');
+    expect(trigger?.getAttribute('tabindex')).toBe('0');
+    own.unmount();
+
+    const host = render(
+      <SoDropdown items={[{ key: 'a', label: 'A' }]}>
+        <button type="button" className="host-trigger">
+          触发
+        </button>
+      </SoDropdown>
+    );
+    const hostTrigger = host.container.querySelector('.host-trigger');
+    expect(hostTrigger).not.toBeNull();
+    expect(hostTrigger?.className, 'childTrigger branch must not merge library classes').toBe('host-trigger');
   });
 
   it('associates field errors with the input', () => {

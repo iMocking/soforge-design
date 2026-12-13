@@ -277,7 +277,12 @@ export function SoDropdown({
     });
   } else if (children !== undefined && children !== null) {
     triggerElement = (
-      <span role="button" tabIndex={isDisabled ? -1 : 0} {...triggerA11yProps}>
+      <span
+        className="so-dropdown__trigger"
+        role="button"
+        tabIndex={isDisabled ? -1 : 0}
+        {...triggerA11yProps}
+      >
         {children}
       </span>
     );

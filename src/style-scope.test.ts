@@ -363,8 +363,11 @@ function selectorCensus(css: string) {
 // §9.9 全内侧二轮再净 +15 段 → 673 / 665：载体组 9→16 段（补 7 个此前只靠 UA 环的部件），
 // 删掉把环推出盒外的 `.so-button:focus-visible, .so-icon-button:focus-visible` 2 段，
 // 新增强调态换色组 10 段。三项限定值仍不变——新组段全是类名/属性选择器，无主题门、无宿主节点。
-const SRC_STYLESHEET_CENSUS = { segments: 673, namespaced: 665, themeGated: 32, hostPainting: 9, leaks: 0 };
-const DIST_STYLESHEET_CENSUS = { segments: 673, namespaced: 665, themeGated: 32, hostPainting: 9, leaks: 0 };
+// §9.10 B 桶 G-6 再 +1 段 → 674 / 666：载体组 16→17 段，补的是 `SoDropdown` 自带触发器
+// `.so-dropdown__trigger:focus-visible`（该类名此前在 styles.css 里 0 命中，组件侧同轮落地）。
+// themeGated / hostPainting / leaks 三项不变——新段是类名选择器，无主题门、不触宿主节点。
+const SRC_STYLESHEET_CENSUS = { segments: 674, namespaced: 666, themeGated: 32, hostPainting: 9, leaks: 0 };
+const DIST_STYLESHEET_CENSUS = { segments: 674, namespaced: 666, themeGated: 32, hostPainting: 9, leaks: 0 };
 
 function readSource(rel: string): string | undefined {
   const abs = resolve(process.cwd(), rel);
@@ -497,7 +500,7 @@ describe('host selector isolation (P0-2)', () => {
   it('counts the leak it is meant to catch (sensitivity guard, no line-start anchor)', () => {
     // Verbatim shape of src/styles/styles.css:3345 before the fix — indented inside an
     // @media block, which is exactly what `grep -c '^:root'` reported as 0. The same
-    // @media block now starts at `src/styles/styles.css:3444` (measured after GAPS §9.9).
+    // @media block now starts at `src/styles/styles.css:3445` (measured after GAPS §9.10).
     const leaky = [
       '@media (pointer: coarse), (max-width: 640px) {',
       '  :root,',
@@ -527,12 +530,12 @@ describe('host selector isolation (P0-2)', () => {
       const { targets, leaks } = hostTargets(css);
 
       // Nine, derived from the source rather than tuned to a green run: the theme root (line
-      // 10), the two body rules (20 and the @media one at 3445), the border-box trio (29),
-      // the two :where form-control resets (35, 39) and the popconfirm icon (3363). Every
-      // one carries a positive gate; nothing else in the 3,598-line file paints a host node.
+      // 10), the two body rules (20 and the @media one at 3446), the border-box trio (29),
+      // the two :where form-control resets (35, 39) and the popconfirm icon (3364). Every
+      // one carries a positive gate; nothing else in the 3,599-line file paints a host node.
       // Numbers re-read on 2026-12-12 after the @layer wrap inserted 14 lines ahead of them,
-      // on 2026-12-13 after the focus round's +13/+9/+10 offsets (GAPS §9.8), and again after
-      // the all-inner round's +25 lines (GAPS §9.9).
+      // on 2026-12-13 after the focus round's +13/+9/+10 offsets (GAPS §9.8), after the
+      // all-inner round's +25 lines (GAPS §9.9), and after G-6's +1 selector line (§9.10).
       expect(leaks.map((t) => describeTarget(source, t)), `${source} unscoped leaks`).toEqual([]);
       expect(targets.length, `${source} host-painting segments`).toBe(9);
       expect(targets.map(signature).sort(), source).toEqual([...STYLESHEET_BASELINE].sort());
