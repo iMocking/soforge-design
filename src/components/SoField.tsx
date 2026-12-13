@@ -1,8 +1,9 @@
 import { cloneElement, isValidElement, useId } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 
-export interface SoFieldProps extends HTMLAttributes<HTMLDivElement> {
+export interface SoFieldProps extends HTMLAttributes<HTMLDivElement>,
+  SoRootRefProps<HTMLDivElement> {
   label: ReactNode;
   labelEn?: ReactNode;
   hint?: ReactNode;
@@ -38,6 +39,7 @@ export function SoField({
   forId,
   className,
   children,
+  rootRef,
   ...rest
 }: SoFieldProps) {
   const generatedId = useId();
@@ -69,6 +71,7 @@ export function SoField({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx('so-field', wide && 'so-field--wide', showError && 'so-field--error', className)}
     >

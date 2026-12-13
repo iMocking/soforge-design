@@ -22,14 +22,20 @@
 #
 # That run exercised `npm ci` and BOTH matrix rows, so those two claims are no longer unverified.
 # Every command below was additionally run by hand on THIS machine (Node v24.21.0, which the runner
-# is not), so the local chain is corroboration rather than the gate:
+# is not), so the local chain is corroboration rather than the gate. Re-run 2026-12-12 at the end of
+# 批次三 — the previous list quoted the 0.2.1-era reading (22 files / 217 tests, 5 gates):
 #
 #   npm run typecheck        clean
-#   npm test                 22 files / 217 tests passed
-#   npm run build            vite + tsc declaration emit succeeded
-#   npm run pack:check -- --skip-registry   passed (see the flag note below)
+#   npm run typecheck:playground   clean
+#   npm test                 32 files / 403 tests passed
+#   npm run build            vite + tsc declaration emit succeeded (51 dist JS modules)
+#   npm run bundle:check     passed (SoButton-only 1,141 B / 1,837 B, 39/39 subpaths)
+#   npm run pack:check -- --skip-registry   passed with ALLOW_DIRTY=1 (see the flag note below)
 #   npm run verify:peer      verdict PASS (React 18.2 types)
 #   npm run gen:tokens       regenerated src/preset-tokens.ts byte-identical
+#
+# Steps this workflow does NOT run: `bundle:check` is a step here and in `prepublishOnly`, so both
+# release paths now cover it; the matrix Node versions are still only proven on a runner (see below).
 #
 # STILL unclaimed:
 #   * Node 18 / 22 locally. Only Node v24.21.0 is installed in this checkout, so the two matrix
@@ -43,12 +49,25 @@
 #     in `playground/src/main.tsx:125` makes `npm run typecheck:playground` exit 2 with
 #     `main.tsx(68,15) TS6196` and `main.tsx(276,19) TS2322`, while `npm run typecheck` stays at rc=0.
 #     A green run for this file's content is still ahead of us; do not cite 48884145483 for this step.
+#   * the `Tree-shaking budget` step (批次三 G0-6): added after run 48884145483 too, so NO run has
+#     executed it — same status as the playground row above, and the 13-step list quoted there does not
+#     contain it. Proven locally only: `npm run bundle:check` exits 0 here (SoButton-only 1,141 B via
+#     esbuild / 1,837 B via vite+rollup against a 12,000 B budget, 39/39 `./components/*` subpaths
+#     resolved by Node's own exports resolver). The injected-red proof is D:/tmp/gate-red-batch3.txt
+#     (four legs: `sideEffects` back to `true`, a top-level token-table import in `src/utils.ts`, one
+#     deleted `./components/*` export, and a padded `dist/index.js` past the 10% barrel ratio); the gap
+#     entry it closes is docs/API-ERGONOMICS-GAPS.md §3 G0-6. 更正 2026-12-12: this block first named
+#     "§9 (G0-6)" and said the audit doc held the red evidence — the doc has §0–§8 + 附录 A only, and the
+#     evidence lives in D:/tmp per the batch's evidence rule; the gate's own message carried the same
+#     wrong pointer and now reads §3 G0-6.
 #   * package.json's `prepublishOnly` is not a CI step at all — this workflow calls every script as its
-#     own step, so the `&&` chain only ever executes on `npm publish`. Its accurate state: `git show
-#     HEAD:package.json` already carries four legs (`npm run typecheck && npm test && npm run build &&
-#     npm run pack:check`); the 0.2.1 batch INSERTED `npm run typecheck:playground` as the second one,
-#     it did not author the chain. The five-leg string has been executed by nothing yet (no publish from
-#     this batch); what was proven locally is the short-circuit — with the playground gate red, the
+#     own step, so the `&&` chain only ever executes on `npm publish`. Its accurate state, re-read on
+#     2026-12-12 (更正: the sentence before this one quoted `git show HEAD:package.json` as carrying four
+#     legs; HEAD is now 3d4737d and already carries the five-leg chain with `typecheck:playground`):
+#     HEAD = `typecheck && typecheck:playground && test && build && pack:check`, and 批次三 INSERTS
+#     `npm run bundle:check` between `build` and `pack:check`, making six legs. The six-leg string has
+#     been executed by nothing yet (no publish from this batch); each leg has been run by hand on THIS
+#     machine, and what was proven as a chain is the short-circuit — with the playground gate red, the
 #     combined command stops there and never reaches `npm test` (docs/RELEASE-GAPS.md §13.3).
 # ---------------------------------------------------------------------------
 
@@ -118,6 +137,14 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # 批次三 G0-6. Bundles a SoButton-only import out of a sandbox `node_modules/soforge-design`
+      # copy of `dist/` and asserts the minified payload plus the reachability of every
+      # `./components/*` subpath. Runs after Build because it reads `dist/` and fails outright when
+      # the build is missing; kept separate from `pack:check` because it pays for two bundlers
+      # (esbuild + vite/rollup), which the cheap structural gate above must not inherit.
+      - name: Tree-shaking budget
+        run: npm run bundle:check
 
       # --skip-registry decouples this gate from the version question: check-package.mjs:217 throws
       # "… already exists on the registry (<version>) — bump the version" whenever the manifest version

@@ -1,0 +1,876 @@
+# soforge-design 通用性 / 易用性差距审计（对比主流 React UI 框架）
+
+> 审计对象：`soforge-design`（工作区 `D:/code/github/soforge-design`，分支 `main`，HEAD `3d4737d`，`package.json` version `0.2.1`）
+> 审计日期：2026-12-12 · 性质：只读取证 + 仓库外消费侧盲测 · 本文是本轮唯一新增文件
+> 口径：一切「现状」数字均为当场复算，复算命令见 §0；对标 API 凡引用处标注来源，未能核实的显式标注「未核实」
+
+## 目录
+
+- [§0 口径与复算表](#0-口径与复算表)
+- [§1 一页结论](#1-一页结论)
+- [§2 逐维度对比](#2-逐维度对比)
+- [§3 差距清单（G0-* / G1-* / G2-*）](#3-差距清单)
+- [§4 对 docs/RELEASE-GAPS.md 的复核表](#4-对-docsrelease-gapsmd-的复核表)
+- [§5 三条定位路线](#5-三条定位路线)
+- [§6 分期路线图](#6-分期路线图)
+- [§7 不做清单](#7-不做清单)
+- [§8 未核实与取证缺口登记](#8-未核实与取证缺口登记)
+- [附录 A 复算脚本与探针清单](#附录-a-复算脚本与探针清单)
+
+## §0 口径与复算表
+
+### 0.1 基线状态
+
+| 项 | 值 | 复算命令 |
+| --- | --- | --- |
+| 分支 / HEAD | `main` / `3d4737d` | `git rev-parse --short HEAD` |
+| 工作区 | 干净（本轮开始前与结束后各查一次） | `git status --short --untracked-files=all` |
+| `package.json` version | `0.2.1` | `node -p "require('./package.json').version"` |
+| npm 实际 `latest` | `0.2.0`（0.2.1 尚未发布） | `curl -s https://registry.npmjs.org/soforge-design` 读 `dist-tags.latest` |
+| 本轮改动面 | 仅新增本文件 | `git status --short` |
+
+因为 0.2.1 未发布，消费侧盲测一律针对**本地 `npm pack` 产物**（即 `dist/index.d.ts` + `dist/index.js` + `package.json` 的 `exports`），这与真实发布后消费者拿到的东西同构。
+
+### 0.2 规模与出口
+
+| 指标 | 实测 | 复算命令 |
+| --- | --- | --- |
+| 组件源文件 | 39 | `ls src/components/*.tsx \| wc -l` |
+| 从 `./components/*` 再导出的符号 | 43 | `grep -c "from './components/" src/index.ts` 后按逗号计数（脚本见附录 A） |
+| 其中 `So*` 运行时值 | **40** | `node /d/tmp/exports.mjs`（见附录 A） |
+| 非 `So*` 运行时值 | 19（`ThemeProvider` `useTheme` `createTheme` `getPresetVars` `resolveThemeVars` `PRESET_THEMES` `contrastRatio` `isColor` `mixColors` `parseColor` `readableTextColor` `LocaleProvider` `defineLocale` `formatString` `useLocale` `zhCN` `MessageProvider` `message` `useMessage`） | 同上 |
+| `src/index.ts` export 语句块 | 87（值块 43 / 类型块 44） | 同上 |
+| 运行时值名总数 | 59 | 同上 |
+| 公开类型名总数 | 120 | 同上 |
+| 声明为 `export` 但未被 `index.ts` 再导出的类型 | **0**（120 = 120） | `node /d/tmp/type-export-audit.mjs` |
+| `src/styles/styles.css` | 3,497 行 | `wc -l src/styles/styles.css` |
+| `src/styles/tokens.css` | 205 行 | `wc -l src/styles/tokens.css` |
+| 非测试 TS/TSX | 8,354 行 | `find src -name "*.ts" -o -name "*.tsx" \| grep -v test \| xargs wc -l \| tail -1` |
+| 测试代码 | 4,099 行 | `find src -name "*.test.*" \| xargs wc -l \| tail -1` |
+| 测试文件 / 用例 / suite | **22 / 217 / 98** | 见 0.4 的陷阱说明 |
+
+### 0.3 产物与体积
+
+`dist/index.js` 205,420 B（gzip 39,757）· `dist/index.js.map` 394,853 B（占解包 49.4%）· `dist/styles.css` 69,630 B（gzip 10,509）· `dist/tokens.css` 8,671 B。
+`npm pack` 口径：tarball **173.6 kB**，解包 **799,333 B**，**55** 个条目。
+
+```bash
+# 体积（仓库内只读）
+ls -l dist/index.js dist/index.js.map dist/styles.css dist/tokens.css
+node -e "const z=require('zlib'),f=require('fs');for(const p of ['dist/index.js','dist/styles.css']){const b=f.readFileSync(p);console.log(p,b.length,z.gzipSync(b,{level:9}).length)}"
+# 打包口径（必须从仓库根跑，否则 npm 不打印统计；不写仓库）
+npm pack --pack-destination /d/tmp
+```
+
+**tree-shaking 实测（同一探针分别用两种 bundler、两个入口）**
+
+| 入口 | 从源码 `src/index.ts` | 从发布产物 `dist/index.js`（esbuild） | 从发布产物（vite/rollup） |
+| --- | --- | --- | --- |
+| 只要 `SoButton` | 826 B | 56,581 B | 90,126 B |
+| 只要 `SoAlert` | 5,727 B | 58,063 B | 92,802 B |
+| 全量 `import *` | — | 141,362 B | 216,435 B |
+
+三者均为 minify 后的 JS 字节数（不含 CSS，CSS 恒为整份 69,630 B）。机制解释与结论见 G0-6。
+注：上一轮曾出现「单组件 gzip 前 26,610 B / 全量 101,381 B」的说法，本轮用上述三种方法均未复现该对数字，**以本表为准**（见 §8）。
+
+### 0.4 计数陷阱（本轮自我更正，写盘前复算的结果）
+
+1. **测试文件数 ≠ 98**。`/d/tmp/vitest.json` 的 `numTotalTestSuites=98` 把 `describe` 也算进去了；`numTotalTests=217`、`testResults.length=22`。朴素 `grep -c "it(\|test("` 求和只有 198，因为漏掉了 `it.each` 展开。**口径：22 文件 / 217 用例 / 98 suite。**
+2. **不可达 CSS 类不是 77，而是 0**。第一次脚本用 `tsx.includes('so-tag--danger')` 匹配字面量，漏掉了 `` `so-tag--${tone}` `` 这类模板拼接（`src/components/SoTag.tsx:65`、`SoAvatar.tsx:94`、`SoResult.tsx:74`）。改成「字面量或 `${base}--${` 模板」后：**349 个 `.so-*` 类名，组件侧不可达 0 个**。命令：`node /d/tmp/css-orphans2.mjs`。
+3. **死 token 是 1 个，不是 4 个**。朴素匹配 `var(--x)` 会漏掉带 fallback 的 `gap: var(--so-space-gap, 8px)`（`src/styles/styles.css:2324`）。用宽松 needle `var(--x` 复算：**tokens.css `:root` 声明 51 个 `--so-*`，零消费者 1 个 = `--so-color-on-secondary`**；`--so-color-secondary` 的消费者只有 `playground/src/playground.css`（1 处）。命令：`node /d/tmp/token-audit2.mjs`。
+4. **`grep scrollIntoView` 的 0 与 7 之争**：0 来自把 `--include=*.tsx` 写成不含 `src/` 前缀的错误路径，7 是正确扫描（非测试文件）。机制确实存在，产物层再证一次：`grep -rn "scrollIntoView" src --include=*.tsx \| grep -v test \| wc -l` = 7。
+5. **`!important` 是 5 处，不是 3 处**：`styles.css:2373,2374,2417`（padding 覆盖）+ `3494,3495`（在 `@media (prefers-reduced-motion: reduce)` 块内，属合理的强制降级）。
+6. `node -e` 里的 `'/d/tmp/x.json'` 会被解析成 `D:\d\tmp\x.json` → ENOENT；Windows 下脚本一律写绝对 `D:/tmp/...` 或改用 `.mjs` 文件。
+
+### 0.5 一致性与「机制在不在」的产物层计数
+
+| 断言 | 实测 | 复算命令 |
+| --- | --- | --- |
+| `forwardRef` 组件数 | **8**（SoButton SoCheckbox SoDatePicker SoInput SoRadio SoSelect SoSwitch SoTextarea）→ 40 个组件里 **32 个拿不到 ref** | `grep -rc "= forwardRef" src/components/*.tsx \| grep -v ":0"` |
+| 组件内联 `style={{` | 8 处 / 3 文件（SoSelect SoDatePicker SoTooltip） | `grep -rn "style={{" src/components/*.tsx \| grep -v test` |
+| 浮层挂载点可配置 | **0**：`container` / `getPopupContainer` / `mountNode` / `portalContainer` 在 `src/**` 全零命中 | `grep -rn "getPopupContainer\|container?:\|mountNode\|portalContainer" src/*.ts src/*.tsx src/components/*.tsx` |
+| `@deprecated` 标记 | **0**（src + dist 全仓） | `grep -rn "@deprecated" src dist --include=*.ts --include=*.tsx` |
+| `'use client'` | **0**（src / dist / README） | `grep -rn "use client" src dist README.md \| wc -l` |
+| 模块顶层 `window`/`document` 取值 | **0**（SSR 安全性靠 `typeof` 守卫） | 见附录 A 的 `ssr-probe` 片段 |
+| 组件里的非注释中文字面量 | **0**（6 处命中全在 JSDoc 注释里） | `node /d/tmp/i18n-hard2.mjs` |
+| 静态 `aria-label="..."` 字面量 | **0**（可访问名称一律走 `strings.*` 或 props） | `grep -rn 'aria-label="' src/components/*.tsx \| grep -v test` |
+| `SoLocaleStrings` 键数 | 63（`defineLocale` 以 `zhCN` 为 merge base） | `grep -n -A2 "interface SoLocaleStrings" src/locale.tsx` + 计数脚本 |
+| `@layer` / `:where` / `@supports` | 0 / 2 / 0 | `grep -c "@layer\|:where(\|@supports" src/styles/*.css` |
+| `color-mix()` | 56（styles.css 39 + tokens.css 17） | `grep -c "color-mix" src/styles/*.css` |
+| 打包入口 | 4 条：`.`、`./styles.css`、`./tokens.css`、`./package.json` | 读 `package.json` 的 `exports` |
+| 组件级 deep import | 被拒：`ERR_PACKAGE_PATH_NOT_EXPORTED`（原文见 §3 G0-6） | `node --input-type=module -e "await import('soforge-design/dist/components/SoButton.js')"`（在 `D:/tmp/sforge-consumer`） |
+| 消费文档面 | README 298 行 / 19 标题 / 38 表行；`docs/` 仅 3 文件（RELEASE-GAPS、RENAME-SO-PLAN、test-report）；CHANGELOG 633 行；无 CONTRIBUTING；2 个 tag | `wc -l README.md CHANGELOG.md`、`ls docs/`、`git tag \| wc -l` |
+| 类型即文档 | `.d.ts` 接口成员 507，带 JSDoc 35 → **6.9%** | 附录 A 的 `jsdoc-ratio` 片段 |
+
+## §1 一页结论
+
+### 1.1 它现在是什么
+
+一个**皮肤优先**的 React 组件库：40 个 `So*` 组件、3 套预设主题（ironcore / nexus / daylight）× 明暗双模、51 个 `--so-*` token、纯手写 CSS（3,497 行）、零 UI 依赖（只有 `@floating-ui/react` 定位与 `lucide-react` 图标）。工程质量显著高于同类新项目：217 个测试、`prepublishOnly` 五段闸门、React 18/19 双口径类型验证（`scripts/verify-peer.mjs`）、CI 矩阵、Keep-a-Changelog、以及一份把命名规则锁进测试的 `src/naming-vocabulary.test.tsx`。
+
+**它的短板不在「不够好」，而在「不够通用」和「不好接」。** 前者的天花板是覆盖面与产物形态，后者集中在表单库、ref、样式注入口、浮层容器四件事。
+
+### 1.2 通用性 Top 3 差距
+
+| 编号 | 一句话 | 为什么算最大 |
+| --- | --- | --- |
+| **G0-5** | 没有表单编排层（`SoField` 是纯视觉壳），且 InputNumber / Upload / Tree / TreeSelect / Cascader / AutoComplete / Notification / 命令式 `Modal.confirm` 一律缺失 | 后台类产品从第一屏就会撞上；`import { SoForm }` 是 `TS2305`，见 §3 探针原文 |
+| **G0-6** | 单 chunk 产物 + `exports` 无组件子路径，按需引入不可行；只用一个组件也要背上 56–93 KB JS 与整份 69.6 KB CSS | 与「小而美」的自我定位直接冲突，且这是打包配置能解决的、发布后无法追溯修复的形态问题 |
+| **G1-6 + G1-9** | i18n 只发 `zhCN`、日期显示格式与周起始日硬编码；且 0 个 `'use client'`、无 `require` / `react-server` 条件 | 决定它能否走出中文场景与 Vite-only 工具链；Next App Router 用户要在下游自己包一层 |
+
+### 1.3 易用性 Top 3 差距
+
+| 编号 | 一句话 | 证据形态 |
+| --- | --- | --- |
+| **G0-1** | react-hook-form 的 `{...register('x')}` 在这套 API 上**编译不过**（`onChange` 形状冲突 / 必填 props 缺失 / `min` 类型撞车），`zod` schema 也无法推导 | 9 条 TS 报错原文，见 §3 G0-1 |
+| **G0-2 + G0-3 + G0-4** | 32/40 组件拿不到 ref；`classNames` / `styles` / `vars` / `unstyled` 四种主流定制入口一个都没有；浮层写死 `document.body`，`getContainer` / `lockScroll` / `zIndex` 全部 TS 报错 | 4 个探针文件共 38 条报错，见 §3 |
+
+### 1.4 一句话判定
+
+**不建议**用「补组件到 AntD 数量级」作为 1.0 目标；**建议**把 1.0 定义为「主流工程栈（RHF + zod + Tailwind + Next + 图标库可替换）能无障碍消费这套三主题皮肤」，即先修 G0-1…G0-4、G0-6 这五条**发布即冻结**的接口形态，再谈覆盖面。
+
+理由：G0-1…G0-4、G0-6 全都是**破坏性修复**（改 props 语义、改产物形态），越晚做代价越高；而组件缺口（G1-1 类）是纯增量，任何时候补上都不影响已有调用方。
+
+## §2 逐维度对比
+
+约定：差距等级 **S**＝缺了就阻断采用；**A**＝主流都有、我们没有，会持续产生摩擦；**B**＝有代偿路径；**C**＝已知限制、可接受。
+对标写法只列**具名 API**，来源见每条末尾；未逐条联网核实的以「未核实」标注（见 §8）。
+
+### 2.1 组件覆盖面
+
+**现状.** 39 个组件文件 / 40 个导出组件，分布偏「展示 + 基础控件」：表单控件 10（Button Input Textarea Select Checkbox CheckboxGroup Radio RadioGroup Switch DatePicker Field）、导航 5（Tabs Steps Menu Dropdown MobileNav Breadcrumb）、反馈 7（Modal Drawer MessageHost Alert Progress Spin Skeleton）、数据展示 10（Table Tag Card Descriptions Timeline Collapse Avatar Badge Empty Result）、布局 2（Space Divider）、其它 6（Segmented Popconfirm Tooltip …）。
+
+**覆盖矩阵**（对照主流全家桶的 checklist；判定按「一个中等复杂后台/站点是否会因此放弃选型」）
+
+| 能力 | soforge | 判定 | 若缺，代偿成本 |
+| --- | --- | --- | --- |
+| Form 容器 / 校验编排 / 字段状态 | **缺**（只有 `SoField` 视觉壳） | **阻断** | 必须引入 RHF/formik，且引入后 G0-1 立刻显形 |
+| InputNumber（步进、精度、千分位） | 缺 | **阻断**（数据录入场景） | 自写：校验 + 格式化 + 键盘上下键，≈1 人日/特性 |
+| Upload（拖拽、进度、预览、粘贴） | 缺 | **阻断** | 自写或引 `react-dropzone`，与主题层无关联，皮肤难统一 |
+| Tree / TreeSelect / Cascader | 缺 | **阻断**（层级数据） | 外部库通常自带样式，主题割裂 |
+| AutoComplete | 缺（`SoSelect search` 只是本地过滤） | **阻断**（异步搜索） | 需自管 debounce/loading/blur-cancel |
+| Notification（角落卡片 + 堆叠 + 可操作） | 缺（只有顶部 `message` 条） | **阻断** | `SoMessageHost` 无 title/description/action/停留悬停语义 |
+| 命令式 `Modal.confirm()` / `notification.open()` | 缺（`message` 有模块级单例，Modal 无） | **阻断** | 需自建 holder + context 注入 |
+| TimePicker / Calendar / ColorPicker / Transfer / Mentions | 缺 | 高摩擦，可用外部替代 | 各自 2–5 人日，或引第三方再套皮 |
+| Layout / Grid / Flex 栅格 | 缺（只有 `SoSpace`） | 高摩擦 | Tailwind/自写栅格即可，且多数团队本就不接受库内栅格 |
+| Anchor / Affix / BackTop / FloatButton / Splitter | 缺 | 中摩擦 | `position: sticky` + 少量 JS 可代偿 |
+| Image（预览、懒载、fallback 组） | 缺 | 中摩擦 | 引 `yet-another-react-lightbox` 等 |
+| Carousel / Statistic / Watermark / QRCode / Rate | 缺 | 低摩擦（多为落地页/仪表盘特化） | 外部库成熟 |
+| 虚拟滚动（Table/List 内置） | 缺 | 中摩擦（>1k 行） | `@tanstack/react-virtual` 需要组件暴露滚动容器 → 与 G0-4 耦合 |
+| Popover（通用气泡） | 缺（只有 Tooltip/Dropdown/Popconfirm） | 中摩擦 | `SoDropdown` 要求 `items[]`，塞不了任意内容 |
+| 表格进阶：列过滤 / 固定列 / 可选列 / 行内编辑 / 汇总行 | 缺（仅 sortable + rowSelection + expandable） | 中摩擦 | 后台常用，需自写 |
+| Typography / Descriptions / Timeline / Steps / Result / Breadcrumb | **有** | 达标 | — |
+| Pagination / Segmented / Collapse / Skeleton / Empty / Spin | **有** | 达标 | — |
+
+**主流做法.** AntD 5 官网组件导航即上述 checklist 的母集（`Form` `Input` `InputNumber` `Select` `Cascader` `TreeSelect` `Transfer` `Upload` `DatePicker` `TimePicker` `Calendar` `ColorPicker` `Layout` `Grid` `Flex` `Splitter` `Anchor` `Affix` `Image` `Carousel` `Statistic` `Mentions` `Watermark` `QRCode` `FloatButton` `Tour` `Notification`，且 `ConfigProvider` 提供 `virtual` 开关）——本轮已从 ConfigProvider 文档页确认该清单可见。Mantine 7 提供 `Form`/`Dates`（无 Tree/Transfer）；Radix/React Aria 走「无头件数少但每件事有正确姿势」路线。
+
+**差距.** 不是「少 20 个组件」这么简单，而是**缺的恰好是表单编排和数据录入这一整块**，而这块与 §2.3（表单摩擦）互为因果：没有 Form 层，G0-1 的痛只能由每个业务自己消化。
+
+**建议.** ①先补 `SoForm` 语义层（可以是 Provider + `SoFormField`，不一定要自带校验引擎）；②按「阻断」列 7 项排优先级，其中 `InputNumber` 与 `AutoComplete` 可复用现有 `SoInput`/`SoSelect` 内部件（`so-control__input`、`so-option`）低成本长出；③`Tree/Cascader/Upload/Transfer` 明确写进 §7「不做或用外部替代」，避免无休止对齐全家桶。
+
+### 2.2 API 一致性
+
+**现状.**
+
+| 轴 | 实际词汇 | 出处 |
+| --- | --- | --- |
+| 受控值 | `value`/`defaultValue`/`onValueChange`+`onChange` 别名（Input Textarea Select Segmented Tabs CheckboxGroup RadioGroup MobileNav）；`checked`/`defaultChecked`/`onCheckedChange`（Checkbox Radio Switch）；`open`/`defaultOpen`/`onOpenChange`（Modal Drawer Dropdown Popconfirm Tooltip Select DatePicker）；`activeKey`/`defaultActiveKey`（Collapse）；`selectedKey`/`defaultSelectedKey`（Menu）；`visible`/`defaultVisible`（Tag）；`currentPage`/`defaultPage` + `pageSize`/`defaultPageSize`（Pagination）；仅 `current`（Steps，只读展示） | `dist/components/*.d.ts` 全量扫描 |
+| 尺寸 | 统一 `'small' \| 'default' \| 'large'`；扩展：`SoAvatarSize`/`SoSpace.size` 接受 `number`，`SoModalSize` 多 `'fullscreen'` | `SoButton.tsx:6`、`SoAvatar.tsx:12`、`SoSpace.tsx:8`、`SoModal.tsx:9` |
+| 色调 | `SoSemanticTone = 'default'\|'primary'\|'success'\|'warning'\|'danger'\|'info'`（`src/utils.ts:10`）；但 `SoAlertType = 'info'\|'success'\|'warning'\|'error'`（`SoAlert.tsx:7`）用 `error` 而非 `danger` | 同上 |
+| 错误态 | `error?: string`（Input:23 / Textarea:22）vs `error?: ReactNode`（Field / Select / DatePicker）+ 另有 `invalid?: boolean` | grep `error?:` |
+| 轴向 | `direction`（SoSpace.tsx:7、SoRadio.tsx:39）、`orientation`（SoCheckboxGroup.tsx:26）、`mode`（SoMenu `SoMenuMode`）三种拼写表达同一概念；`SoDivider.tsx:7` 的 `orientation` 却是 `'left'\|'center'\|'right'`（同名异义） | 同上 |
+| 列表项字段 | `label`（8 个：SelectOption MenuItem DropdownItem SegmentedOption RadioOption Checkbox(Group)Option DescriptionItem TimelineItem）vs `title`（4 个：TabItem StepItem BreadcrumbItem CollapseItem），`SoTimelineItem` 同时有 `title` 与 `label` | `node /d/tmp/item-label.mjs` |
+| className 合并 | `cx()` 是 `values.filter(Boolean).join(' ')`（`src/utils.ts:12`）——无冲突消解，同名工具类谁在后面谁赢 | 同上 |
+| 透传 | 三档：`extends Omit<HTMLAttributes…>`（多数）、`extends Omit<InputHTMLAttributes…>`（Input/Textarea）、**`extends Pick<AriaAttributes, 3 键>`（SoSelect.tsx:45-49，闭合）** | 同上 |
+| ref | 8 个组件 forwardRef，其余 32 个 TS 直接拒绝 | §0.5 |
+| 组合形态 | 一律「props 配置 + `items[]` 数据驱动」；无 compound parts、无 `asChild`/`component` 多态、无 slot | §3 G0-3 探针 |
+
+**主流做法.** Radix 用 compound（`Tabs.Root/List/Trigger/Content`）+ `asChild` + 统一 `value/defaultValue/onValueChange` + `data-state`（本轮从 Radix Tabs 文档核实）。Mantine 用 `styles={}` / `classNames={}` / `unstyled` 的统一覆盖面（本轮核实 Styles API 页含 `classNames` `styles` `vars` `attributes` 与静态 `.mantine-*` 类名、`theme.components` + `Button.extend()`）。AntD 用 `ConfigProvider` 做全局默认（`componentSize: 'small'|'middle'|'large'`、`componentDisabled`、`direction`、`prefixCls`、`getPopupContainer`、`renderEmpty`、`variant`、`virtual`——本轮核实），并用 `Form.Item name/rules` 收敛表单词汇。shadcn 用 cva 的 `variant`/`size` 词表（本轮核实 Button 页：`variant` = default/outline/ghost/destructive/secondary/link，`size` = default/xs/sm/lg/icon/icon-*）。
+
+**差距（等级 A）.** soforge 的**别名下放策略是对的**（`onChange` 与 `onValueChange` 双写，README「Value callbacks」一节明确表格），真正的问题有三处：(a) 同一概念的受控名不统一（`currentPage`/`activeKey`/`selectedKey`/`visible` 四套）；(b) 同名字段跨组件语义漂移（`orientation` 在 Divider 里是文字对齐，`mode` 在 Menu 里是轴向，而 Tooltip 的 `placement` 直接泄漏 `@floating-ui` 类型）；(c) 没有任何全局默认层（无 ConfigProvider 等价物），size/disabled/图标/挂载点都只能逐实例传。
+
+**建议.** ①受控名统一为 `value/defaultValue/onValueChange` + 旧名做 `@deprecated` 别名（见 G1-4、G1-11）；②`SoSemanticTone` 吃掉 `SoAlertType`（`type` 保留为 `tone` 别名）；③列表项统一 `label`（`title` 留作 alias）；④新增 `SoConfigProvider`（承载 `componentSize`/`componentDisabled`/`getPopupContainer`/`iconRegistry`/`locale`），把 ThemeProvider 与 LocaleProvider 合并进去——这是唯一能同时补齐 §2.2/§2.4/§2.5 三块差距的杠杆。
+
+### 2.3 表单集成摩擦
+
+**现状.** 无 Form 容器；`SoField`（`src/components/SoField.tsx:44,64-67`）只 `cloneElement` 注入 `id`/`aria-describedby`/`aria-invalid`，要求 children 是**单个元素**，不持有 `name`、不注入值、不参与校验；`SoFieldProps` 里还有 `labelEn`（把「英文」写进 props 名，见 §2.5）。控件侧 `onChange` 一律是**值语义**（`(value: string) => void`），而非事件语义。Select/DatePicker 有隐藏 `<input type="hidden" name=…>`（`SoSelect.tsx:437-441`、`SoDatePicker.tsx:531-535`），所以**原生 `<form>` + FormData 提交可用**，但受控链路全靠下游。
+
+**主流做法.** AntD `Form` + `Form.Item name/rules/trigger/valuePropName`，配合 `useForm()` 与任何 validator（README 直接给出 `zodResolver` 通路）。Mantine 走 `useForm({ validate: zodResolverDiscord(obj), initialValues })` + `form.getInputProps('x')`。RHF 官方契约是 `{...register('x')}`（返回 `name/onChange/onBlur/ref`）或 `<Controller render={({field})=>…}>`，其中 `field.ref` 用于聚焦、`field.onBlur` 用于 touched。
+
+**差距（等级 S）.** 三条独立断裂，均有 TS 原文（§3 G0-1）：
+1. **`onChange` 形状冲突**：RHF 的 `ChangeHandler` 与 `(value: string) => void` 互不兼容 → `<SoInput {...register('name')} />` 直接 TS2322。
+2. **必填 props 挡住 spread**：`{...field}` 展开到 `SoSelect`/`SoSwitch` 报 TS2741（缺 `options`/`label`）——即 `Controller` 的通用包装写法也走不通，除非手动传 `options`。
+3. **`ref`/`onBlur` 被静默丢弃**：闭合接口（`Pick<AriaAttributes,…>`）之外，Open 接口虽有 `...rest` 落到 DOM，但 `SoSelect`/`SoDatePicker` 根本没有 `onBlur` 出口 → touched 态永远点不亮，且 TS **不会**报错（因为 `onBlur` 名字合法，只是没绑到真实失焦时机）。这条比编译失败更危险。
+4. `SoDatePicker.value: number | null`（epoch ms），zod `z.coerce.date()` / 字符串日期字段都要手写 transform。
+
+**建议.** ①受控值回调保留现名，同时让**事件签名共存**（`onChange` 接受 `(value: string) => void | ((e: ChangeEvent) => void)` 的成本太高，更稳的做法是新增 `onInput?: (value: string) => void` 或让 `SoField` 支持 `name` 并提供 `useSoField()` 适配器：`const { onChange, onBlur, value, ref } = useSoField(register('x'))`）；②给 `SoSelect`/`SoDatePicker`/`SoCheckbox` 等补 `onBlur`（真实失焦时机），这是「不 breaking、纯增量、立刻解掉 RHF touched 问题」的一步；③暴露 `aria-invalid` 之外增加 `name` 一致性（`SoInput.name` 走原生 input，`SoSelect.name` 走隐藏 input，已可用，需在 README 明确写出「FormData 提交契约」）。
+
+### 2.4 主题与样式定制
+
+**现状.** 51 个 `--so-*` 写在未限定的 `:root`（`src/styles/tokens.css:1-53`），主题切换通过 `html[data-theme-style]` / `[data-theme-mode]` / `data-so-theme`（`src/theme.tsx:128-133`）；`createTheme` 可产出任意 `--so-*` 覆盖并由 provider 内联到 `<html>`（`src/theme-config.ts:72,117,140`）；实测 size/radius/touch-target/font-size/间距**确实是 token 驱动**（`--so-radius-control` 41 处消费、`--so-touch-target` 20 处、`--so-control-height` 16 处、`--so-font-size` 32 处）；零消费者只有 `--so-color-on-secondary` 1 个。所有绘制规则都以 `html[data-so-theme]` 为门（`styles.css:3,13,22,26,28`），所以**不挂 provider 不会污染宿主页面**（旧 P0-2 已修）。
+
+**主流做法.** Mantine 的 Styles API（`classNames`/`styles`/`vars` + 稳定类名 + `theme.components`/`Component.extend()`，本轮核实）；AntD 5 的三层 token（全局 `theme.token` → 组件级 `theme.components.Button` → 算法派生）+ `cssinjs` 运行时；shadcn 把样式所有权直接交给 Tailwind + cva，用 `cn()`（clsx + tailwind-merge）合并；Radix Themes 支持在子树元素上作用域化变量。
+
+**差距（等级 S）.**
+1. **无 per-part 覆盖入口**：`classNames`/`styles`/`vars`/`unstyled` 全 TS2322（§3 G0-3，8 条报错）。组件内部关键结构（如 `.so-select__control` 的 `style={{position:'relative'}}`、选项行的内联 flex）是**内联样式**（`SoSelect.tsx:444,489-490,516,571`），消费者用 class 覆盖不掉，只能 `!important` 或 fork。
+2. **无 `@layer`**（0 处）→ 与 Tailwind 共存时，`dist/styles.css` 的加载顺序决定胜负，`preflight` 与 `.so-*` 相互覆盖不可预测。
+3. **无子树作用域**：`tokens.css:55,96,138,174` 全部以 `html[data-theme-style=…]` 选择器写死，`ThemeProvider` 也固定操作 `document.documentElement`（`theme.tsx:108,127-133`）→ 无法在页面里嵌一块不同主题的区域，无法做「主题预览卡片」，也无法在微前端里隔离。
+4. **无 `prefixCls` 类可配置前缀**，前缀 `so-` 硬编码在 349 个类名里。
+5. 兜底：`color-mix()` 56 处、`:where()` 2 处、`@supports` 0 处 → 老浏览器直接失去语义色混合。
+
+**建议.** ①给每个组件补 `classNames?: Record<Part, string>` + `styles?: Record<Part, CSSProperties>`（Parts 名即现有 BEM 元素名，改造成本 = 把内联 style 移到可注入的 element 上）；②把 8 处组件内联样式改成 class（`position:relative` 之类本就属于布局职责）；③`@layer so.tokens/so.components/so.utilities` 包裹，并在 README 给出 Tailwind `layers` 配置示例；④`ThemeProvider` 支持 `scope="wrapper"`，选择器从 `html[data-so-theme]` 放宽为 `[data-so-theme]`。
+
+### 2.5 国际化 / 本地化
+
+**现状.** `LocaleProvider` + `useLocale` + 63 个 `SoLocaleStrings` 键（`src/locale.tsx`），**18 个组件**真实消费（Alert Avatar Badge Breadcrumb DatePicker Drawer Dropdown Empty Input MessageHost MobileNav Modal Pagination Popconfirm Result Select Table Tag）；日历的月份名与星期名走 `strings.months` / `strings.weekdays`（`SoDatePicker.tsx:627,662`），标题走 `formatString(strings.yearMonth, …)`（`:516`）；组件里**非注释中文字面量 0 个**、**静态 `aria-label="…"` 字面量 0 个**（§0.5 复算）。这在国内自研库里属于罕见的干净。
+
+**主流做法.** AntD 通过 `ConfigProvider locale={en_US}` 挂载 dayjs  locale；Mantine 有 `MantineProvider` + 每组件 `strings` + `dayjs` 本地化；React Aria 用 `I18nProvider locale="en"` 并直接调 `Intl.*`（`useDateFormatter` / `useListFormatter`）——这一条本轮未逐字联网核实，标「未核实」，仅引用其公开文档定位。
+
+**差距（等级 A）.**
+1. **只发 `zhCN`**，`defineLocale` 的 merge base 就是 `zhCN`（`src/locale.tsx:171-177`）→ 想写英文必须给满 63 键，漏一个就悄悄掉回中文；且没有任何内置 `enUS` 起点。
+2. **日期显示格式硬编码**：`formatDate` 拼 `${year}-${pad(m)}-${pad(d)}`（`SoDatePicker.tsx:102-110`），无 `format` prop、无 `Intl.DateTimeFormat` → 英文/日文用户看到的一律是 `2026-12-12`。
+3. **周起始日硬编码周一**：`const weekday = (date.getDay() + 6) % 7`（`SoDatePicker.tsx:387`）→ 美区（周日）与中东（周六）日历错位。
+4. **无复数 / 无 Intl.NumberFormat**：`formatString` 只做 `{name}` 花括号替换（`locale.tsx:203-206`），`paginationTotal` 之类「1 项 / 3 项」没有 plural 规则。
+5. `SoFieldProps.labelEn`（`SoField.d.ts:7`）把语言写进 props 名，与 locale 机制并行，属第二套文案通路。
+
+**建议.** ①发一个 `enUS`（`defineLocale` 全量覆盖即可，成本极低）；②给 DatePicker 增加 `format?: Intl.DateTimeFormatOptions | ((ts:number)=>string)` 与 `weekStartsOn?: 0|1|6`，默认仍 ISO；③文档明确「partial locale 会回落中文」并让 `defineLocale` 支持 `{ fallback: null }` 报缺键；④`labelEn` 迁移为 `label` + locale（列入 G1-11 的 codemod 范围）。
+
+### 2.6 可访问性
+
+**现状（实测机制，非声明）.** 焦点陷阱 `trapFocus`（`src/overlay.ts:103`）；滚动锁 `document.body.style.overflow='hidden'` 计数式获取/释放（`overlay.ts:23-37`）；z 序递增 `OVERLAY_Z_INDEX + seed`；退场生命周期 `useOverlayLifecycle`（`overlay.ts:254-271`，Modal/Drawer 都走，旧 P1-8 已修）；键盘导航 7 处 `scrollIntoView` 保证高亮项可见（旧 P1-9 已修）；`Escape` 处理覆盖 5 个浮层组件；`ArrowDown` 覆盖 6 个；`aria-live="polite"` 在 MessageHost:160 与 DatePicker:610；焦点环是**双环**（`--so-focus-ring` = `0 0 0 2px bg-page, 0 0 0 4px focus`，tokens.css:42，作用于 `:focus-within` 组 styles.css:82-92）；`prefers-reduced-motion` 有整块兜底（styles.css:3472，含 `animation/transition: none !important`）；`color-scheme` 以内联 CSS 属性写入（`theme.tsx:133`，旧 P1-10 的伪验证已修）。
+
+**主流做法.** APG（W3C ARIA Authoring Practices）为组合范式基线；Radix 逐部件对齐并暴露 `data-state`（本轮核实 Tabs 页明确写明遵循 APG、含 `activationMode`/`loop`/`forceMount`）；React Aria 直接把焦点管理/滚动锁/`inert`/屏幕阅读器播报做成库内不变量。
+
+**差距（等级 B）.**
+1. **背景内容未 `inert` / 未 `aria-hidden`**，焦点陷阱只拦 `Tab`（`overlay.ts:103`），无 `focusin` 兜底 → 程序化聚焦或浏览器滚动条焦点可漏出对话框（旧 P2-7 仍在）。
+2. **滚动锁无补偿**：直接写 `overflow:hidden`，不补 scrollbar 宽度 → 打开 Modal 时页面横向跳动（多数主流库有 `padding-right` 补偿）。
+3. **`Select` 是自绘 combobox + `aria-activedescendant`**，但触发器是 `<button>` 而非 `role="combobox"` 的原生语义？（本轮读到 `SoSelect.tsx:444-…` 的 trigger 是 button，未逐项复核 ARIA 属性集合）→ 登记为「部分核实」。
+4. **`forced-colors` 0 处**（高对比模式下 `box-shadow` 焦点环会被系统丢弃，双环设计直接失效）、**`prefers-color-scheme` 0 处**（旧 P2-4 仍在）。
+5. 图标按钮的可访问名称依赖调用方传 `aria-label`（Select/DatePicker 的 `aria-label` 在 `Pick<AriaAttributes,…>` 白名单里，但 Popconfirm/Tooltip 的闭合集合更窄）。
+
+**建议.** ①`inert` + `focusin` 兜底是「一次改动、全库浮层受益」的最高性价比 a11y 投入；②滚动锁加 `scrollbar-gutter: stable` 或显式 padding 补偿；③补 `@media (forced-colors: active)` 的 `outline` 回落；④给每个浮层组件补一条 APG 对照表放进 README（现在只有 README「Accessibility」一节 12 行泛述）。
+
+### 2.7 工程与消费形态
+
+**现状.** 纯 ESM；`exports` 只有 4 条（`.` / `./styles.css` / `./tokens.css` / `./package.json`）；`sideEffects: ["**/*.css"]`；`files: ["dist","CHANGELOG.md"]`；`peerDependencies react >=18.2 <20`，devDeps 用 React 19；`browserslist` 已声明 chrome/edge 111+、safari 16.2+、firefox 113+；CI 跑 Node 18/22 × (typecheck + playground typecheck + test + build + pack:check + verify-peer)；`prepublishOnly` 串五段闸门。
+
+**主流做法.** 主流库普遍提供：CJS/ESM 双出口或至少 `require` 条件、组件级子路径（如 `antd/es/button`、`@mantine/core/Button`）、`react-server` 条件 + `'use client'`（MUI/Radix 均已内置）、随包 `.d.ts` + sourcemap 可选、`theme.css`/`styles.css` 分层入口。
+
+**差距（等级 S/A）.**
+1. **单 chunk 打散 tree-shaking**（S）：只要一个组件就带上全部 25 个 lucide 图标 + 整个 `@floating-ui` 图，因为 `dist/index.js` 头部 4 行是模块级 import（`import { X, EyeOff, … } from "lucide-react"` / `import { useFloating, autoUpdate, … } from "@floating-ui/react"`），而 8 个 `forwardRef(...)` 调用让 bundler 无法证明其余组件定义是死代码。实测：SoButton-only 56,581 B（esbuild）/ 90,126 B（rollup），而同一入口从源码打包只需 826 B。
+2. **无组件子路径**（S）：`soforge-design/dist/components/SoButton.js` → `ERR_PACKAGE_PATH_NOT_EXPORTED`，即「按需引入」在这套包里没有任何合法写法。
+3. **CSS 单体**（A）：`dist/styles.css` 69,630 B 全量，无 per-component CSS、无 `@import` 组合式入口。
+4. **无 `require` / `react-server` 条件、0 个 `'use client'`**（A）：Next App Router 里所有交互组件都要下游包一层；jest / 老 webpack 需自配 transform。
+5. **sourcemap 占解包 49.4%**（C，刻意选择，README/RELEASE-GAPS 有说明）。
+6. **无 deprecation 通道**（A）：0 个 `@deprecated`、无 codemod，而 §3 里至少 7 条修复是 breaking 的。
+7. **图标硬绑 lucide**（B）：25 个图标 / 19 条 import；实例级 `icon`/`leftIcon`/`rightIcon` 可换（11 个组件有该 prop），但内置装饰图标（清除 ✕、chevron、空态插画、message 状态符）无全局替换口。
+8. **z-index 双源**（B）：CSS 用 `--so-z-modal: 80`，JS 用常量 `OVERLAY_Z_INDEX = 80` 内联压制（`overlay.ts:4,34`）→ 改 token 对 Modal/Drawer 无效。
+
+**建议.** ①`vite build` 改 `rollupOptions.output.preserveModules` 或多 entry 分块，并在 `exports` 增补 `"./components/*"` 与 `"./styles/*"`；②加 `'use client'` banner（`vite.config.ts` 一行 `banner`）比补 CJS 更急；③为 §3 的每条 breaking 修复准备 `jscodeshift` 脚本并给 props 加 `@deprecated` JSDoc；④提供 `SoIconProvider`（图标注册表）把 25 个内置图标变成可替换默认值。
+
+### 2.8 文档与示例可发现性
+
+**现状.** README 298 行 / 19 个标题，含 Quick start、Theming（含自定义色与设置面板接线）、**约定章节**（Value callbacks / Data props / Naming the library chooses）、Accessibility、Built-in copy and language、Package entry points、Browser and React support、SSR、Development。README 提到 50 个 `So*` 名称，但**没有任何一个组件的 props 表**。playground `playground/src/main.tsx` 用到了 41 个 `<So*>` 标签（覆盖面实打实）但只有一份 `main.tsx`，且不在 `files` 里、没有在线站点。类型面：507 个接口成员只有 35 个带 JSDoc（6.9%），即「以类型为文档」也基本没做。
+
+**主流做法.** 主流库是「每组件一页：安装、示例、API 表、Design 说明、FAQ」，且示例可运行（Radix/Mantine/AntD 文档站）；shadcn 更进一步，文档即复制代码 + 主题变量说明。
+
+**差距（等级 A）.** 组件级 API 表 0 份；从 README 无法回答「`SoTable` 的 `rowSelection` 支持哪些字段」「`SoPagination` 的受控名是什么」这类高频问题——必须去读 `dist/components/*.d.ts` 或源码。此外 README 的「Naming the library chooses」把 `size="md"` 等**故意拒绝**的写法写得很清楚（配合 `src/naming-vocabulary.test.tsx` 锁定），这是优点；缺点是这个优点只存在于 README，IDE 里没有 `@deprecated`/JSDoc 提示承接。
+
+**建议.** ①用脚本从 `dist/components/*.d.ts` 生成 `docs/api/*.md`（表头：prop / 类型 / 默认 / 说明），把 6.9% 的 JSDoc 覆盖先抬到「每个 prop 一行说明」；②playground 增加 form 集成页与 locale 切换页（当前 `useLocale` / `defineLocale` 在 playground 内 0 命中，即多语言链路没有任何可视验证）；③README 增加「与 react-hook-form / Tailwind / Next.js 共存」三段配方。
+
+## §3 差距清单
+
+编号规则：`G0-*` ＝ 1.0 前必须处理（多数是 breaking 的接口形态）；`G1-*` ＝ 应该做；`G2-*` ＝ 可延后。
+**本套编号自成体系，与 `docs/RELEASE-GAPS.md` 的 `P0-*/P1-*/P2-*` 无任何继承关系**（对旧编号的映射见 §4）。
+每条含：一句话问题 / 维度 / 证据 / 对标做法 / 建议改法 / 是否 breaking / 迁移成本 / 验收标准。
+
+探针原文存盘：`D:/tmp/probes-out/{form,passthrough,refs,composition,styling,overlay,missing,enum,table,i18n}.txt`，重跑命令见 `D:/tmp/probes-out/README.txt` 与附录 A。
+
+### P0（1.0 前必须）
+
+#### G0-1 表单库契约不兼容：`{...register('x')}` 编译不过，`field.onBlur` / `field.ref` 无出口
+
+- **维度**: 表单集成摩擦 / API 一致性
+- **证据（`D:/tmp/probes-out/form.txt`，共 9 条，原文摘录）**:
+
+  ```text
+  probes/form.tsx(10,8): error TS2322: Type '{ onChange: ChangeHandler; onBlur: ChangeHandler; ref: RefCallBack; name: "name"; min?: string | number | undefined; max?: string | number | undefined; ... 4 more ...; disabled?: boolean | undefined; }' is not assignable to type 'SoInputProps'.
+    Types of property 'onChange' are incompatible.
+      Type 'ChangeHandler' is not assignable to type '(value: string) => void'.
+        Types of parameters 'event' and 'value' are incompatible.
+          Type 'string' is not assignable to type '{ target: any; type?: any; }'.
+  probes/form.tsx(12,16): error TS2783: 'name' is specified more than once, so this usage will be overwritten.
+  probes/form.tsx(13,28): error TS2741: Property 'options' is missing in type '{ onChange: ChangeHandler; ... }' but required in type 'SoSelectProps'.
+  probes/form.tsx(14,28): error TS2741: Property 'label' is missing in type '{ onChange: ChangeHandler; ... }' but required in type 'SoSwitchProps'.
+  probes/form.tsx(15,28): error TS2322: Type '{ onChange: ChangeHandler; ... min?: string | number | undefined; ... }' is not assignable to type 'SoDatePickerProps'.
+    Types of property 'min' are incompatible.
+      Type 'string | number | undefined' is not assignable to type 'number | undefined'.
+  probes/form.tsx(16,28): error TS2322: ... not assignable to type 'SoCheckboxProps'.
+    Types of property 'onChange' are incompatible.
+      Type 'ChangeHandler' is not assignable to type '(checked: boolean) => void'.
+  ```
+  源头：`src/components/SoInput.tsx:18-20`（`onValueChange`/`onChange` 均为值语义）、`SoSwitch.tsx:13`（`label: string` 必填）、`SoSelect.tsx:50`（`options` 必填）、`SoDatePicker.tsx:32,39-40`（`value?: number | null`、`min/max: number`）。
+  反向对照（**已通过**，说明旧 P0-1/P0-3 类问题不在）：`form.tsx:9` 的 `onSubmit={handleSubmit((v) => v)}` 与 `SoField` 包裹 `<input>` 均无报错。
+  静默风险（TS 不报错但功能缺失）：`SoSelect.tsx:45-49` 的接口是 `Pick<AriaAttributes, 'aria-describedby'|'aria-invalid'|'aria-label'>`，`onBlur`/`ref` 无处安放；`SoInput.tsx:111` 的 `...rest` 落在 `<input>` 上，所以 `ref` 可用而 RHF 的 `ref` 走 `forwardRef`（`SoInput.tsx` 在 8 个 forwardRef 文件之列）。
+- **对标**: RHF `register()` 返回 `{name, onChange, onBlur, ref}` 为事实标准；AntD `Form.Item` 用 `trigger`/`valuePropName` 吸收差异（`Form.Item` 文档口径）；Mantine `form.getInputProps('x')` 直接产出与自身 `TextInput` 匹配的形状。
+- **建议**: ①为所有值控件补**真实 `onBlur`**（Select/DatePicker/Segmented/CheckboxGroup/RadioGroup 目前没有失焦出口）；②新增 `useSoField(name)` 或 `<SoFormField name=…>` 适配层，把事件形状转成值形状，并把 `ref` 串到可聚焦元素；③`SoDatePicker` 增加 `valueType?: 'timestamp' | 'string' | 'date'`（默认保持 `timestamp` 以不破坏现状）；④在 README 增补「与 react-hook-form 共存」配方（含 `Controller` 写法与 `useSoField` 写法）。
+- **breaking**: 建议方案本身纯增量（新增 prop / 新增 hook）。**若**改 `onChange` 为事件语义则是 breaking——不建议。
+- **迁移成本**: 低-中（onBlur 出口约 6 个组件；适配层一个新文件 + 测试）。
+- **验收标准**: 新增探针 `probes/form-ok.tsx`：`<SoInput {...register('name')} />`、`<Controller … render={({field}) => <SoSelect options={opts} {...field} />} />`、`<… {...field} />` 的 SoSwitch/SoDatePicker/SoCheckbox 在 `strict + @types/react@19` 与 `@types/react@18.2` 下**均 0 error**；且 jsdom 测试证明 `onBlur` 在面板关闭/失焦时恰好触发一次；`scripts/verify-peer.mjs` 的 4 个探针扩展为含 RHF 的 6 个。
+
+#### G0-2 32/40 组件无法取 ref
+
+- **维度**: API 一致性 / 工程消费
+- **证据**: `grep -rc "= forwardRef" src/components/*.tsx` → 只有 8 个文件命中（SoButton SoCheckbox SoDatePicker SoInput SoRadio SoSelect SoSwitch SoTextarea）。探针 `D:/tmp/probes-out/refs.txt` 12 条：
+
+  ```text
+  probes/refs.tsx(14,16): error TS2322: Type '{ children: string; ref: RefObject<HTMLDivElement | null>; open: true; }' is not assignable to type 'IntrinsicAttributes & SoModalProps'.
+    Property 'ref' does not exist on type 'IntrinsicAttributes & SoModalProps'.
+  probes/refs.tsx(13,16): error TS2322: ... Property 'ref' does not exist on type 'IntrinsicAttributes & Omit<HTMLAttributes<HTMLDivElement>, "children"> & { columns: ... }'.
+  probes/refs.tsx(16,15): error TS2322: ... Property 'ref' does not exist on type 'IntrinsicAttributes & SoMenuProps'.
+  probes/refs.tsx(19,21): error TS2322: ... Property 'ref' does not exist on type 'IntrinsicAttributes & SoPaginationProps'.
+  probes/refs.tsx(21,15): error TS2322: ... Property 'ref' does not exist on type 'IntrinsicAttributes & SoCardProps'.
+  probes/refs.tsx(12,17): error TS2322: Type 'RefObject<HTMLDivElement | null>' is not assignable to type 'Ref<HTMLButtonElement> | undefined'.
+  ```
+  最后一条揭示第二重问题：**有 ref 的组件，ref 目标是内部按钮/输入，而非根节点**（`SoSelect.d.ts` 末行 `ForwardRefExoticComponent<SoSelectProps & RefAttributes<HTMLButtonElement>>`），消费者想做「外部点击关闭」「滚动定位」时拿不到容器。
+- **对标**: Mantine 所有组件 `ref` 指根元素并另有 `getRef`/part refs（`focus()`/`blur()` 挂在实例上）；Radix 每个 compound 部件各自可 ref；AntD 对 `Select`/`DatePicker` 暴露 `ref` 且带 `focus/blur/scrollIntoView` 方法句柄。
+- **建议**: ①全部组件补 `forwardRef`，语义统一为「根节点」；②已有内部 ref 的组件改为通过 `useImperativeHandle` 暴露 `{ focus(), blur(), nativeElement, scrollIntoView? }`，保留旧的目标元素语义时至少在 0.x 内以新增 prop（如 `rootRef`）过渡；③把 `SoField` 也纳入（它需要拿到控件容器以计算 label 关联）。
+- **breaking**: 是（`SoSelect`/`SoDatePicker` 的 ref 类型会从 `HTMLButtonElement` 改变）。可先用「新增 `rootRef`」规避，1.0 再收敛为单一 `ref`。
+- **迁移成本**: 中（32 个组件机械改动 + 每组件 1 条测试）。
+- **验收标准**: `probes/refs.tsx` 对 40 个组件全部 `ref` 通过；`grep -rc "= forwardRef\|forwardRef(" src/components/*.tsx` 命中文件数 = 39；`verify-peer` 增加 ref 用例。
+
+#### G0-3 无 per-part 样式注入（`classNames` / `styles` / `vars` / `unstyled` 全无）+ 组件内联样式不可覆盖
+
+- **维度**: 主题与样式定制
+- **证据**: `D:/tmp/probes-out/styling.txt` 8 条：
+
+  ```text
+  probes/styling.tsx(7,17): error TS2322: ... Property 'classNames' does not exist on type 'IntrinsicAttributes & SoButtonProps & RefAttributes<HTMLButtonElement>'. Did you mean 'className'?
+  probes/styling.tsx(8,17): error TS2322: ... Property 'styles' does not exist on type 'IntrinsicAttributes & SoButtonProps & RefAttributes<HTMLButtonElement>'. Did you mean 'style'?
+  probes/styling.tsx(9,17): error TS2322: ... Property 'vars' does not exist ...
+  probes/styling.tsx(6,17): error TS2322: ... Property 'unstyled' does not exist ...
+  ```
+  并且 `className` 在多数组件落到根节点（`SoInput.tsx:98` 落 wrapper），但组件内部有 8 处内联样式（`SoSelect.tsx:444,489-490,516,571`；SoDatePicker、SoTooltip 各若干），内联优先级使 class 覆盖失效。`cx()` 是朴素 join（`src/utils.ts:12`），无冲突消解。
+- **对标**: Mantine Styles API（本轮核实：`classNames` / `styles` / `vars` / `attributes` + 稳定类名 `.mantine-{Component}-{selector}` + `theme.components` + `Button.extend()`）；AntD `styles`/`classNames`（5.x 组件级）与 `theme.components`；shadcn 用 cva + `cn()`（tailwind-merge）从根上把合并交给消费者。
+- **建议**: ①每组件定义 Parts 联合类型（键名沿用现有 BEM 元素，如 `trigger`/`menu`/`option`/`clear`），提供 `classNames?: Partial<Record<Part,string>>` 与 `styles?: Partial<Record<Part,CSSProperties>>`；②把 8 处内联样式移入 CSS；③提供 `cn()` 等价物（或允许注入自定义 merge 函数），使 `className="flex-col"` 不会被库内类悄悄覆盖；④可选 `unstyled`/`headless` 开关（只关装饰、保留结构与 ARIA），这是通往「无头」定位的最低成本一步。
+- **breaking**: 否（全新增 props）。`unstyled` 的语义定义需一次定死。
+- **迁移成本**: 中-高（40 组件 × Parts 定义，但可分批；先做 Table/Select/Modal/Input/Button 五个高频）。
+- **验收标准**: 上述 4 个探针行改为「通过」；新增测试断言「传入 `classNames={{trigger:'x'}}` 后 `element.className` 含 `x`」；README 有 Parts 表与一个 Tailwind 覆盖示例。
+
+#### G0-4 浮层挂载点 / 滚动锁 / z-index 不可配置
+
+- **维度**: 工程消费 / 可访问性
+- **证据**: `src/utils.ts:146` `Portal` 写死 `createPortal(children, document.body)`；`src/overlay.ts:23-37` 写死 `document.body.style.overflow`；`overlay.ts:4,34` `OVERLAY_Z_INDEX = 80` 以内联样式压制 `--so-z-modal`。`grep "getPopupContainer|container?:|mountNode|portalContainer" src/**` → **0 命中**（§0.5）。探针 `D:/tmp/probes-out/overlay.txt`：
+
+  ```text
+  probes/overlay.tsx(7,21): error TS2322: ... Property 'getContainer' does not exist on type 'IntrinsicAttributes & SoModalProps'.
+  probes/overlay.tsx(9,54): error TS2322: ... Property 'getPopupContainer' does not exist on type 'IntrinsicAttributes & SoDropdownProps'.
+  probes/overlay.tsx(12,30): error TS2322: Type '"topLeft"' is not assignable to type 'Placement | undefined'.
+  ```
+- **对标**: AntD `getPopupContainer(triggerNode)` / `getTargetContainer` 与 Modal `getContainer`（本轮核实存在于 ConfigProvider 文档表）；Mantine `Portal` 的 `target`；Radix `Portal` 的 `container`。`lockScroll` 在 Mantine Modal / Radix 生态是显式可关项。
+- **建议**: ①`SoConfigProvider` 提供全局 `getPopupContainer`；各浮层组件加 `container?: HTMLElement | (() => HTMLElement)`；②加 `lockScroll?: boolean`（默认 true）并在锁定时补 scrollbar 宽度；③z-index 单一来源：JS 从 `--so-z-modal` 读取（或改为「CSS 负责层叠，JS 只负责递增序」并输出 `data-overlay-seed`）；④`placement` 词表统一到浮 UI 库现有 `top-start` 系，同时给 AntD 风格的 `topLeft` 做 alias（见 G1-6）。
+- **breaking**: 否（新增 props）。z-index 单一来源若改变现值需列为 breaking。
+- **迁移成本**: 低-中（`Portal`/`overlay.ts` 集中改动，组件侧只是透传）。
+- **验收标准**: 探针中 `container`/`lockScroll`/`zIndex` 三行通过；新增测试：把 Dropdown 挂到 `overflow:auto` 的容器内不被裁切；`--so-z-modal` 改为 2000 后 Modal 的 overlay `z-index` 实际变为 ≥2000。
+
+#### G0-5 缺表单编排层与 7 类阻断级组件
+
+- **维度**: 组件覆盖面
+- **证据**: `D:/tmp/probes-out/missing.txt`（32 条，摘录）：
+
+  ```text
+  probes/missing.tsx(1,10): error TS2305: Module '"soforge-design"' has no exported member 'SoForm'.
+  probes/missing.tsx(1,86): error TS2305: Module '"soforge-design"' has no exported member 'SoInputNumber'.
+  probes/missing.tsx(1,76): error TS2305: Module '"soforge-design"' has no exported member 'SoUpload'.
+  probes/missing.tsx(1,30): error TS2305: Module '"soforge-design"' has no exported member 'SoTree'.
+  probes/missing.tsx(1,52): error TS2305: Module '"soforge-design"' has no exported member 'SoCascader'.
+  probes/missing.tsx(1,260): error TS2305: Module '"soforge-design"' has no exported member 'SoNotification'.
+  probes/missing.tsx(1,294): error TS2305: Module '"soforge-design"' has no exported member 'SoPopover'.
+  probes/missing.tsx(2,19): error TS2305: Module '"soforge-design"' has no exported member 'notification'.
+  probes/missing.tsx(2,33): error TS2724: '"soforge-design"' has no exported member named 'Modal'. Did you mean 'SoModal'?
+  ```
+  另：`src/components/SoField.tsx:44,64-67` 只做 `cloneElement` 注入 `id`/`aria-*`，无 `name`、无值/校验上下文；`SoMessageHost.tsx` 只有顶部 toast（`MAX_MESSAGES = 5`、`DEFAULT_DURATION = 3200`），无角落卡片式 Notification；Modal 无命令式 API。
+- **对标**: AntD 全家桶清单（§2.1）+ `Form.Item name/rules` + `notification` + `Modal.confirm`（并明确其静态方法不消费 ConfigProvider 上下文，推荐 `useForm/useMessage/useNotification` 钩子——本轮核实）；Mantine 有 `Form` 语义 + `notifications`/`modals` 两个官方扩展包；React Aria 提供 `NumberField`/`RangeCalendar`/`ComboBox` 等无头件。
+- **建议**: 分两批。**批次 A（表单可用性优先）**: `SoForm`（Provider + `SoFormField`，自带 values/errors/touched，可注入外部校验器）→ `SoInputNumber` → `SoAutoComplete`（复用 Select 面板）→ `SoNotification` + `useNotification` → `SoModal.confirm` 风格的 `useModalConfirm()`。**批次 B（覆盖但对选型影响较小）**: `SoUpload`、`SoTree`/`SoTreeSelect`/`SoCascader`、`SoPopover`、`SoTimePicker`。`Transfer/Calendar/Watermark/QRCode/Mentions/Carousel/Image/Anchor/Affix/Splitter/FloatButton` 列入 §7 不做。
+- **breaking**: 否（纯新增）。
+- **迁移成本**: 高（批次 A 约 25–40 人日；批次 B 再 20+ 人日）——这是本清单里唯一「靠人力而非靠决策」解决的大项，因此路线选择（§5）主要围绕它展开。
+- **验收标准**: 探针 `missing.tsx` 中批次 A 的 5 个符号改为存在且可用；一份「用 soforge + RHF + zod 写完整 CRUD 表单」的 playground 页面（≤200 行）无需自写控件；CHANGELOG 以 `Added` 记录。
+
+#### G0-6 单 chunk + 无子路径 → 按需引入失效，体积与「轻量」定位冲突
+
+- **维度**: 工程消费
+- **证据**: §0.3 表：从源码打包 `SoButton` 只需 **826 B**，从发布产物打包需 **56,581 B（esbuild）/ 90,126 B（rollup）**；`dist/index.js` 第 4-5 行是模块级 `import { X, EyeOff, … } from "lucide-react"`（25 个图标）与 `import { useFloating, autoUpdate, offset, flip, shift, useDismiss, useInteractions, useHover, useFocus } from "@floating-ui/react"`；vite 配置为单一 lib entry（`vite.config.ts:32-38`，`rollupOptions` 无 `preserveModules`）。deep import 被拒：
+
+  ```text
+  ERR ERR_PACKAGE_PATH_NOT_EXPORTED :: Package subpath './dist/components/SoButton.js' is not defined by "exports" in D:\tmp\sforge-consumer\node_modules\soforge-design\package.json
+  ```
+  CSS 侧同样单体：`dist/styles.css` 69,630 B / gzip 10,509 B，349 个 `.so-*` 类全量随行。
+- **对标**: 主流库普遍提供 `es/*` 或组件子路径出口（AntD、Mantine）、或干脆源码复制（shadcn，无 bundle 概念）；`@layer` 是 Tailwind 生态下样式共存的默认答案。
+- **建议**: ①`vite.config.ts` 的 lib 构建改 `preserveModules: true`（并保留 `dist/index.js` 作为 barrel），或为 40 个组件各出一个 entry；②`exports` 增加 `"./components/*"`、`"./styles/*"`、`"./tokens"`，并把 `sideEffects` 精确到真实副作用文件；③`dist/styles.css` 外层加 `@layer so-tokens, so-base, so-components;`；④在 `pack:check` 增加一条体积/可达性断言（例如「单组件 import 的 min 字节数 ≤ 全量的 20%」），把这条指标变成闸门而不是每次手测。
+- **breaking**: 产物形态变化对打包器无感；**加 `@layer` 是行为变更**（层内优先级低于未加层的历史消费者）→ 归为 breaking，需在 1.0 或 `0.3.0` 的 `### Breaking` 段落声明并给迁移说明。
+- **迁移成本**: 低（打包与 `exports` 半天）+ 中（`@layer` 需要回归视觉）。
+- **验收标准**: 同一探针重跑 `esbuild`/`vite build`：SoButton-only ≤ 12 KB（min，含依赖）；`soforge-design/components/button` 可解析；`pack:check` 新增断言在 CI 绿；README「Package entry points」表补组件子路径行。
+
+### P1（应该做）
+
+#### G1-1 没有全局默认层（无 `SoConfigProvider` 等价物）
+
+- **维度**: API 一致性 / 主题 / 工程
+- **证据**: 运行时值清单里没有 provider 之外的配置入口（§0.2：`ThemeProvider` `LocaleProvider` `MessageProvider` 三个，各自只管一件事）；size/disabled/图标/挂载点只能逐实例传。`grep "componentSize\|componentDisabled" src` → 0 命中。
+- **对标**: AntD `ConfigProvider`（本轮核实其 props 表含 `componentSize: 'small'|'middle'|'large'`、`componentDisabled`、`direction`、`locale`、`theme`、`getPopupContainer`、`prefixCls`、`renderEmpty`、`variant`、`virtual`、`warning.strict`，并有 `ConfigProvider.config({ holderRender })` 与 `ConfigProvider.useConfig()`）；Mantine `MantineProvider theme.components` + `classNamesPrefix`。
+- **建议**: 合并 Theme/Locale/Message 三个 provider 为 `SoConfigProvider`（保留旧名 alias），承载 `componentSize` / `componentDisabled` / `getPopupContainer` / `iconRegistry` / `locale` / `renderEmpty`。
+- **breaking**: 新增 provider 不 breaking；旧的三个 provider 转 alias 属软废弃。
+- **迁移成本**: 中（要新增 4 个 context 层叠，注意 `useControllableState` 的优先级：实例 props > context > 默认）。
+- **验收**: `<SoConfigProvider componentSize="small">` 下所有控件实测高度 = `--so-control-height-small`；`componentDisabled` 使表单控件整体禁用；两者均有测试。
+
+#### G1-2 属性透传三档不一致，闭合接口挡掉 `style`
+
+- **维度**: API 一致性
+- **证据**（`D:/tmp/probes-out/passthrough.txt`）:
+
+  ```text
+  probes/passthrough.tsx(10,17): error TS2322: ... Property 'style' does not exist on type 'IntrinsicAttributes & SoSelectProps & RefAttributes<HTMLButtonElement>'.
+  probes/passthrough.tsx(11,21): error TS2322: ... Property 'style' does not exist on type 'IntrinsicAttributes & SoDatePickerProps & RefAttributes<HTMLButtonElement>'.
+  ```
+  源头 `SoSelect.tsx:45-49`、`SoDatePicker.d.ts:5`（`extends Pick<AriaAttributes, …>`）。同文件里 `data-testid` 在 SoInput/SoButton/SoTable/SoModal/SoCard 上**通过**，说明旧 P1-2 大面积已修，只剩 4 个闭合接口（Select / DatePicker / Popconfirm / Tooltip）。
+- **对标**: 主流做法是所有组件 `extends HTMLAttributes<根元素>` 再 `Omit` 占用键（注释里已见此约定，如 `SoMenu.tsx:37-38`）。
+- **建议**: 四个闭合接口改为 `Omit<HTMLAttributes<…>, 'onChange'|…>` 交叉 `AriaAttributes`，与其余 36 个组件对齐。
+- **breaking**: 否（放宽类型）。
+- **迁移成本**: 低（4 个接口 + `public-types.test.ts` 补断言）。
+- **验收**: `passthrough.txt` 两条消失；新增测试断言 `style`/`data-*`/`onClick` 落在根节点。
+
+#### G1-3 受控命名轴仍有 5 套，且 `SoPagination` 的受控/非受控不成对
+
+- **维度**: API 一致性
+- **证据**: `currentPage` + `defaultPage`（`SoPagination.d.ts:10-13`，注意 `default` 后接的是 `Page` 而非 `CurrentPage`）、`activeKey`/`defaultActiveKey`（Collapse）、`selectedKey`/`defaultSelectedKey`（Menu）、`visible`/`defaultVisible`（`SoTag.d.ts:16-20`，同时还有 `onVisibleChange` **和** `onOpenChange` 两个别名 + `onClose`）、`current`（Steps 只读）。回调名 `onCheckedChange`（3 处）、`onVisibleChange`（Tag）、`onSelect`+`onValueChange`（Menu，且 `onValueChange(item)` 传的是**项**而非值）。
+- **对标**: Radix 全线 `value`/`defaultValue`/`onValueChange` 与 `open`/`defaultOpen`/`onOpenChange`（本轮核实 Tabs 页）；Mantine 全线 `value`/`onChange` + `defaultValue`。
+- **建议**: 统一为 `value`/`defaultValue`/`onValueChange`（+ 现有 `onChange` 别名保留）；`SoMenu.onValueChange` 改为传 `key: string`；`SoTag` 三别名收敛到 `open` 系（Tag 语义是「存在与否」，建议 `open`+`onOpenChange`，`visible` 标 deprecated）。
+- **breaking**: 是（改名与语义变更）。可在 0.x 期间「新名为主 + 旧名 alias + `@deprecated` 注释」，1.0 移除旧名。
+- **迁移成本**: 中（约 6 组件 props 面 + `naming-vocabulary.test.tsx` 需同步放宽/收紧）。
+- **验收**: 全库 `grep -n "activeKey\|selectedKey\|defaultVisible\|currentPage" src/components/*.tsx` 只剩带 `@deprecated` 注释的兼容分支；每对 alias 有「同时传新名与旧名时新名胜出」的测试。
+
+#### G1-4 列表项字段名 `title` vs `label` 分裂
+
+- **维度**: API 一致性
+- **证据**: `node /d/tmp/item-label.mjs` → `label` 系 8 个（SelectOption / MenuItem / DropdownItem / SegmentedOption / RadioOption / CheckboxOption / DescriptionItem / TimelineItem），`title` 系 4 个（`SoTabItem.title`（`SoTabs.tsx:7`）、`SoStepItem`、`SoBreadcrumbItem`、`SoCollapseItem` 且 Collapse 同时有 `title` + `label?`，`SoTimelineItem` 也是 `title` + `label` 并存）。探针实证：`probes/refs.tsx(15,45): error TS2353: Object literal may only specify known properties, and 'label' does not exist in type 'SoTabItem'.`
+- **对标**: AntD 统一 `label`（Menu/Tabs/Steps/Breadcrumb items）；Radix/CVA 侧不存在该轴。
+- **建议**: 统一 `label` 为规范名，`title` 作为 alias 接受（并因原生 `title` 提示语义冲突而标 deprecated）；`SoCollapseItem`/`SoTimelineItem` 的双字段必须先定义胜出规则。
+- **breaking**: 是（若移除 `title`）。分两步：0.x 加 alias + 注释，1.0 收敛。
+- **迁移成本**: 低-中（4 个接口 + 文档 + 测试）。
+- **验收**: 同一份 `items` 数组字面量（`{key,label}`）在 Tabs/Menu/Steps/Breadcrumb/Collapse 上全部编译通过。
+
+#### G1-5 轴向属性三套拼写 + 一处同名异义
+
+- **维度**: API 一致性
+- **证据**: `SoSpace.tsx:7` `direction: 'horizontal'|'vertical'`；`SoRadio.tsx:6,39` `SoRadioGroupDirection` + `direction`；`SoCheckboxGroup.tsx:6,26` `SoCheckboxGroupOrientation` + `orientation`；`SoMenu` 用 `mode: SoMenuMode` 表达轴向；`SoDivider.tsx:7` `orientation: 'left'|'center'|'right'`（**同名不同义**）。
+- **对标**: Radix 一律 `orientation: 'horizontal'|'vertical'`（本轮核实 Tabs 页含 `orientation`）。
+- **建议**: 统一 `orientation`，`direction`/`mode` 留 alias；Divider 的改名 `align`。
+- **breaking**: 是（Divider 与 Menu 的语义改名）。
+- **迁移成本**: 低。
+- **验收**: `SoDividerProps` 不再有 `orientation`；`grep -rn "orientation: 'left'" src` → 0。
+
+#### G1-6 `placement` 词表分裂且把第三方类型写进公开 API
+
+- **维度**: API 一致性 / 工程
+- **证据**: `dist/components/SoTooltip.d.ts:1,3` → `import type { Placement } from '@floating-ui/react'; export type SoTooltipPlacement = Placement;`；`SoDropdown.d.ts:12` 另有一份手写 12 值联合（`top-start` 系）；Popconfirm 又一份。探针实证：`probes/overlay.tsx(12,30): error TS2322: Type '"topLeft"' is not assignable to type 'Placement | undefined'.`
+- **对标**: AntD 的 `topLeft`/`bottomRight` 词表（其 `popupPlacement` 系）；Radix 用 `side` + `align` + `sideOffset`（本轮核实 Tabs 页未直接涉及，浮层页未逐条核实 → 标「未核实」）。
+- **建议**: 自建 `SoPlacement` 联合类型（不再别名到 `Placement`），同时接受 AntD 风格别名（`topLeft` → `top-start`）；把 `@floating-ui` 类型从公开 `.d.ts` 中隔离（内部映射）。
+- **breaking**: 否（增加别名 + 收窄类型来源；移除第三方类型引用对纯 TS 消费者是修复）。
+- **迁移成本**: 低（3 个组件 + 一个映射表）。
+- **验收**: `grep -n "@floating-ui" dist/components/*.d.ts` 不再出现在 props 类型位置；`probes/overlay.tsx(12)` 通过。
+
+#### G1-7 `SoTable` 的类型与能力面：`render` 值是 `unknown`、无 `type: 'radio'`、无 `virtual`
+
+- **维度**: 类型与导出 / 组件覆盖面
+- **证据**: `src/components/SoTable.tsx:38` `render?: (value: unknown, row: T, index: number) => ReactNode` → 探针 `probes/table.tsx(8,64): error TS18046: 'v' is of type 'unknown'.`；`probes/table.tsx(19,25): error TS2353: ... 'type' does not exist in type 'SoTableRowSelection<Asset>'`；`probes/table.tsx(20,46): error TS2322: ... Property 'virtual' does not exist …`。同时 `rowKey` 必填（`SoTable.tsx:61`），`T extends object`（`:27`）说明旧 P1-3 已修（探针 `interface Asset` 行模型编译通过）。
+- **对标**: AntD `columns[].render(value, record, index)` 的 `value` 由 `dataIndex` 推导；Mantine `Table` 用 `getCellRef`/自定义 `T` 泛型 + `@mantine/datasets` 的 `useVirtualizer` 组合；TanStack Table 是类型化 cell 的事实参照。
+- **建议**: ①`SoTableColumn<T, K extends keyof T>` + `key: K` 使 `render` 第一参数推导为 `T[K]`（保留 `renderValue?: (row: T) => unknown` 出口以支持计算列）；②`rowSelection.type?: 'checkbox'|'radio'`；③`virtual` + `height` 需要 G0-4 的容器暴露；④列过滤/固定列/`summary` 列入批次 B（G0-5 之后）。
+- **breaking**: 否（泛型加默认参 + 新增 props）。
+- **迁移成本**: 中（泛型改造需覆盖 `ColumnField`/`RowsSource` 两个既有联合类型，测试量大）。
+- **验收**: `probes/table.tsx(8,9)` 两行消失（`v` 推导为 `number`/`string[]`）；`rowSelection.type='radio'` 编译并通过单选行为测试。
+
+#### G1-8 多语言：无 `enUS`、回落中文、日期格式与周起始硬编码、无复数
+
+- **维度**: 国际化
+- **证据**: `src/locale.tsx:171-177`（`defineLocale` 以 `zhCN` 为 base）、`SoDatePicker.tsx:102-110`（`YYYY-MM-DD` 硬编码）、`:387`（`(date.getDay()+6)%7` 固定周一起算）、`locale.tsx:203-206`（`formatString` 仅花括号替换，无 `Intl`）。探针 `probes/i18n.tsx(5,32): error TS2353: Object literal may only specify known properties, and 'ok' does not exist in type '{ locale?: string } & Partial<SoLocaleStrings>'.`（键名需精确匹配，报错文本本身是好的，但没有 `enUS` 起点让这件事变成 63 次查表）。
+- **对标**: React Aria `I18nProvider` + `useDateFormatter`（未核实细节）；Mantine 文档明确要求 dayjs locale 同步；AntD `ConfigProvider locale={en_US}`。
+- **建议**: 见 §2.5 四条（发 `enUS`、`format`/`weekStartsOn` props、缺键报告、废弃 `labelEn`）。
+- **breaking**: 否（新增 locale 与可选 props）。
+- **迁移成本**: 低（`enUS` 一次翻译；`Intl` 化约 1 人日）。
+- **验收**: 切到 `enUS` 后 `SoPagination`/`SoDatePicker` 截图无中文；`<SoDatePicker weekStartsOn={0} format={{ dateStyle: 'medium' }}>` 输出美式日期；`defineLocale({...}, { reportMissing: true })` 能对缺键抛/警告。
+
+#### G1-9 消费形态：0 个 `'use client'`、无 `require` / `react-server` 条件
+
+- **维度**: 工程消费
+- **证据**: §0.5（`'use client'` 命中 0）；`package.json:29-38` 的 `exports` 只有 `types`/`import`/`default`。SSR 侧本身是干净的（顶层无 `window` 赋值、`Portal` 有 `typeof document` 守卫、`ssr.test.tsx` 45 例）。
+- **对标**: Radix/Mantine/AntD 在客户端组件文件头注入 `'use client'`；主流包普遍提供 CJS 或 `react-server` 条件（本轮未逐条核实具体包，仅陈述定位）。
+- **建议**: ①`vite.config.ts` 对含 hook 的产物加 `banner: { js: "'use client'" }`（或在源码分文件标注并让 vite 保留）；②是否补 CJS 属产品决策（旧 P2-1 判「不做」），若维持 ESM-only，需在 README 给出 jest `transform` 与 `moduleNameMapper` 配方。
+- **breaking**: 否。
+- **迁移成本**: 低（1 行 banner + 1 段 README）。
+- **验收**: Next 14/15 App Router 的 Server Component 里 `import { SoButton }` + 在 Client 包装下渲染无警告；`node -e "require('soforge-design')"` 的失败信息在 README 有对应说明。
+
+#### G1-10 无 deprecation 通道、无 codemod，而 §3 至少 7 条是 breaking
+
+- **维度**: 工程 / 文档
+- **证据**: `grep -rn "@deprecated" src dist` → **0**；`ls scripts/` 只有 5 个 census/verify 脚本；现有迁移能力体现在 CHANGELOG 0.2.0 的文字描述（「an editor regex or `sed` migration」）而非工具。
+- **对标**: 主流库用 `@deprecated` JSDoc（IDE 直接划删除线）+ `codemod`/`upgrade` 工具（AntD 有 `@ant-design/codemod-v4/v5`；MUI 有 `codemod` 目录）。
+- **建议**: ①本轮所有 breaking 项必须先加 `@deprecated` + 一条 `deprecated-usage.test.tsx`；②发一个 `scripts/codemod/` 与 `npx soforge-codemod` 入口（jscodeshift，处理 G1-2/3/4/5 的改名）；③CHANGELOG 增加 `### Deprecated` / `### Removed` 段（Keep a Changelog 已支持）。
+- **breaking**: 不适用。
+- **迁移成本**: 低-中（codemod 半天，前提是改名规则机械可判）。
+- **验收**: 对 0.2.1 的 README 示例代码跑 codemod 后 `tsc --noEmit` 0 error；`@deprecated` 数量 ≥ breaking 条目数。
+
+#### G1-11 文档面：0 份组件 API 表、类型即文档覆盖 6.9%、playground 无表单/多语言页
+
+- **维度**: 文档可发现性
+- **证据**: `ls docs/` → 3 个内部审计文档；README 19 个标题里无组件级小节（§0.5）；`.d.ts` 507 成员 / 35 带 JSDoc；`grep "useLocale\|defineLocale" playground/src/main.tsx` → 0 命中（多语言链路无可视验证），也无 RHF 集成页。
+- **对标**: 主流做法见 §2.8。
+- **建议**: ①脚本从 `dist/components/*.d.ts` 生成 `docs/api/*.md`（纳入 `gen:*` 系列与 CI 漂移检查，和现有 `gen:tokens` 同构）；②playground 补「Form（RHF+zod）」「Locale 切换」「样式覆盖（classNames）」三页；③README 每类组件加一行「props 表见 `docs/api/So*.md`」。
+- **breaking**: 否。
+- **迁移成本**: 中（文档生成器 1–2 人日，三页 playground 2 人日）。
+- **验收**: `docs/api/` 覆盖 40 个组件；`gen:api` 在 CI 有漂移断言；JSDoc 成员覆盖率 ≥ 80%。
+
+#### G1-12 没有组合式 API（compound parts / `asChild` / 多态 `component`）
+
+- **维度**: API 一致性
+- **证据**（`D:/tmp/probes-out/composition.txt`）:
+
+  ```text
+  probes/composition.tsx(6,17): error TS2339: Property 'Root' does not exist on type 'ForwardRefExoticComponent<SoSelectProps & RefAttributes<HTMLButtonElement>>'.
+  probes/composition.tsx(7,17): error TS2322: ... Property 'component' does not exist ...
+  probes/composition.tsx(8,17): error TS2322: ... Property 'as' does not exist ...
+  probes/composition.tsx(10,16): error TS2322: ... Property 'slots' does not exist on type 'IntrinsicAttributes & SoModalProps'. Did you mean 'slot'?
+  probes/composition.tsx(14,16): error TS2322: ... Property 'renderPrefix' does not exist ...
+  ```
+  （`prefix`/`suffix` 这类 ReactNode 插槽是**有**的，报错只针对 `renderPrefix` 函数式插槽。）
+- **对标**: Radix compound + `asChild`（本轮核实）；Mantine `component` 多态；Headless UI `as`/`render`（未核实细节）；shadcn 的 `buttonVariants()` 让 `<a>` 直接复用按钮样式。
+- **建议**: 最低成本方案是 **两个**：①`SoButton` 增加 `href`/`as`（渲染 `<a>`，同 shadcn 用 `buttonVariants` 的意图）；②导出 `soButtonVariants({variant,size})` 之类的纯函数，让外部元素复用 class。compound parts 只在 `SoSelect`/`SoModal`/`SoTable` 三处评估（工作量大，见 §5 路线 B）。
+- **breaking**: 否。
+- **迁移成本**: 低（①②）/ 高（compound）。
+- **验收**: `<SoButton href="/x">` 渲染 `<a class="so-button …">`；`soButtonVariants({variant:'ghost'})` 返回字符串 class。
+
+#### G1-13 内置图标不可全局替换（lucide 硬绑定）
+
+- **维度**: 工程消费 / 主题
+- **证据**: 19 条 lucide import / 18 个文件 / 25 个图标（§0.5）；实例级 `icon`/`leftIcon`/`rightIcon` 只有 11 个组件有；清除键 `X`、chevron、空态插画、message 状态符无替换口。
+- **对标**: AntD 的 `Icon` 组件 + `iconFont`/`IconProvider` 老机制与 `ConfigProvider` 现行位置（细节未核实）；shadcn 直接把图标当 children 传（无内置图标）。
+- **建议**: `SoConfigProvider icon={…}` 注册表（键：`clear` `close` `chevronDown` `check` `search` `info` `success` `warning` `danger` `empty`…），默认值仍是当前 lucide 组件；这样 lucide 从「硬依赖」降级为「默认实现」，G0-6 的体积问题也随之可控。
+- **breaking**: 否。
+- **迁移成本**: 低-中（约 25 个替换点）。
+- **验收**: 用自定义图标集（如 `tabler` 组件）注入后，playground 截图无任何 lucide DOM。
+
+### 附：词表拒绝实测（说明「刻意拒绝」是有闸门的）
+
+`D:/tmp/probes-out/enum.txt`（11 条，均为预期内的编译拒绝，非缺陷）：
+
+```text
+probes/enum.tsx(6,17): error TS2322: Type '"medium"' is not assignable to type 'SoButtonSize | undefined'.
+probes/enum.tsx(7,16): error TS2322: Type '"md"' is not assignable to type 'SoInputSize | undefined'.
+probes/enum.tsx(9,14): error TS2322: Type '"processing"' is not assignable to type 'SoSemanticTone | undefined'.
+probes/enum.tsx(12,37): error TS2322: Type '"middle"' is not assignable to type 'number | "small" | "default" | "large" | undefined'.
+probes/enum.tsx(14,16): error TS2322: Type '"compact"' is not assignable to type 'SoTableSize | undefined'.
+probes/enum.tsx(15,17): error TS2322: Type '"text"' is not assignable to type 'SoButtonVariant | undefined'.
+```
+这些由 `src/naming-vocabulary.test.tsx`（5 例）锁定，是相对同类库少见的纪律。需要改的只是把 `medium`/`middle` 作为**别名接受**（见 G1-1 的 `componentSize` 讨论，AntD 用 `middle`，Radix/Mantine 用 `medium`/`md`），其余保持拒绝。
+
+### P2（可延后）
+
+| 编号 | 一句话问题 | 维度 | 证据 | 对标 | 建议 | breaking | 成本 | 验收标准 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G2-1 | `@media (forced-colors: active)` 与 `prefers-color-scheme` 各 0 处；高对比模式下 `box-shadow` 焦点环会被系统丢弃 | 可访问性 / 主题 | §0.5 计数 0/0（旧 P2-4 仍在） | Mantine/AntD 有 forced-colors 段落（未核实细节） | 补 forced-colors 块：焦点环改 `outline`，边框色用系统色关键字；`prefers-color-scheme` 仅在文档说明为「刻意不支持」（与显式皮肤定位冲突） | 否 | 中 | 强制对比模式截图下 8 个控件焦点可见 |
+| G2-2 | `color-mix()` 56 处、`@supports` 0 处 → 老浏览器语义色/阴影静默丢失 | 主题 / 工程 | §0.5 | 主流库以构建期展开或 `@supports` 兜底（未核实） | 要么在 `gen:tokens` 里预计算回退值，要么把 browserslist 收紧并把「无兜底」写进 README 支持矩阵 | 否 | 低 | 在 `@supports not (color: color-mix(…))` 下截图不含透明语义色块 |
+| G2-3 | z-index 双源：`--so-z-modal: 80`（tokens.css:50）与 `OVERLAY_Z_INDEX = 80`（overlay.ts:4），改 token 对 Modal/Drawer 无效 | 主题 | grep 命中 2 处（§0.5、G0-4） | 单一来源是主流（AntD `zIndex` 变体 token，未核实） | 与 G0-4 一并解决；短期先在 README 标注「`--so-z-modal` 不影响 JS 层叠」 | 否（若保持默认值不变） | 低 | 改 `--so-z-modal: 2000` 后 Modal overlay 实测 ≥2000 |
+| G2-4 | 仍有 1 处 index key：`src/components/SoSteps.tsx:28`（`SoStepItem` 无 `key` 字段） | API 一致性 | `grep -rn "key={index}" src/components/*.tsx \| grep -v test` = 1 | 数据驱动列表要求稳定 key | `SoStepItem` 加可选 `key`，缺失时回落 index 并在 dev 提示 | 否（加可选字段） | 低 | Steps 测试新增「中间插入一步后 DOM 不复用」断言 |
+| G2-5 | `dist/index.js.map` 394,853 B，占解包 49.4% | 工程 | §0.3 | 主流库多不发 map 或发到独立入口 | 维持现状（可调试是有意选择）；若要瘦身，`vite.config.ts:30` 一行 + 在 README 说明排障取舍 | 否 | 极低 | 决策记录进 CHANGELOG，不要求改动 |
+| G2-6 | 表格无内置虚拟滚动/列过滤/固定列（`probes/table.tsx(20,46)` `virtual` 不存在） | 覆盖面 | 探针 + `SoTable` props 清单 | AntD `virtual`（ConfigProvider 表可见）、TanStack | 依赖 G0-4 的容器暴露后再做，排在批次 B 之后 | 否 | 中 | >2,000 行 demo 首屏 <16ms 帧时间（playground 实测记录） |
+| G2-7 | `!important` 5 处（styles.css:2373,2374,2417 + reduced-motion 块内 2 处） | 主题 | §0.4-5 | 无 `@layer` 时是常见代偿 | 与 G0-6 的 `@layer` 一并清除（3 处 padding 覆盖可用更高特异性的结构选择器） | 否 | 低 | 非 reduced-motion 场景下 `!important` 计数为 0 |
+| G2-8 | `tokens.css:1` 的 51 个变量写在未限定 `:root` → 同名变量仍会覆盖宿主自定义属性（绘制层已隔离，旧 P0-2 已修） | 主题 | `styles.css:3-28` 全部门控在 `html[data-so-theme]` | Radix Themes 支持作用域容器 | 若要支持子树主题（G0-3/§2.4），把 `:root` 改为 `html[data-so-theme], [data-so-theme]`；否则文档说明该副作用面 | 是（选择器变更影响优先级） | 低 | 宿主页自定义 `--so-color-text` 在无 provider 时不被覆盖（新增 style-scope 测试） |
+
+## §4 对 docs/RELEASE-GAPS.md 的复核表
+
+`docs/RELEASE-GAPS.md` 是 0.1.0 时代的审计（195,008 B，编号 `P0-1…P0-6 / P1-1…P1-18 / P2-1…P2-10`），其中的 `Ui*` 命名与 `src/index.ts` 行号属旧基线。下表**只复算「机制是否仍在」**，一律以产物层计数或直接读函数体为准，不使用旧行号。
+
+### 4.1 P0 条目
+
+| 旧编号 | 旧断言（摘要） | 复算结论 | 本轮证据 | 新编号 |
+| --- | --- | --- | --- | --- |
+| P0-1 | 描述宣称 45 个组件，与实测不符 | **已修** | `package.json:4` 现写「40 a11y-aware components」；实测 `So*` 运行时值 = 40（§0.2）；`scripts/check-package.mjs:187-203` 把「宣称数 = 产物 `So*` 数」做成断言 | — |
+| P0-2 | 导入 CSS 即改写宿主 `:root` 字体/底色 | **已修** | `src/styles/styles.css:3,13,22,26,28` 全部以 `html[data-so-theme]` 为门；`src/style-scope.test.ts`（7 例）锁定；注释里还记录了该缺陷的漏检原因 | G2-8（残留：变量仍写在未限定 `:root`） |
+| P0-3 | 受控回调 5 套并存，其余控件传 `onChange` 直接编译报错 | **部分修复** | 「传 `onChange` 报错」已消失：12 个组件同时暴露 `onChange` 别名（`grep "onChange?:" dist/components/*.d.ts` = 12，且 JSDoc 注明 Alias）；但 `onCheckedChange`(3)/`onVisibleChange`(Tag)/`onSelect`(Menu)/`onCurrentPageChange`(Pagination) 仍并存，Menu 的 `onValueChange` 传的是 item 而非 value | G1-3 |
+| P0-4 | `resolveThemeVars` 无法满足 SSR 预设 token 取法 | **已修** | `src/theme-config.ts:117` 新增 `getPresetVars(theme, mode)`（无 DOM）；README「SSR」段与 `src/preset-tokens.test.ts`（12 例）覆盖 | — |
+| P0-5 | light 模式语义色不达 WCAG AA | **已修** | `tokens.css:161-163`（ironcore/light）与 `:194-196`（nexus/light）已定义 success/warning/danger；用本包 `contrastRatio`+`mixColors` 实测：daylight 三个语义色在其 12% tint 底上 **5.93 / 5.88 / 6.72:1**，ironcore-light danger **6.72:1**（脚本 `D:/tmp/contrast-recheck.mjs`） | — |
+| P0-6 | 中文文案与 `aria-label` 不可覆盖 | **已修** | `LocaleProvider`/`useLocale`/`defineLocale`/63 键存在，18 个组件真实消费；组件内**非注释中文字面量 0**、**静态 `aria-label="` 0**（§0.5） | G1-8（残留：只有 zhCN、日期格式硬编码） |
+
+### 4.2 P1 条目
+
+| 旧编号 | 旧断言（摘要） | 复算结论 | 本轮证据 | 新编号 |
+| --- | --- | --- | --- | --- |
+| P1-1 | 39 个组件只有 1 个转发 ref | **部分修复** | 现为 8 个（`grep -rc "= forwardRef"`），仍缺 32 个；且这 8 个的 ref 目标是内部控件而非根节点 | G0-2 |
+| P1-2 | 40 个 Props 接口中 26 个封闭 | **部分修复** | 探针证明 `data-*` 在 Input/Button/Table/Modal/Card 上已可通过；仍闭合的只有 Select / DatePicker / Popconfirm / Tooltip（`extends Pick<AriaAttributes, …>`，`SoSelect.tsx:45-49`） | G1-2 |
+| P1-3 | `T extends Record<string, unknown>` 拒绝 interface 行模型 | **已修** | `SoTable.tsx:27` 为 `T extends object`；探针用 `interface Asset` 编译通过（`probes/table.tsx` 无该报错） | — |
+| P1-4 | 9 个公开类型未再导出 | **已修** | declared 120 = re-exported 120，缺 0（`node /d/tmp/type-export-audit.mjs`） | — |
+| P1-5 | 枚举轴命名不统一 | **仍在** | `direction`/`orientation`/`mode` 三套 + Divider 同名异义；`title`/`label` 分裂；`SoAlertType='error'` vs `SoSemanticTone='danger'`；`currentPage`+`defaultPage`；`error: string` vs `error: ReactNode` | G1-3 / G1-4 / G1-5 / §2.2 |
+| P1-6 | `Modal.onConfirm` 无错误出口 | **已修** | `dist/components/SoModal.d.ts` 含 `onConfirmError`（与 Popconfirm 对齐） | — |
+| P1-7 | 浮层开合能力四档不齐 | **已修** | Modal/Drawer 有 `open`+`defaultOpen`+`onOpenChange`；Select/DatePicker/Dropdown/Tooltip 同 | — |
+| P1-8 | Modal 关闭即 `return null`，无退场 | **已修** | `src/overlay.ts:254-271` `useOverlayLifecycle` 返回 `mounted/expanded/zIndex`，Modal:83 与 Drawer:69 共用；`modal-lifecycle.test.tsx`（7 例）+ `drawer-lifecycle.test.tsx`（5 例） | — |
+| P1-9 | 全仓 0 处 `scrollIntoView` | **已修** | 非测试命中 7 处（Select/Menu/Dropdown/DatePicker 等键盘导航） | — |
+| P1-10 | 写了不存在的 `color-scheme` HTML 属性（伪验证） | **已修** | `src/theme.tsx:133` 改为 `root.style.setProperty('color-scheme', resolvedMode)`；`:121-122` 卸载时还原；旧断言已被替换 | — |
+| P1-11 | `UiSpace` 数字 size 是静默空操作 | **已修** | `SoSpace.tsx:56-57` 写 `--so-space-gap`，`styles.css:2324 gap: var(--so-space-gap, 8px)` 消费（另有 :2329/:2333 的 small/large） | — |
+| P1-12 | 4 个 token 无消费者且被 README 宣传 | **部分修复** | 复算：51 个中零消费者 **1 个** = `--so-color-on-secondary`；`--so-color-secondary` 仅 `playground/src/playground.css` 1 处；`--so-decoration`/`--so-color-pressed-overlay` 已不在表中；`README.md:80` 已改为诚实说明「no shipped component reads them yet」 | — |
+| P1-13 | 打包契约三处名不副实 | **已修** | `exports` 现为 `.` / `./styles.css` / `./tokens.css` / `./package.json`，无 `theme.css` 双指；`./tokens.css` 已可解析 | G0-6（新差距：无组件子路径） |
+| P1-14 | 缺 repository/bugs/homepage/author | **已修** | `package.json:7-26` 四字段齐备 | — |
+| P1-15 | `pack:check` 只查存在性、无消费侧冒烟 | **已修** | `scripts/check-package.mjs:187-203` 有计数一致性断言；新增 `scripts/verify-peer.mjs` 从注册表实装 + `@types/react@18.2` 冒烟 4 个真实用法；CI 跑 `pack:check --skip-registry` 与 `verify:peer` | G1-10（残留：`@deprecated` 通道仍无） |
+| P1-16 | SSR 声明覆盖全部组件、实测只测 1 个 | **已修** | `src/ssr.test.tsx:156-162` 断言「每个 `So*` 导出都在 smokeCases 中」且 `covered.size === 40`；文件级 `@vitest-environment node`；共 45 例 | — |
+| P1-17 | 只在 React 19 上验证过 | **已修** | `scripts/verify-peer.mjs` 装 `react@18.2.0 + @types/react@^18.2`、`skipLibCheck: false`，并区分「React 18 独有 / 工作树已有 / 消费方用法」三类诊断；CI 有 Peer contract 步骤 | — |
+| P1-18 | README 无浏览器范围、reduced-motion 有漏 | **部分修复** | `package.json:49-54` 有 browserslist；README「Browser and React support」段说明 `color-mix()`/`:where()` 依赖；`@media (prefers-reduced-motion)` 块（styles.css:3472）含 `animation/transition: none !important` 兜底；但 `@supports` 仍 0，无降级路径 | G2-2 |
+
+### 4.3 P2 条目（旧文档判定「不做」，本轮重新给结论）
+
+| 旧编号 | 旧断言 | 复算结论 | 本轮证据 / 新编号 |
+| --- | --- | --- | --- |
+| P2-1 | 仅 ESM、无 `require` 条件 | **仍在**（产品决策，但需文档配方） | `package.json:29-38`；→ G1-9 |
+| P2-2 | 无 CI | **已修** | `.github/workflows/ci.yml`：Node 18/22 矩阵 + Install / gen:tokens 漂移 / typecheck / playground typecheck / test / build / pack:check / peer contract 八段 |
+| P2-3 | 无 CHANGELOG / CONTRIBUTING / tag | **部分修复** | `CHANGELOG.md` 633 行、Keep a Changelog + SemVer，0.2.1 段落含字节归因；`git tag` = 2；CONTRIBUTING 仍缺 |
+| P2-4 | forced-colors / prefers-color-scheme 缺失 | **仍在** → G2-1（本轮把 forced-colors 上调为「1.0 前应做」，理由：双环 `box-shadow` 焦点环在高对比模式下必然失效，与「a11y-aware」的自我宣称直接冲突） |
+| P2-5 | 预设字体依赖非系统字体 | **仍在**（刻意） | `tokens.css:37-38,91-92,133-134` 依赖 Rajdhani/Orbitron/HarmonyOS Sans SC，无 `@font-face`；README 已说明回退 → 维持不做 |
+| P2-6 | `rowKey: string` 未收紧 | **仍在** | `SoTable.tsx:61`；→ G1-7（与 `render` 值类型一并处理） |
+| P2-7 | 焦点陷阱只拦 Tab，无 `inert` | **仍在** | `src/overlay.ts:103` `trapFocus` 走 keydown；无 `focusin` 兜底、背景无 `inert` → §2.6 上调为「1.0 前应做」（与滚动锁补偿同批） |
+| P2-8 | z-index 双源 | **仍在** → G2-3 |
+| P2-9 | 4 处 index key | **部分修复** | 现剩 1 处（`SoSteps.tsx:28`）→ G2-4 |
+| P2-10 | dist 未压缩 + 随包发 map | **仍在**（刻意） | `dist/index.js.map` 394,853 B / 解包 799,333 B = 49.4% → G2-5 |
+
+**小结.** 旧审计的 6 个 P0 已全部关闭（1 个部分残留），18 个 P1 中 **11 已修 / 5 部分 / 2 仍在**，10 个 P2 中 **1 已修 / 2 部分 / 7 仍在（多数为刻意）**。因此本轮的结论不是「旧账未清」，而是**旧账清在了正确的地方（契约、发布元数据、测试），而接口形态层面的债集中暴露在消费侧**——这正是 §3 里 G0-1…G0-6 的由来。
+
+## §5 三条定位路线
+
+### 路线 A：继续「小而美的三主题全家桶」（扩组件 + 收接口）
+
+- **内涵**: 保持「带样式组件库」形态，把 §2.1 的阻断项补到 55–60 个组件，同时用 `SoConfigProvider` 把默认层补齐。
+- **收益**: 复用现有全部资产（3,702 行 CSS、217 测试、5 个发布闸门、命名纪律）；对使用者心智零变更；发版节奏可保持 0.x 小步。
+- **成本**: 组件补齐是线性人力（批次 A 约 25–40 人日，批次 B 再 20+），且每补一个组件就多一份 a11y/主题/文案回归面；与 AntD/Mantine 正面竞争覆盖面没有胜算，这是路线本身的天花板。
+- **对 G 条目**: 解 G0-5、G1-1；但**不自动**解 G0-1/G0-2/G0-3/G0-4/G0-6（它们与组件数量无关）。
+
+### 路线 B：转「无头 + 主题层」双出口
+
+- **内涵**: 把 DOM 结构与行为抽成无头层（parts、`data-state`、可组合子件），皮肤变成可选 preset；对外同时提供 `soforge-design/headless` 与 `soforge-design/themed`。
+- **收益**: 一次性解决 G0-3（parts 天然带来 `classNames`/`styles`）、G1-12（compound + `asChild`）、G0-2（每部件可 ref）；与 Tailwind/shadcn 生态兼容，市场叙事更强。
+- **成本**: 40 个组件的 DOM 结构、全部 349 个类名与 a11y 测试断言需重写；`@floating-ui` 的耦合点（8 处内联样式）要重做；这是**一次 1.0 级别的重写**，且新 API 与 0.2.x 完全不兼容。参照物：Radix 把每个原语做成独立包，其成本量级远超一个组件库的常规迭代。
+- **对 G 条目**: 覆盖面最广，但唯一能落地的形态是「新版本重写」，不是渐进迁移。
+
+### 路线 C：「shadcn 式可复制源码 + Tailwind 友好」
+
+- **内涵**: 不再以 npm 包为主交付，改提供 registry/CLI 把组件源码复制进项目，配 cva 变体表 + `cn()`。
+- **收益**: 彻底消除 G0-6（无 bundle 概念）与 G0-3/G1-12（源码在用户手里）；定制摩擦最低。
+- **成本**: **直接放弃本库的两个核心资产**：`createTheme` 运行时 token 替换 + 三套预设皮肤（shadcn 的定制模型是「改源码」，与「改 CSS 变量」互斥）；同时放弃 `--so-*` 体系、CHANGELOG/pack:check/verify-peer 这条发布链，也要重写 3,497 行 CSS 为 Tailwind 类。对一个卖点是「三主题」的库，这是换产品而非改产品。
+- **对 G 条目**: 只解样式与产物两类，表单/i18n/覆盖面问题原样存在（shadcn 自身也依赖 react-hook-form + zod 的官方配方）。
+
+### 推荐：A 为主干，吸收 B 的三个机制
+
+**推荐路线 = A（继续带样式组件库），但把 B 的三个机制当作「接口修复」提前做掉：parts 级 `classNames`/`styles` 注入、`unstyled` 开关、图标与文案注入表。同时借 C 的文档做法（每组件 API 表 + playground 即文档）。**
+
+理由（一句话）：当前最大流失点全部发生在**接口形态层**（G0-1…G0-4、G0-6），这些修复不需要改动 DOM 结构和 3,497 行 CSS，而 B/C 两条路线都以废弃「运行时三主题」这一唯一差异化资产为前提——用重写换通用性，等于用定位换工具性。
+
+**判定线（何时该改选路线 B）**: 若产品决策改为「目标用户是 Tailwind/shadcn 工作流而非需要开箱三主题的团队」，则 B 优先；此时应先冻结 0.x 的 props 面（做完 G0-1…G0-4），把无头层作为独立 major 发。
+
+## §6 分期路线图
+
+前提：0.2.1 目前**未发布**（registry `latest = 0.2.0`），建议 0.2.1 按原计划只做门禁与文档校正、不含本轮改动，把本轮项全部排进 0.3.0+。
+
+### 0.3.0 —— 接口形态修复（除 1 项外全为纯增量）
+
+| 项 | 内容 | 性质 |
+| --- | --- | --- |
+| G0-1 部分 | 6 个控件补真实 `onBlur` 出口；新增 `useSoField()` 适配层；README RHF 配方 | 纯增量 |
+| G0-2 过渡 | 32 个组件新增 `rootRef` prop（不动现有 8 个 ref 语义） | 纯增量 |
+| G0-3 首批 | Button / Input / Select / Table / Modal 五个高频组件加 `classNames` + `styles`；8 处内联样式移入 CSS | 纯增量 |
+| G0-4 | 浮层 `container` / `lockScroll` / `zIndex` props + Portal 目标可配置 + 滚动条补偿 | 纯增量 |
+| G1-2 | Select / DatePicker / Popconfirm / Tooltip 接口由 `Pick<AriaAttributes>` 改为 `Omit<HTMLAttributes>` 交叉 | 纯增量（类型放宽） |
+| G1-8 部分 | 发 `enUS`；DatePicker 加 `format` / `weekStartsOn` | 纯增量 |
+| G1-6 | 自建 `SoPlacement` 联合，接受 `topLeft` 别名，切断 `@floating-ui` 类型外泄 | 纯增量 |
+| G1-13 | 图标注册表（`SoConfigProvider.icon`） | 纯增量 |
+| G2-4 | `SoStepItem.key` | 纯增量 |
+| **G0-6** | **`preserveModules` + `exports` 组件子路径 + `@layer` 包裹** | **`@layer` 属破坏性**（层内优先级变化），其余无感 |
+| G1-10 | 建立 `@deprecated` + codemod 通道，为 0.4/1.0 的改名铺路 | 工具，无外部行为 |
+
+### 0.4.0 —— 表单与编排（含破坏性改名，全部先经 deprecation 期）
+
+| 项 | 内容 | 性质 |
+| --- | --- | --- |
+| G0-5 批次 A | `SoForm` + `SoFormField`（自带 values/errors/touched，可注入 zod/yup） | 纯新增 |
+| G0-5 批次 A | `SoInputNumber`、`SoAutoComplete`、`SoNotification` + `useNotification`、`useModalConfirm()` | 纯新增 |
+| G1-3 | 受控名统一：`currentPage`→`value`、`activeKey`→`value`、`selectedKey`→`value`、`visible`→`open`；旧名保留为 alias 并标 `@deprecated` | 软破坏（1.0 硬移除） |
+| G1-4 | `items[].label` 规范化，`title` 转 alias | 软破坏 |
+| G1-5 | 轴向统一 `orientation`；Divider 改 `align` | 软破坏 |
+| G1-1 | `SoConfigProvider`（size/disabled/popup container/icon/locale 全局默认），旧三 provider 转 alias | 纯新增 |
+| G1-7 | `SoTableColumn<T, K>` 使 `render` 值类型可推导；`rowSelection.type` | 纯增量（泛型加默认参） |
+| G0-3 剩余 | 其余 35 个组件的 parts 注入 | 纯增量 |
+
+### 1.0.0 —— 收敛与冻结
+
+| 项 | 内容 | 性质 |
+| --- | --- | --- |
+| 移除 0.4 的全部 `@deprecated` alias（`currentPage`/`activeKey`/`selectedKey`/`visible`/`title`/`direction`） | 破坏性 | 高 |
+| G0-2 终态 | `ref` 统一指向根节点，`rootRef` 合并回 `ref` | 破坏性 |
+| G2-1 / §2.6 | forced-colors 适配、背景 `inert`、`focusin` 兜底 | 纯增量 |
+| G1-11 | 40 份组件 API 表 + 三页 playground（Form / Locale / 样式覆盖），CI 漂移闸门 | 纯增量 |
+| G1-9 | `'use client'` banner + Next/jest 配方文档 | 纯增量 |
+| 版本支持矩阵 | 明确 React 18.2/19、Node 18/20/22、浏览器基线与「无 `@supports` 兜底」声明 | 文档 |
+
+**里程碑验收线（可当作 1.0 的 Definition of Done）**: ①`D:/tmp/sforge-consumer/probes/*` 十个探针在 `@types/react@19` 与 `@types/react@18.2` 下合计只剩「刻意拒绝」类报错（enum 探针的 11 条）；②单组件 import 的 min 体积 ≤ 12 KB；③用 soforge + RHF + zod 写一份 CRUD 表单，自写代码 ≤ 200 行且无 `!important`。
+
+## §7 不做清单（及理由）
+
+| 项 | 结论 | 理由 |
+| --- | --- | --- |
+| Tree / TreeSelect / Cascader / Transfer | **不做** | 四者的正确性成本（虚拟、拖拽、多选半选、搜索、惰性加载）远高于其余组件，合计 ≈ 30 人日；后台场景可用 `react-arborist` 等代偿。写进 README 的「推荐搭配」比实现它更划算 |
+| Calendar 独立月视图、Tour、Mentions、Watermark、QRCode | **不做** | 与「三主题表单/展示库」定位无关；外部方案成熟，且需要额外的图形/无障碍工作 |
+| Image 预览组、Carousel、Statistic、Rate | **不做**（保留可插槽） | `SoEmpty`/`SoResult` 已允许 `icon`/`children` 注入，视觉件交给业务更合适 |
+| Layout / Grid / 12 栅格 | **不做** | `SoSpace` + Tailwind/flex 已足够；内置栅格在 Tailwind 生态里是负债 |
+| CJS 双构建 | **不做**（维持 ESM-only） | 与旧 P2-1 决策一致；改为在 README 提供 jest/webpack 配方（G1-9 的一部分） |
+| cssinjs / vanilla-extract / 内置 Tailwind 预设 | **不做** | 与「CSS 变量 + 运行时 `createTheme`」互斥，且会引入构建期依赖；本库差异化恰在后者 |
+| 内置 `@font-face` / web 字体 | **不做** | 体积与许可成本；`tokens.css:37,91,133` 的字体名回退链已在 README 说明 |
+| `prefers-color-scheme` 自动跟随 | **不做** | 与 `theme.tsx:86-92` 的「显式 mode + 受控 + localStorage 持久化」模型冲突；旧 P2-4 的判断成立 |
+| 全量 compound parts / `asChild` / 多态 `component` | **不做**（属路线 B） | 需要重写 40 组件 DOM 与全部样式断言；本轮只做 G1-12 的两个低成本替代（`href`/`as` + `soButtonVariants`） |
+| 组件级 CSS 拆分（每组件一个 .css） | **不做** | 与 `@layer` + 单文件相比收益低；69,630 B（gzip 10,509 B）单文件可接受 |
+| 语义色对比度二次调参 | **不做** | P0-5 复算已达标（5.88–6.72:1），再调属审美范畴 |
+| `sideEffects` 精确到文件级 | **不做**（先做 G0-6） | 真实瓶颈是单 chunk 与模块级依赖 import，不是 barrel 的 `sideEffects` 声明 |
+
+## §8 未核实与取证缺口登记
+
+以下结论**未**达到「当场复算」强度，写作时已降级或标注，后续施工前应补齐：
+
+| 编号 | 未核实内容 | 影响面 | 建议补法 |
+| --- | --- | --- | --- |
+| U-1 | Arco Design / Semi Design / Material UI / Headless UI / Ariakit 的具体 API 名与默认值——本轮只联网核实了 AntD `ConfigProvider`、Mantine Styles API、Radix Tabs、shadcn Button 四处 | §2 对标叙述 | 若要据此定 API，需逐页核实并附 URL |
+| U-2 | AntD `Form.Item` 的 `trigger` / `valuePropName` 字段名（按文档口径陈述，未抓取该页）；其 FAQ 关于静态 `message`/`Modal.confirm` 不继承上下文的表述已核实 | G0-5 的建议细节 | 抓 `ant.design/components/form` 与 `config-provider` |
+| U-3 | Mantine `unstyled` 在 v7 是否仍对全部组件生效（核实到 Styles API 页与「Unstyled / headless」入口存在） | G0-3 方案取舍 | 读 `mantine.dev/styles/unstyled/` |
+| U-4 | Radix 浮层 `side`/`align` 词表、React Aria `I18nProvider`/`useDateFormatter` 名称 | G1-6 / G1-8 | 各抓 1 页 |
+| U-5 | `SoSelect` 的 ARIA 组合（`role="combobox"` + `aria-activedescendant` + `aria-expanded` 完整集）、`SoMenu` 的 roving tabindex——只做了 `Escape`/`ArrowDown` 命中数与 `scrollIntoView` 存在性的产物层验证 | §2.6 | 逐组件 APG 对照清单（建议纳入 1.0 DoD） |
+| U-6 | 「RHF 的 `field.onBlur` / `field.ref` 被静默丢弃」来自类型面 + 读码（`SoSelect.tsx:45-49` 无 `onBlur` 声明），**未**跑 jsdom 事件时序测试 | G0-1 严重度判定 | 写一条「Select 失焦后 touched 应转 true」的失败测试 |
+| U-7 | 真实浏览器视觉回归：高对比模式、RTL、打印、缩放下的焦点环与浮层裁切均未测 | G2-1 / G0-4 | 需浏览器侧取证 |
+| U-8 | Next.js App Router 中缺 `'use client'` 的实际后果未实测，只验证源码无顶层 `window` 访问 | G1-9 | 建最小 Next 工程验证 |
+| U-9 | 上一轮的「单组件 gzip 前 26,610 B / 全量 import 101,381 B」本轮**未能复现**（三种方法均未得该值，口径亦不同） | §0.3 | 视为历史读数，以 §0.3 表为准 |
+| U-10 | lucide 图标 25 个 = `src/components/*.tsx` import 去重，未含 playground；`dist/index.js:4` 的标识符为 26 个 | G1-13 | 以 dist 行作为上限口径 |
+| U-11 | 解包 799,333 B 沿用 `npm pack` 口径；本轮新增文件因 `files: ["dist","CHANGELOG.md"]` 不入包，**该推断未重跑 pack 验证** | §0.3 | 施工轮再跑一次 `npm pack` |
+
+## 附录 A 复算脚本与探针清单
+
+**取证未使用任何仓库内新文件**；所有脚本与探针都在仓库外。本轮仓库唯一改动 = 本文件。
+
+| 路径 | 作用 | 重跑 |
+| --- | --- | --- |
+| `D:/tmp/sforge-consumer/` | 消费侧盲测工程（`soforge-design` 由 `npm pack` 产物安装、`react@19.0.0`、`@types/react@19.3.3`、`react-hook-form`、`zod`、`typescript`） | `cd D:/tmp/sforge-consumer && npm install` |
+| `D:/tmp/sforge-consumer/probes/*.tsx` | 10 个探针，对应 §3 引用的报错原文 | 见下行 |
+| `D:/tmp/probes-out/*.txt` + `README.txt` | 10 份探针 tsc 输出共 166 行（目录含 README 计 168 行）与重跑命令 | 见下方代码块 |
+| `D:/tmp/exports.mjs` | 运行时值 / 类型名 / `So*` 计数（§0.2） | `node /d/tmp/exports.mjs` |
+| `D:/tmp/type-export-audit.mjs` | 声明 vs 再导出类型（P1-4 复算） | `node /d/tmp/type-export-audit.mjs` |
+| `D:/tmp/token-audit2.mjs` | token 消费者计数（宽松匹配 `var(--x`） | `node /d/tmp/token-audit2.mjs` |
+| `D:/tmp/css-orphans.mjs` / `css-orphans2.mjs` | `.so-*` 类可达性（第一版 77 为假阳，第二版 0） | `node /d/tmp/css-orphans2.mjs` |
+| `D:/tmp/item-label.mjs` | item/option 字段名分裂表（§2.2） | `node /d/tmp/item-label.mjs` |
+| `D:/tmp/prop-matrix.mjs` / `prop-names.mjs` / `api-matrix.mjs` | 每个 `So*Props` 的 props 名与受控轴矩阵 | `node /d/tmp/prop-matrix.mjs` |
+| `D:/tmp/i18n-hard.mjs` / `i18n-hard2.mjs` | 组件中文字面量扫描（第一版 6 处命中全为 JSDoc，第二版过滤注释后 0） | `node /d/tmp/i18n-hard2.mjs` |
+| `D:/tmp/shake3.mjs` `shake5.mjs` `shake6.mjs` `shake7.mjs` | esbuild 体积与模块归因（含源码 vs dist 对照） | `node /d/tmp/shake7.mjs` |
+| `D:/tmp/sforge-consumer/vite.probe.config.js` + `rollup-entry.js` | vite/rollup 口径单组件体积（换 `rollup-entry.js` 的 import 即换探针） | `node D:/code/github/soforge-design/node_modules/vite/bin/vite.js build --config vite.probe.config.js` |
+| `D:/tmp/contrast-recheck.mjs` | 用本包 `contrastRatio`/`mixColors` 复算 P0-5 | `node /d/tmp/contrast-recheck.mjs` |
+| `D:/tmp/vitest.json` + `D:/tmp/vr.mjs` | 2026-12-12 16:54 全量测试 JSON（22 文件 / 217 用例 / 98 suite） | `npx vitest run --reporter=json --outputFile=D:/tmp/vitest.json && node /d/tmp/vr.mjs` |
+
+探针重跑命令（完整形态）：
+
+```bash
+cd D:/tmp/sforge-consumer
+for f in form passthrough refs composition styling overlay missing enum table i18n; do
+  ./node_modules/typescript/bin/tsc --noEmit --strict --target ES2022 --module ESNext \
+    --moduleResolution Bundler --jsx react-jsx --skipLibCheck --lib ES2022,DOM,DOM.Iterable \
+    probes/$f.tsx > /d/tmp/probes-out/$f.txt 2>&1
+done
+```
+
+**只读命令速查**：
+
+```bash
+git rev-parse --short HEAD; git status --short
+ls src/components/*.tsx | wc -l
+grep -rc "= forwardRef" src/components/*.tsx | grep -v ":0"
+grep -rn "@deprecated" src dist --include=*.ts --include=*.tsx | wc -l
+grep -rn "getPopupContainer\|container?:\|mountNode\|portalContainer" src/*.ts src/components/*.tsx src/*.tsx | wc -l
+grep -c ":where(" src/styles/styles.css; grep -c "@layer" src/styles/*.css; grep -c "!important" src/styles/styles.css
+grep -c "color-mix" src/styles/styles.css src/styles/tokens.css
+wc -l README.md CHANGELOG.md; ls docs/; git tag | wc -l
+npm pack --pack-destination /d/tmp        # 只写 /d/tmp，不碰仓库
+```
+
+---
+
+## §9 决策与状态追加（2026-12-12 Round 2，追加不覆盖 §0–§8）
+
+> 本节由 Leader 代录用户拍板与实测结论。§0–§8 的正文、编号与读数一律未改写，作为计划时历史保留；与本节冲突处**以本节为准**。
+
+### 9.1 路线与批次
+
+用户选定**路线 A**（保持「三主题皮肤库」定位，先修接口形态），并放行 0.3.0 批次。实施分三棒落地，工作树未提交（HEAD 仍 `3d4737d`，`package.json` version 仍 `0.2.1`）：
+
+| 棒 | 覆盖编号 | 交付面 |
+| --- | --- | --- |
+| 批次一 | G0-1 部分 / G0-2 过渡 / G1-2 / G2-4 | `onBlur` 出口、`useSoField`、`rootRef`、四接口放宽、`SoStepItem.key` |
+| 批次二 | G0-3 首批 / G0-4 / G1-6 / G1-13 | `classNames`+`styles`、`container`/`lockScroll`/`zIndex`、`SoPlacement`、图标注册表 |
+| 批次三 | G0-6 非破坏部分 / G1-8 部分 / G1-10 | `preserveModules`+组件子路径、`enUS`、`DatePicker.format`/`weekStartsOn`、codemod 通道 |
+| Round 3（样式级联棒，2026-12-12） | G0-6 的 `@layer` 部分 / G2-7 | `so-tokens` < `so-base` < `so-components` 包裹 + 顺序声明、`src/css-layer-support.test.ts`、3 处 `!important` 清除、README 共存配方、真机级联取证 |
+| Round 4（文档定稿棒，2026-12-13） | G0-6 §3 的文档面 | 只改文档：README 补 reduced-motion 出口、preflight 覆盖、`@import` 位置陷阱与安全路径、CSSOM 计数口径；CHANGELOG 同步 Breaking/Migration/Provenance 与验证边界；本节 §9.3 改判、新增 §9.6 |
+
+
+### 9.2 §6 里程碑验收线的实测处置
+
+- **②（单组件 min ≤ 12 KB）达成且大幅超额**：Leader 独立复跑 `npm run bundle:check` 得 `esbuild 1,141 B / vite 1,837 B`、`subpaths 39/39`。
+- **①（十探针只剩「刻意拒绝」类报错）判定为 0.3.0 不达成**。根因不是实现缺陷，而是该标准本身需破坏性改动才能闭合：`SoSwitch` / `SoCheckbox` 没有布尔 `value` 属性（继承到原生 `string | number | readonly string[]`），叠加 `SoSwitch.label` 必填，`{...register('x')}` 直排在现契约下恒不可满足。验收棒在 `@types/react@19.3.3` 与 `18.2.0` 双口径下测得 `diff` 为空。
+- **用户裁定**：G0-1 的完整闭合与 D-9 一并推到 **0.4.0**，与 G1-3/G1-4 改名同批，走 `@deprecated` + codemod 缓冲期。0.3.0 对外契约定调为「RHF 必须经 `useSoField` / `Controller`」，README 已按此写。
+- **③（RHF+zod CRUD ≤200 行）** 留待 0.4.0 判定。
+
+### 9.3 一处对本文建议的更正
+
+§3 G0-6 把 **`@layer` 包裹列为「破坏性、留待放行」**。**该建议已执行**（Round 3 样式级联棒，2026-12-12；用户在 Round 2 授权本轮 0.3.0 就做），结果与实测见 §9.5：`so-tokens` < `so-base` < `so-components` 包裹与顺序声明已落盘，`CHANGELOG.md` 已开 `### Breaking changes` 记录五项后果与迁移配方。因此 §3 `:410` 的「需在 1.0 或 `0.3.0` 的 `### Breaking` 段落声明」与 G0-6 行的「留待放行」自本节起不再是待办。同条建议附带的**「补一轮视觉回归」本轮不做**（用户裁定，理由与代价记在 §9.6 第 2 条与 CHANGELOG → *Provenance and tracking state (0.3.0 target)*），该缺口在验收侧报告点名，不在本文掩盖。
+
+### 9.4 一条被打回的检查结论
+
+验收棒曾判「深路径 `soforge-design/dist/index.js` 由可用变为 `ERR_PACKAGE_PATH_NOT_EXPORTED`，属未登记的破坏性变更」。**该判定的基线不成立**：`git show HEAD:package.json` 的 `exports` 只列 `.`、`./styles.css`、`./tokens.css`、`./package.json`，从未含 `./dist/*`；Node 在 `exports` 存在时即封死未列出的子路径，故改动前同样被拒。修复棒已要求用 `git archive HEAD` 重建基线复现后再裁定，不得据此改 CHANGELOG 的 Breaking 段。
+
+### 9.5 `@layer` 包裹的执行结果与本文数字的更正（2026-12-12 Round 3）
+
+分段（施工清单 `D:/tmp/layer/segments.md`，先定后写）：`src/styles/tokens.css` 整份进 `@layer so-tokens`；`src/styles/styles.css` 把 `html[data-so-theme]` 系的五段页面级 reset（现 `:10-41`）进 `so-base`，其余全部（`.so-*`、`@keyframes`、三段 `@media`）进 `so-components`。两份表最前各有一条 `@layer so-tokens, so-base, so-components;`，位置在 `@import` 之前（`@layer` 语句允许先于 `@import`，规则语句不允许）。真机 CSSOM 形状：`order:so-tokens,so-base,so-components` ×2 + `block:so-tokens:5` / `block:so-base:5` / `block:so-components:508`。
+
+现值（`wc -l` / `stat`，与包裹前对照）：`styles.css` 3,549 → **3,563** 行 / 71,253 → **72,343** B，`tokens.css` 205 → **211** 行 / 8,671 → **9,040** B；`npm run build` 后 `dist/styles.css`、`dist/tokens.css` 与源文件 md5 全等（`751fa84e…` / `c66b1f13…`）。差异是纯插入：`diff` 对包裹前自照 0 删除行（`src/interactions.test.tsx` 断言零缩进原文子串，故不重排缩进）。
+
+三个陷阱的实测结论（宿主页 `D:/tmp/layer/probe/`，Chrome/150.0.7871.250，六变体 6,966 条 computed style 路径比对存 `D:/tmp/layer/readings/compare.md`）：
+
+1. **未分层压过分层**：`body margin-top 0px → 24px`、`html font-family "HarmonyOS Sans SC" → "Host Serif"`、`body background rgb(26,26,26) → rgb(250,250,250)`；特异度让位的最干净一条是 `.so-button--primary`（0,1,0，宿主）压过库的 `.so-button.so-button--primary.so-button--default`（0,2,0）——`ironcore/dark` 由 `rgb(26, 26, 26)`、`ironcore/light` 由 `rgb(255, 255, 255)` 统一翻成宿主的 `rgb(9, 99, 9)`。
+2. **层内 `!important` 反转**：库剩两处（`styles.css:3559-3560`，reduced-motion 块内 `animation: none` / `transition: none`）压在宿主非分层 `!important` 之上——headless `--force-prefers-reduced-motion` 对照：入层前 `animation-duration 9s`（宿主赢），入层后 `0s`（库赢），`normal` 腿 9s 作对照证伪「环境没生效」。反证腿 `after-imp`（把三处 flag 加回去）：`td utility padding-left 3px → 8px`、`expanded cell 2px → 16px`，即库重新盖住宿主覆盖，故那三处必须留在库侧不带 flag。
+3. **老引擎整块丢弃**：支持地板 Chrome/Edge 99、Safari 15.4、Firefox 97 已写成可执行守卫 `src/css-layer-support.test.ts`（下界逐引擎比对 + 基线引擎必须仍出现在 `browserslist`，删条目也红），README「Browser and React support」同步声明低于地板不受支持；不是散文承诺。
+
+对本文既有数字的更正（§0–§8 作为计划时历史保留，冲突以本节为准）：
+
+- **§0.4-5「`!important` 是 5 处」与 §8 G2-7 行**：现值 **2 处**（`styles.css:3559-3560`，去注释后的产物层计数；源码 `grep -c important` 会多命中本轮新增注释里的 4 次提及，不作口径）。裁决：3 处 padding 覆盖改由复合类 + 源码在后取胜，reduced-motion 2 处刻意保留。
+- **G2-7 的「scrollbar 补偿」说法不成立**（工单前提，实测推翻）：`src/**` 内无任何 scrollbar 机械（只有 `styles.css` ~935 一处 `scrollbar-width: thin`）；那两处 `padding-*: 8px !important` 的真实对手是同为 (0,2,0) 的 `.so-table--small/--large .so-table__cell`，与滚动条无关。
+- **§0.3 / 附录 A 的 `@layer` 计数**：`grep -c "@layer" src/styles/*.css` 现读 `styles.css` **6** / `tokens.css` **3**（含注释自指），去注释后的出现数是 **3 / 2**（顺序声明 + 各自的块开括）。判「机制在位」请用 CSSOM 层名清单或 `src/css-layer-support.test.ts`，不要用这两条 grep。
+- **行号锚点漂移**：本轮对 `styles.css` 的净偏移是 `@import` 以上 +5、`so-base` 体内 +7、`@layer so-components` 开括至表格列规则 +10、其后 +13、表尾 +14；叠加批次一–三既有位移后，本文旧锚点须逐条重算（样本：`styles.css:2324` → 2,386，其中批次二 +52、本轮 +10；`styles.css:1779` → 1,789；`tokens.css` 全体 +5，如 `:50` → `:55`）。`CHANGELOG.md` 的 `styles.css:1779` 与 `src/style-scope.test.ts` 的九个 host-painting 行号已按新值改写；`docs/test-report.md`、`docs/RELEASE-GAPS.md` 是带日期的报告，未回填。
+- **§3 G0-6 的 `dist/styles.css` 69,630 B（gzip 10,509）** 与 **§8「不做」行的同值** 均为入层前读数：现读 **72,343 B / gzip 12,323 B**（`tokens.css` 9,040 / 2,278）。增幅是 14 行包裹文本，`@layer` 本身不复制任何选择器。
+
+证据缺口（如实登记）：Qoder 内置浏览器面板处于隐藏状态时 `take_screenshot` 静默 no-op，`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE … visible=false, attached=false`（`activate()` 之后同样），故本轮**没有像素对照**。替代腿是同一 Blink 内核的 computed style + `getBoundingClientRect` 读数（内置浏览器腿与 `--headless=new --dump-dom` 腿各跑一遍，两套 JSON 都在 `D:/tmp/layer/readings/`），以及 `file://` 不可用的教训：`tab.goto` 会剥掉 `file://` 的 query，早先 13 条读数因此全是默认变体，改用 `http://127.0.0.1:5177` 后全部重取。**jsdom 一律不作层叠结论**：jsdom 25.0.1 直接拒绝解析 `@layer`（`Could not parse CSS stylesheet`，`styleSheets[0] === null`），`src/style-props.test.tsx` 因此把包裹行剥掉再喂 jsdom，并由新增 2 例钉住「剥离不动声明」。
+
+未做 / 留给放行决定：`package.json` version 仍 `0.2.1`（bump 属发布提交）；未 commit / push / publish；reduced-motion 的反转是否要改成「库侧也去掉 `!important` + 文档要求宿主自带层」**已由用户裁定为「保留库侧 flag」**，出口配方与九腿实测记在 §9.6 第 1 条；视觉回归 harness 仍无（本轮只交付 `D:/tmp/layer/probe/` 的一次性采样宿主，按约定不进仓），**本轮亦不补像素回归**，裁定与代价见 §9.6 第 2 条。
+
+### 9.6 文档定稿棒的三项决定与一处前提落点（2026-12-13 Round 4）
+
+> 本棒只改文档（`README.md`、`CHANGELOG.md`、本节）；`src/**` 零变更，`scripts/**` 与 `vite.config.ts` 各改一处现读包体积数字（`scripts/check-package.mjs:63`、`vite.config.ts:34`，等宽改写故不改字节数），`src/styles/styles.css` / `src/styles/tokens.css` / `src/css-layer-support.test.ts` 的 md5 与 Round 3 收工值一致（`751fa84e…` / `c66b1f13…` / `139a637a…`，101 文件清单见 `D:/tmp/docs-final/before-src-scripts.md5`：100 OK / 1 FAILED 即 `check-package.mjs`）。
+
+1. **reduced-motion 的两处 `!important` 保留**（用户裁定）。取舍：库的静止状态不可被宿主样式表绕过。代价按实测写清 —— 受影响面只有 `animation` 与 `transition` 两个属性（`styles.css:3537-3562`：21 个选择器、2 条 `!important` 声明，是仓内仅剩的两条；产物层 `grep -o '!important' dist/styles.css` 的 raw 命中是 **6**，多出的 4 次在 `:2433` / `:2480` 两段注释里，口径同 §9.5 第 1 条）。宿主的唯一反向出口是**排在最前的合并顺序声明 + 自有层**，且该语句必须比库自己的顺序声明先被级联图读到：
+
+   ```css
+   @layer lvfirst, so-tokens, so-base, so-components;
+   @layer lvfirst { .so-spinner { animation: my-spin 9s linear infinite !important; } }
+   ```
+
+   九腿实测（宿主页 `D:/tmp/docs-final/rm-exit-lab.html`，驱动 `rm-exit-legs.mjs` / `rm-exit-legs-56.mjs` / `rm-exit-http.mjs`，`--force-prefers-reduced-motion`；读数 `rm-exit-readings-4legs.json` / `rm-exit-readings-http-12456.json` / `rm-exit-readings-http-78.json` / `rm-exit-readings-http-9.json`）：非分层普通声明、非分层 `!important`、排在 `so-components` 之后的自有层、写进 `@layer so-components` 的 (0,2,0) 复合类、同层同特异度 (0,1,0)，以及把宿主表插到库 `<link>` 之前的后两种变体与库前的非分层 `!important` 对照 —— **全部** `animation: none / 0s`；只有 `lvfirst` 腿得 `lvspin / 9s`。reduce 关闭时九腿一律 `lvspin / 9s`，这是「宿主规则本身在位」的对照腿。`@media (prefers-reduced-motion: no-preference)` **不是**出口：该态下宿主块根本不匹配（同页 `outline-style` 探针仍读 `none`，用以区分「没生效」与「被压住」），`CHANGELOG.md` 迁移条目原先给出的这句已删并换成本条配方。
+2. **本轮不补像素回归**（用户裁定）。已交付的替代证据是同 Blink 内核的 computed style + `getBoundingClientRect` 读数（6,966 条路径，`D:/tmp/layer/readings/compare.md`，内置浏览器腿与 `--headless=new --dump-dom` 腿各一遍）加上 §9.5 与本条的级联实验。因此「无像素对照」是**已登记的验证边界**而非疏漏：栅格化差异（字形、阴影、渐变）本轮测不出来。该口径已同时写进 `CHANGELOG.md` → *Provenance and tracking state (0.3.0 target)* 的验证段与风险行，视觉回归 harness 仍推 0.4.0。
+3. **G2-7「scrollbar 补偿」前提的机制落点**（Round 3 验收棒打回工单前提，§9.5 第 2 条已登记「说法不成立」，本条补齐真实实现所在）：`--so-scrollbar-width` 在 `src/` **0 命中**，仓内从未有过该 token；真实的滚动条补偿是 JS 内联样式 —— `src/overlay.ts:33` `measureScrollbarGap()`（`window.innerWidth - document.documentElement.clientWidth`，`gap > 64` 视为不可信并返回 0）与 `src/overlay.ts:39` `lockBodyScroll()` 写 `body.style.paddingRight`（宿主已有右内边距时累加而非覆盖）。被那轮撤掉的三处 `!important` 与之无关，它们是 `.so-table__header-cell--utility` / `.so-table__cell--utility` 的 `padding-right` / `padding-left` 和 `.so-table__expanded-cell` 的 `padding`（见 §9.5 与 CHANGELOG *Breaking changes* 第 4 项）。
+
+---
+
+*本文为 2026-12-12 只读审计产物（§0–§8）。所有「现状」数字均可用 §0 与附录 A 的命令复算；对标 API 凡未逐条核实者已在 §8 标注。实现与设计不在本轮范围——后续施工与其结论见 §9。*

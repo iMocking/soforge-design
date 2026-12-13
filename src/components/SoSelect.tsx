@@ -9,7 +9,8 @@ import {
 } from 'react';
 import { isValidElement } from 'react';
 import type {
-  AriaAttributes,
+  FocusEvent as ReactFocusEvent,
+  HTMLAttributes,
   KeyboardEvent as ReactKeyboardEvent,
   ReactNode
 } from 'react';
@@ -22,12 +23,45 @@ import {
   useFloating,
   useInteractions
 } from '@floating-ui/react';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
-import { cx, Portal, useControllableState } from '../utils.js';
+import {
+  cx,
+  Portal,
+  useBlurGate,
+  useControllableState,
+  useForkRef,
+  type SoBlurHandler,
+  type SoRootRefProps
+} from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 import { useLocale } from '../locale.js';
+import { type SoContainerProps } from '../overlay.js';
+import { partStyle, type SoStyleProps } from '../style-props.js';
 
 export type SoSelectValue = string | number | null;
 export type SoSelectSize = 'small' | 'default' | 'large';
+
+/**
+ * G0-3 部件名。控件本体分三层（`root` 外层 `div.so-select` / `control` 内层定位壳 / `trigger`
+ * 真正可聚焦的 `role="combobox"`），面板一侧用 `menu` 而不是 `dropdown`——库内类名就是
+ * `so-select__menu`，注入键与源码里的类名同名，不需要再记一张映射表。
+ */
+export type SoSelectPart =
+  | 'root'
+  | 'control'
+  | 'trigger'
+  | 'value'
+  | 'caret'
+  | 'clear'
+  | 'error'
+  | 'menu'
+  | 'search'
+  | 'searchInput'
+  | 'option'
+  | 'optionBody'
+  | 'optionLabel'
+  | 'optionDescription'
+  | 'optionCheck'
+  | 'empty';
 
 export interface SoSelectOption {
   label: ReactNode;
@@ -37,16 +71,26 @@ export interface SoSelectOption {
 }
 
 /**
- * 1089 第四批（B3，已授权跨包修）：白名单里补 `aria-label`，透传到下拉触发器
- * （`role="combobox"` 的按钮）。可选 prop、只增不改既有语义：不传时行为与此前完全一致，
- * 可访问名仍由可见值文本推导；传了则由调用方命名（芯片类控件的可见文本只有当前值，
- * 缺少「这是什么」）。其余未列出的 aria/原生属性仍不透传，避免把根节点结构变成隐式契约。
+ * 属性透传到根 `div.so-select`：G1-2 之前这里是 `Pick<AriaAttributes, …>` 的闭合接口，
+ * `style` / `data-*` / 原生事件全部无处安放，是四处闭合接口之一。被库占用而不走透传的键：
+ * `children`（面板由 `options` 渲染）、`value` / `defaultValue` / `onChange` / `onValueChange`
+ * （值语义，非事件语义）、`onBlur`（见下）、`id`（落点是触发按钮，见下）。
+ * 两个有意为之的落点差异：
+ * ①`aria-label` / `aria-describedby` / `aria-invalid` 落到 `role="combobox"` 的触发按钮，
+ *    那才是可访问名与错误态的宿主（1089 第四批 B3 的白名单，语义不变）；
+ * ②`onBlur` 是表单库契约的失焦出口（见 `SoBlurHandler`），由库在「面板关闭」与「触发器真实
+ *    失焦」两处按会话发一次，而不是原生 focusout 的逐次冒泡。
+ * ③`style` 与 `classNames` 一样落根节点（透传），面板一侧用 `styles[menu]` 显式注入——
+ *    后者写在库的行内定位之后，所以它覆盖得住（G0-3）。
  */
 export interface SoSelectProps
-  extends Pick<
-    AriaAttributes,
-    'aria-describedby' | 'aria-invalid' | 'aria-label'
-  > {
+  extends Omit<
+      HTMLAttributes<HTMLDivElement>,
+      'children' | 'defaultValue' | 'id' | 'onBlur' | 'onChange' | 'value'
+    >,
+    SoRootRefProps<HTMLDivElement>,
+    SoContainerProps,
+    SoStyleProps<SoSelectPart> {
   options: SoSelectOption[];
   value?: SoSelectValue;
   defaultValue?: SoSelectValue;
@@ -64,6 +108,8 @@ export interface SoSelectProps
   renderValue?: (option: SoSelectOption) => ReactNode;
   /** Alias of `onValueChange`; both fire once per change. */
   onChange?: (value: SoSelectValue) => void;
+  /** 面板关闭或触发器失焦时各会话恰好一次；表单库用它点亮 touched。 */
+  onBlur?: SoBlurHandler;
   /** Controlled panel state; pair with `onOpenChange`. */
   open?: boolean;
   /** Initial panel state for uncontrolled use. */
@@ -129,15 +175,26 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
   name,
   id,
   className,
+  classNames,
+  style,
+  styles,
+  container,
   renderValue,
   onChange,
+  onBlur,
+  rootRef,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
-  'aria-label': ariaLabel
+  'aria-label': ariaLabel,
+  ...rest
 }, forwardedRef) {
+  const Check = useIcon('check');
+  const ChevronDown = useIcon('chevronDown');
+  const Search = useIcon('search');
+  const X = useIcon('close');
   const autoId = useId();
   const selectId = id ?? `so-select-${autoId}`;
   const menuId = `${selectId}-listbox`;
@@ -151,11 +208,12 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
   });
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [mergedRootRef, rootElement] = useForkRef<HTMLDivElement>(rootRef);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const focusTimerRef = useRef<number | null>(null);
+  const { beginBlurSession, emitBlur } = useBlurGate(onBlur);
 
   const handleValueChange = useCallback(
     (nextValue: SoSelectValue) => {
@@ -189,14 +247,17 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
   const closeMenu = useCallback(
     (restoreFocus = true, deferFocus = false) => {
       setOpen(false);
+      // 面板关闭就是「这个字段编辑完了」的信号，即使焦点还被还回触发器（G0-1 的 onBlur 出口）。
+      emitBlur();
       if (restoreFocus) focusTrigger(deferFocus);
     },
-    [focusTrigger]
+    [emitBlur, focusTrigger]
   );
 
   const openMenu = useCallback(
     (preferLast = false) => {
       if (disabled) return;
+      beginBlurSession();
       if (focusTimerRef.current !== null) {
         window.clearTimeout(focusTimerRef.current);
         focusTimerRef.current = null;
@@ -235,7 +296,7 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
   });
   const dismiss = useDismiss(context, {
     outsidePress: (event) =>
-      !(event.target instanceof Node && rootRef.current?.contains(event.target))
+      !(event.target instanceof Node && rootElement.current?.contains(event.target))
   });
   const { getFloatingProps } = useInteractions([dismiss]);
 
@@ -426,13 +487,16 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
 
   return (
     <div
-      ref={rootRef}
+      {...rest}
+      ref={mergedRootRef}
       className={cx(
         'so-select',
         `so-select--${size}`,
         disabled && 'is-disabled',
-        className
+        className,
+        classNames?.root
       )}
+      style={partStyle(style, styles?.root)}
     >
       <input
         type="hidden"
@@ -441,7 +505,9 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
         value={selectedValue === null ? '' : selectedValue}
         readOnly
       />
-      <div className="so-select__control" style={{ position: 'relative' }}>
+      {/* G0-3：`position: relative` 原写在这里的行内，挪进 styles.css 的 `.so-select__control`——
+          注入 `styles.control` 时不再被行内值压住，CSS 侧也才改得动。 */}
+      <div className={cx('so-select__control', classNames?.control)} style={styles?.control}>
       <button
         ref={setTriggerRef}
         id={selectId}
@@ -461,22 +527,33 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
           size !== 'default' && `so-control--${size}`,
           open && 'is-open',
           hasError && 'is-invalid so-control--invalid',
-          disabled && 'is-disabled so-control--disabled'
+          disabled && 'is-disabled so-control--disabled',
+          // 有清除按钮时给右侧留出它的宽度——原来是行内 paddingRight，现在同一条声明在 CSS 里。
+          showClear && 'so-select__trigger--clear',
+          classNames?.trigger
         )}
-        style={showClear ? { paddingRight: 38 } : undefined}
+        style={styles?.trigger}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
+        onFocus={() => {
+          // 面板还开着时的 focus 是关闭流程自己把焦点还回来（同一次事件里 state 尚未落下），
+          // 那不是「重新进入这个字段」，放行会让一次关闭报出两次 onBlur。
+          if (!open) beginBlurSession();
+        }}
+        onBlur={(event: ReactFocusEvent<HTMLElement>) => {
+          // 面板开着时的 blur 多半是把焦点交给面板（Portal 在 body 下），不算离开控件。
+          if (!open) emitBlur(event);
+        }}
       >
         <span
-          className={cx(
-            'so-select__value',
-            isPlaceholder && 'so-select__value--placeholder'
-          )}
+          className={cx('so-select__value', isPlaceholder && 'so-select__value--placeholder', classNames?.value)}
+          style={styles?.value}
         >
           {displayValue}
         </span>
         <ChevronDown
-          className="so-select__caret"
+          className={cx('so-select__caret', classNames?.caret)}
+          style={styles?.caret}
           size={16}
           aria-hidden="true"
         />
@@ -484,14 +561,9 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
       {showClear && (
         <button
           type="button"
-          className="so-control__clear so-select__clear"
+          className={cx('so-control__clear', 'so-select__clear', classNames?.clear)}
+          style={styles?.clear}
           aria-label={strings.clearSelect}
-          style={{
-            position: 'absolute',
-            top: '50%',
-            right: 30,
-            transform: 'translateY(-50%)'
-          }}
           onMouseDown={(event) => event.preventDefault()}
           onClick={clearSelection}
         >
@@ -500,32 +572,42 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
       )}
       </div>
       {error ? (
-        <span id={errorId} className="so-field__error" role="alert">
+        <span
+          id={errorId}
+          className={cx('so-field__error', classNames?.error)}
+          style={styles?.error}
+          role="alert"
+        >
           {error}
         </span>
       ) : null}
       {open ? (
-        <Portal>
+        <Portal container={container}>
           <div
             {...getFloatingProps({ onKeyDown: handlePanelKeyDown })}
             ref={setMenuRef}
             id={menuId}
             role="listbox"
             aria-label={strings.options}
-            className="so-popover so-select__menu"
-            style={{
-              ...floatingStyles,
-              minWidth: triggerRef.current?.offsetWidth || undefined,
-              maxWidth: 'calc(100vw - 16px)'
-            }}
+            className={cx('so-popover', 'so-select__menu', classNames?.menu)}
+            // 浮层定位与触发器实测宽度来自运行时，仍留在行内；`maxWidth` 那条常量挪进了 CSS，
+            // 于是 `styles.menu` 里写 `maxWidth` 覆盖得住（G0-3）。
+            style={partStyle(
+              {
+                ...floatingStyles,
+                minWidth: triggerRef.current?.offsetWidth || undefined
+              },
+              styles?.menu
+            )}
           >
             {searchable ? (
-              <div className="so-control so-select__search">
+              <div className={cx('so-control', 'so-select__search', classNames?.search)} style={styles?.search}>
                 <Search className="so-control__prefix" size={14} aria-hidden="true" />
                 <input
                   ref={searchRef}
                   type="text"
-                  className="so-control__input"
+                  className={cx('so-control__input', classNames?.searchInput)}
+                  style={styles?.searchInput}
                   aria-label={strings.searchOptions}
                   aria-controls={menuId}
                   aria-activedescendant={activeDescendant}
@@ -557,7 +639,8 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
                   tabIndex={-1}
                   data-index={index}
                   data-active={index === activeIndex}
-                  className="so-option"
+                  className={cx('so-option', classNames?.option)}
+                  style={styles?.option}
                   onMouseEnter={() => {
                     if (!option.disabled) setActiveIndex(index);
                   }}
@@ -567,21 +650,30 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
                   onClick={() => chooseOption(option)}
                 >
                   <span
-                    className="so-option__body"
-                    style={{ display: 'flex', flex: 1, flexDirection: 'column', minWidth: 0 }}
+                    className={cx('so-option__body', classNames?.optionBody)}
+                    style={styles?.optionBody}
                   >
-                    <span className="so-option__label">{option.label}</span>
+                    <span
+                      className={cx('so-option__label', classNames?.optionLabel)}
+                      style={styles?.optionLabel}
+                    >
+                      {option.label}
+                    </span>
                     {option.description !== undefined &&
                     option.description !== null &&
                     option.description !== false ? (
-                      <span className="so-option__description">
+                      <span
+                        className={cx('so-option__description', classNames?.optionDescription)}
+                        style={styles?.optionDescription}
+                      >
                         {option.description}
                       </span>
                     ) : null}
                   </span>
                   {selected ? (
                     <Check
-                      className="so-option__check"
+                      className={cx('so-option__check', classNames?.optionCheck)}
+                      style={styles?.optionCheck}
                       size={14}
                       aria-hidden="true"
                     />
@@ -590,7 +682,7 @@ export const SoSelect = forwardRef<HTMLButtonElement, SoSelectProps>(function So
               );
             })}
             {!filteredOptions.length ? (
-              <div className="so-option" role="status">
+              <div className={cx('so-option', classNames?.empty)} style={styles?.empty} role="status">
                 {strings.noMatch}
               </div>
             ) : null}

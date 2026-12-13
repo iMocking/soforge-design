@@ -5,7 +5,7 @@ import type {
   MouseEventHandler,
   ReactNode
 } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 
 /**
  * 属性透传到根 `div`，三个名字除外：`title` 是 ReactNode 卡片标题（原生 `title` 提示无处
@@ -13,7 +13,9 @@ import { cx } from '../utils.js';
  * `tabIndex` 与 Enter/Space 激活），所以它们被 `Omit` 后用交叉类型重新声明——
  * 不写 `interactive` 就传 `onClick` 是编译错误，而不是「接受但不生效」。
  */
-interface SoCardShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onClick' | 'onKeyDown'> {
+interface SoCardShellProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'onClick' | 'onKeyDown'>,
+  SoRootRefProps<HTMLDivElement> {
   title?: ReactNode;
   description?: ReactNode;
   extra?: ReactNode;
@@ -48,6 +50,7 @@ export function SoCard({
   onKeyDown,
   children,
   className,
+  rootRef,
   ...rest
 }: SoCardProps) {
   const clickable = interactive && onClick !== undefined;
@@ -62,6 +65,7 @@ export function SoCard({
   return (
     <div
       {...rest}
+      ref={rootRef}
       className={cx('so-card', clickable && 'so-card--interactive', className)}
       role={clickable ? 'button' : rest.role}
       tabIndex={clickable ? 0 : rest.tabIndex}

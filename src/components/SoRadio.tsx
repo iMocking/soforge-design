@@ -1,15 +1,20 @@
 import { forwardRef, useId } from 'react';
 import type { ChangeEvent, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useForkRef, type SoRootRefProps } from '../utils.js';
 
 export type SoRadioValue = string | number;
 export type SoRadioGroupDirection = 'horizontal' | 'vertical';
 
+/**
+ * 属性透传到原生 `<input type="radio">`。`ref` 给那个 input，`rootRef` 给最外层的
+ * `label.so-radio`，与 `SoCheckbox` 同一口径。
+ */
 export interface SoRadioProps
   extends Omit<
     InputHTMLAttributes<HTMLInputElement>,
     'checked' | 'defaultChecked' | 'onChange' | 'type' | 'size'
-  > {
+  >,
+    SoRootRefProps<HTMLLabelElement> {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
@@ -28,7 +33,8 @@ export interface SoRadioOption {
 }
 
 export interface SoRadioGroupProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'>,
+  SoRootRefProps<HTMLDivElement> {
   options: readonly SoRadioOption[];
   value?: SoRadioValue;
   defaultValue?: SoRadioValue;
@@ -57,6 +63,7 @@ export const SoRadio = forwardRef<HTMLInputElement, SoRadioProps>(function SoRad
   label,
   description,
   children,
+  rootRef,
   ...rest
 }, forwardedRef) {
   const generatedId = useId();
@@ -77,6 +84,7 @@ export const SoRadio = forwardRef<HTMLInputElement, SoRadioProps>(function SoRad
 
   return (
     <label
+      ref={rootRef}
       className={cx('so-radio', disabled && 'so-radio--disabled', className)}
       htmlFor={inputId}
     >
@@ -114,6 +122,7 @@ export function SoRadioGroup({
   disabled = false,
   ariaLabel,
   className,
+  rootRef,
   ...rest
 }: SoRadioGroupProps) {
   const generatedName = useId();
@@ -131,6 +140,7 @@ export function SoRadioGroup({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-radio-group',

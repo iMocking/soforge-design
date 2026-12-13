@@ -1,9 +1,10 @@
 import { Children, Fragment, isValidElement } from 'react';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 
 /** 属性透传到根 `div`；`style` 与对齐/间距变量合并（调用方覆盖）。 */
-export interface SoSpaceProps extends HTMLAttributes<HTMLDivElement> {
+export interface SoSpaceProps extends HTMLAttributes<HTMLDivElement>,
+  SoRootRefProps<HTMLDivElement> {
   direction?: 'horizontal' | 'vertical';
   size?: 'small' | 'default' | 'large' | number;
   align?: 'start' | 'center' | 'end' | 'baseline';
@@ -48,6 +49,7 @@ export function SoSpace({
   children,
   className,
   style,
+  rootRef,
   ...rest
 }: SoSpaceProps) {
   const items = Children.toArray(children);
@@ -65,6 +67,7 @@ export function SoSpace({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-space',

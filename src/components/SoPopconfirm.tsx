@@ -1,9 +1,7 @@
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
-import type { Placement } from '@floating-ui/react';
-import { CircleAlert } from 'lucide-react';
 import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
-  AriaAttributes,
+  HTMLAttributes,
   HTMLProps,
   KeyboardEvent,
   MouseEvent,
@@ -11,19 +9,28 @@ import type {
   ReactNode,
   Ref
 } from 'react';
-import { cx, mergeIds, Portal, useControllableState } from '../utils.js';
+import { cx, mergeIds, Portal, useControllableState, type SoRootRefProps } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
+import { resolvePlacement, type SoPlacementInput } from '../placement.js';
+import { type SoContainerProps } from '../overlay.js';
 import { useLocale } from '../locale.js';
 import { SoButton } from './SoButton.js';
 
-export type SoPopconfirmPlacement = Placement;
+/** G1-6：原 `= Placement`（第三方类型外泄），现指向库自建的 `SoPlacementInput`。 */
+export type SoPopconfirmPlacement = SoPlacementInput;
 
 /**
- * 本组件没有自己的根元素（触发器是 `children`，面板走 Portal），因此只开
- * `AriaAttributes` 的一小口子，落到面板（`role="dialog"`）上：`aria-label` 给无可见标题的
- * 面板命名，`aria-labelledby`/`aria-describedby` 与内部 id 合并而不是替换。
+ * 本组件没有自己的根元素（触发器是 `children`，面板是 Portal 内的浮层），因此容器属性透传到
+ * 面板节点（`role="dialog"`）：`className`/`style` 与面板自身的类名和定位样式合并，`aria-label`
+ * 给无可见标题的面板命名，`aria-labelledby`/`aria-describedby` 与内部 id 合并而不是替换。
+ * `title` 在本组件里是面板标题（ReactNode），与原生 `title` 提示同名不同义；`children` 必须是
+ * 单元素触发器；面板 `id` 已被触发器的 `aria-controls` 占用 —— 三者 `Omit`。
+ * 触发器节点本身走 `rootRef`。
  */
 export interface SoPopconfirmProps
-  extends Pick<AriaAttributes, 'aria-label' | 'aria-describedby' | 'aria-labelledby'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'id' | 'title'>,
+    SoRootRefProps<Element>,
+    SoContainerProps {
   children: ReactElement;
   title: ReactNode;
   description?: ReactNode;
@@ -66,10 +73,16 @@ export function SoPopconfirm({
   onConfirmError,
   onCancel,
   className,
+  style,
+  container,
+  onKeyDown,
+  rootRef,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
-  'aria-describedby': ariaDescribedBy
+  'aria-describedby': ariaDescribedBy,
+  ...rest
 }: SoPopconfirmProps) {
+  const CircleAlert = useIcon('circleAlert');
   const child = children as PopconfirmChild;
   const childProps = child.props;
   const childRef = (
@@ -101,7 +114,7 @@ export function SoPopconfirm({
   const { refs, floatingStyles } = useFloating({
     open: resolvedOpen,
     onOpenChange: setOpen,
-    placement,
+    placement: resolvePlacement(placement),
     strategy: 'fixed',
     middleware: [offset(6), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate
@@ -111,9 +124,11 @@ export function SoPopconfirm({
     (element: Element | null) => {
       triggerRef.current = element;
       assignRef(childRef, element);
+      // rootRef 交的是触发器节点：本组件在文档流里只有这一个元素，面板是 Portal 内的浮层。
+      assignRef(rootRef, element);
       setReference(element);
     },
-    [childRef, setReference]
+    [childRef, rootRef, setReference]
   );
 
   useEffect(() => {
@@ -208,8 +223,9 @@ export function SoPopconfirm({
         'aria-disabled': isDisabled || undefined
       })}
       {resolvedOpen && (
-        <Portal>
+        <Portal container={container}>
           <div
+            {...rest}
             ref={(element) => {
               popupRef.current = element;
               refs.setFloating(element);
@@ -224,9 +240,10 @@ export function SoPopconfirm({
               description !== undefined && description !== null ? descriptionId : undefined,
               ariaDescribedBy
             )}
-            style={floatingStyles}
+            style={{ ...style, ...floatingStyles }}
             onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
+              onKeyDown?.(event);
+              if (event.defaultPrevented || event.key !== 'Escape') return;
               event.preventDefault();
               event.stopPropagation();
               setOpen(false);

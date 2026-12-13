@@ -1,14 +1,6 @@
-import {
-  CircleCheck,
-  CircleX,
-  FileQuestion,
-  Info,
-  ServerCrash,
-  ShieldX,
-  TriangleAlert
-} from 'lucide-react';
+import { useIcon, type SoIconName } from '../icon-registry.js';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 import { useLocale } from '../locale.js';
 import type { SoLocaleStrings } from '../locale.js';
 
@@ -22,7 +14,8 @@ export type SoResultStatus =
   | '500';
 
 /** 属性透传到根 `div`；`title` 是 ReactNode 结果标题（原生 `title` 提示无处安放）。 */
-export interface SoResultProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
+export interface SoResultProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>,
+  SoRootRefProps<HTMLDivElement> {
   status?: SoResultStatus;
   title?: ReactNode;
   description?: ReactNode;
@@ -44,15 +37,16 @@ function statusTitle(status: SoResultStatus, strings: SoLocaleStrings): string {
   }[status];
 }
 
-const STATUS_ICONS = {
-  success: CircleCheck,
-  error: CircleX,
-  info: Info,
-  warning: TriangleAlert,
-  '403': ShieldX,
-  '404': FileQuestion,
-  '500': ServerCrash
-} as const;
+/** G1-13：表里存图标位名，渲染时经 `useIcon` 解析。 */
+const STATUS_ICONS: Record<SoResultStatus, SoIconName> = {
+  success: 'circleCheck',
+  error: 'circleX',
+  info: 'info',
+  warning: 'triangleAlert',
+  '403': 'shieldX',
+  '404': 'fileQuestion',
+  '500': 'serverCrash'
+};
 
 export function SoResult({
   status = 'info',
@@ -62,14 +56,16 @@ export function SoResult({
   extra,
   children,
   className,
+  rootRef,
   ...rest
 }: SoResultProps) {
   const { strings } = useLocale();
-  const StatusIcon = STATUS_ICONS[status];
+  const StatusIcon = useIcon(STATUS_ICONS[status]);
   const resolvedTitle = title === undefined ? statusTitle(status, strings) : title;
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx('so-result', `so-result--${status}`, className)}
     >

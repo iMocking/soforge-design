@@ -1,8 +1,9 @@
 import { Children } from 'react';
 import type { HTMLAttributes } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 
-export interface SoDividerProps extends HTMLAttributes<HTMLDivElement> {
+export interface SoDividerProps extends HTMLAttributes<HTMLDivElement>,
+  SoRootRefProps<HTMLDivElement> {
   type?: 'horizontal' | 'vertical';
   orientation?: 'left' | 'center' | 'right';
   dashed?: boolean;
@@ -17,12 +18,14 @@ export function SoDivider({
   plain = false,
   children,
   className,
+  rootRef,
   ...rest
 }: SoDividerProps) {
   const hasText = type === 'horizontal' && Children.toArray(children).length > 0;
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-divider',

@@ -5,7 +5,7 @@ import type {
   ReactNode,
   SyntheticEvent
 } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 import { useLocale } from '../locale.js';
 import type { SoLocaleStrings } from '../locale.js';
 
@@ -14,7 +14,8 @@ export type SoAvatarShape = 'circle' | 'square' | 'rounded';
 export type SoAvatarStatus = 'online' | 'away' | 'busy' | 'offline';
 
 /** 属性透传到根 `span`。`children` 被占用：头像内容由 `src` / `fallback` / `icon` 决定。 */
-export interface SoAvatarProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
+export interface SoAvatarProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'>,
+  SoRootRefProps<HTMLSpanElement> {
   src?: string;
   alt?: string;
   fallback?: ReactNode;
@@ -56,6 +57,7 @@ export function SoAvatar({
   statusLabel,
   className,
   onError,
+  rootRef,
   ...rest
 }: SoAvatarProps) {
   const { strings } = useLocale();
@@ -88,6 +90,7 @@ export function SoAvatar({
 
   return (
     <span
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-avatar',

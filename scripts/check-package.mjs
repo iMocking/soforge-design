@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -28,6 +28,40 @@ const skipRegistry = process.argv.includes('--skip-registry');
  * instead of sliding under an unmotivated round number. The 0.2.1 candidate sits at 88.8% (900,000 /
  * 799,333 = 1.126, 100,667 B spare). Re-measure at the release commit rather than editing this ceiling
  * to make a check pass — the value has not moved since it was set.
+ *
+ *   2026-12-12 addendum, measured in the SAME uncommitted working tree after 批次二 (G0-3/G0-4/G1-6/G1-13):
+ *   unpacked 921,241 B, 59 entries (+4), i.e. this ceiling is now exceeded and the check is RED by
+ *   design — it is left red for the release decision, not silently raised. The +121,908 B against the
+ *   0.2.1 candidate figure above is attributed per file (diff of `npm pack --dry-run --json` against the
+ *   tarball kept at D:/tmp/soforge-design-0.2.1.tgz): +57,429 `dist/index.js.map`, +19,581
+ *   `dist/index.js`, +12,899 `README.md`, +12,617 from the four new declaration files
+ *   (`dist/icon-registry.d.ts`, `dist/style-props.d.ts`, `dist/use-so-field.d.ts`, `dist/placement.d.ts`),
+ *   +3,465 `dist/utils.d.ts` and the rest spread over the per-component `.d.ts` files (+2,280 SoDatePicker,
+ *   +1,590 SoSelect …) plus +1,623 `dist/styles.css`. These numbers are as perishable as the tree:
+ *   `README.md` is packed, so any later doc edit moves them — re-measure at the release commit instead
+ *   of trusting them. NOTE the candidate line above is only comparable in total: it was measured with
+ *   `dist/**` still identical to v0.2.0, so this delta also contains 批次一 (`rootRef` ×39, `useSoField`,
+ *   `valueType`), whose source was never built into a measured tarball. Map + bundle are 73% of the
+ *   payload, so the ceiling question is a "what ships in `dist`" question, not a doc question — that
+ *   belongs with 批次三's packaging items.
+ *
+ *   2026-12-12 addendum 2 (批次三, G0-6): the red above is resolved by making the payload smaller, NOT by
+ *   moving this ceiling or dropping an assertion. Two levers, each read in a scratch copy of this tree by
+ *   flipping that one flag, rebuilding and re-packing (`npm run build && npm pack --dry-run --json`). The
+ *   fix round, same day, struck out the unsourced `v0.2.0` baseline pair (62,600 B / 102,730 B).
+ *     · `rollupOptions.output.sourcemapExcludeSources: true` — the 51 `.map` files carry no
+ *       `sourcesContent`: 464,664 B inline → 142,109 B without, so the payload moves 979,488 B → 656,933 B
+ *       (159 entries either way). The gap is exactly that 322,555 B map delta, which is the check that
+ *       nothing but `sourcesContent` moved. The inline form is over this ceiling, so the lever is
+ *       load-bearing, not cosmetic.
+ *     · `preserveModules`: splits `dist/index.js` into src-shaped modules. It costs bytes rather than
+ *       saving them — 1 JS module of 227,847 B becomes 51 totalling 243,319 B (+15,472 B of per-module
+ *       `import`/`export` glue), payload 638,020 B → 656,933 B, entries 59 → 159 because each module now
+ *       ships a `.js`/`.js.map`/`.d.ts` triple — and buys tree-shakability: 1,141 B (esbuild) / 1,837 B
+ *       (rollup) for a SoButton-only import, against 62,946 / 102,469 B with the flag off, and 56,581 /
+ *       90,196 B on the published `v0.2.0` tarball, which exported no `./components/*` subpath at all.
+ *   Current reading: unpacked 688,689 B in 159 entries = 76.5% of the limit (211,311 B spare). It moves
+ *   with every edit to `README.md` and `CHANGELOG.md`, both of which ship — re-measure it, do not trust it.
  */
 const UNPACKED_LIMIT = 900_000;
 
@@ -111,11 +145,83 @@ if (packed.unpackedSize > UNPACKED_LIMIT) {
   );
 }
 
+/**
+ * G0-6 的结构面。字节的「摇得动」由 scripts/check-tree-shaking.mjs 真去 bundle 一遍来证（那条要跑两个
+ * bundler，不塞进 pack:check，否则 prepublishOnly 与 CI 各付一次时间）；这里守的是它的两个前提，因为它们
+ * 一旦破了，那条探针会从「量到瘦身」变成「量到一坨」而自己不吭声：
+ *   ① 可达性：`dist/components/*.js` 的每一个模块都要有对应的 `./components/<kebab>` 导出。少一条，
+ *      新增的组件就只能从 barrel 进（`ERR_PACKAGE_PATH_NOT_EXPORTED` 的反方向）。
+ *   ② 产物形态：barrel 必须是「再导出」，不是重新糊成一坨。`dist/index.js` 现在 3,776 B / 全部 51 个
+ *      dist `.js` 的 243,319 B = 1.55%；同一份源码把 `preserveModules` 关掉，2026-12-12 实测出的是 1 个
+ *      227,847 B 的 `dist/index.js`（比值 100%），所以 10% 的线有 6 倍余量又一定拦得住回退。
+ */
+const kebab = (file) =>
+  basename(file, '.js')
+    .replace(/^So/, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase();
+const moduleFiles = packed.files
+  .filter((file) => file.path.startsWith('dist/') && file.path.endsWith('.js'))
+  .map((file) => file.path);
+const componentFiles = moduleFiles.filter((path) => path.startsWith('dist/components/'));
+const componentSubpaths = Object.keys(manifest.exports).filter((key) => key.startsWith('./components/'));
+const expectedSubpaths = new Set(componentFiles.map((path) => `./components/${kebab(path)}`));
+
+const notExported = [...expectedSubpaths].filter((key) => !componentSubpaths.includes(key));
+if (notExported.length > 0) {
+  throw new Error(
+    `component modules with no ./components/* export: ${notExported.join(', ')} — consumers must import them through the barrel`
+  );
+}
+const dangling = componentSubpaths.filter((key) => !expectedSubpaths.has(key));
+if (dangling.length > 0) {
+  throw new Error(`./components/* exports with no shipped module: ${dangling.join(', ')}`);
+}
+
+const sizeOf = (path) => statSync(resolve(root, path)).size;
+const distJsBytes = moduleFiles.reduce((sum, path) => sum + sizeOf(path), 0);
+const barrelBytes = sizeOf('dist/index.js');
+if (barrelBytes * 10 > distJsBytes) {
+  throw new Error(
+    `dist/index.js is ${barrelBytes} B of ${distJsBytes} B shipped JS — the build collapsed back into a single bundle, ` +
+      'so a one-component import drags every module. Keep rollupOptions.output.preserveModules on.'
+  );
+}
+
+/**
+ * package.json 的 `sideEffects` 只声明 CSS，等于对消费者承诺：不在 import 图上的 JS 模块可以被任意丢弃。
+ * 它成立的前提是
+ * 产物里没有「模块求值时就动外部世界」的顶层语句——有，bundler 摇掉它消费者不会报错，只会行为消失。
+ * 所以这里按顶层（column 0）扫发布的 51 个 `.js`：写全局、注册监听、测媒体、顶层调用一律算。
+ * 声明式语句（`import`/`export`/`var x = {}`/`function`）不在此列，它们正是本库产物的全部顶层形态。
+ */
+const TOP_LEVEL_EFFECTS = [
+  [/^(?:globalThis|window|document|self|navigator)\s*[.[]/, 'touches a global'],
+  [/\baddEventListener\s*\(/, 'registers a listener'],
+  [/\b(?:matchMedia|getComputedStyle|createPortal|querySelector)\s*\(/, 'touches the DOM'],
+  [/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*\(/, 'runs a call at module evaluation']
+];
+for (const path of moduleFiles) {
+  const lines = readFileSync(resolve(root, path), 'utf8').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line === '' || /^\s/.test(line) || line.startsWith('//') || line.startsWith('/*')) continue;
+    const hit = TOP_LEVEL_EFFECTS.find(([re]) => re.test(line));
+    if (hit) {
+      throw new Error(
+        `sideEffects: ${path}:${i + 1} has a top-level effect (${hit[1]}): ${line.slice(0, 80)} — ` +
+          'either keep the module pure or add it to the sideEffects list in package.json'
+      );
+    }
+  }
+}
+
 const module = await import(pathToFileURL(resolve(root, 'dist/index.js')).href);
 const runtimeExports = [
   'LocaleProvider',
   'MessageProvider',
   'PRESET_THEMES',
+  'SO_ICON_NAMES',
   'ThemeProvider',
   'SoAlert',
   'SoAvatar',
@@ -133,6 +239,7 @@ const runtimeExports = [
   'SoDropdown',
   'SoEmpty',
   'SoField',
+  'SoIconProvider',
   'SoInput',
   'SoMenu',
   'SoMessageHost',
@@ -160,6 +267,7 @@ const runtimeExports = [
   'contrastRatio',
   'createTheme',
   'defineLocale',
+  'enUS',
   'formatString',
   'getPresetVars',
   'isColor',
@@ -167,9 +275,15 @@ const runtimeExports = [
   'mixColors',
   'parseColor',
   'readableTextColor',
+  'resolveIcon',
+  'resolvePlacement',
   'resolveThemeVars',
+  'setClassMerger',
+  'setIconRegistry',
+  'useIcon',
   'useLocale',
   'useMessage',
+  'useSoField',
   'useTheme',
   'zhCN'
 ];
@@ -185,7 +299,13 @@ if (unregistered.length > 0) {
 }
 
 // The advertised component count must equal the `So*` exports of the built bundle.
-const componentCount = actualExports.filter((name) => /^So[A-Z]/.test(name)).length;
+// `*Provider` symbols are excluded: they publish context, not a rendered component — the count in
+// README/package.json has always meant the widgets a consumer puts on screen (`ThemeProvider` and
+// `MessageProvider` never matched `So*`, so `SoIconProvider` is the first case where the rule had
+// to say so out loud).
+const componentCount = actualExports.filter(
+  (name) => /^So[A-Z]/.test(name) && !name.endsWith('Provider')
+).length;
 const claims = [
   ['package.json description', manifest.description],
   ['README.md', readFileSync(resolve(root, 'README.md'), 'utf8')]
@@ -229,5 +349,6 @@ if (!skipRegistry) {
 
 console.log(
   `Package check passed: ${packed.filename}, ${packed.files.length} files, ` +
-    `${packed.unpackedSize} B unpacked, ${componentCount} components, ${actualExports.length} runtime exports.`
+    `${packed.unpackedSize} B unpacked, ${componentCount} components, ${actualExports.length} runtime exports, ` +
+    `${componentSubpaths.length} component subpaths exported (barrel ${barrelBytes} B of ${distJsBytes} B shipped JS).`
 );

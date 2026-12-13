@@ -1,3 +1,8 @@
+/* 顺序声明必须落在两份样式表的最前：层的名次由首次遇到决定，不声明就会被 @import 的出现顺序绑定。
+   包裹后不重新缩进下面的规则，是为了让 dist 产物与源码逐行可比、并避开断言原文子串的测试。 */
+@layer so-tokens, so-base, so-components;
+
+@layer so-tokens {
 :root {
   --so-color-primary: #f0a030;
   --so-color-primary-light: #f5be6a;
@@ -203,3 +208,4 @@ html[data-theme-style="nexus"][data-theme-mode="light"] {
   --so-shadow-popover: 0 12px 30px rgb(15 23 42 / 12%);
   --so-focus-ring: 0 0 0 2px var(--so-color-bg-surface), 0 0 0 4px var(--so-color-focus);
 }
+} /* end @layer so-tokens */

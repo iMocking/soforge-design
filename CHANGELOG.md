@@ -4,6 +4,434 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased (targeted at 0.3.0)
+
+Interface-shape release: three batches of work off `docs/API-ERGONOMICS-GAPS.md` — 批次一 (G0-1 blur
+exits, G0-2 `rootRef`, `valueType`), 批次二 (G0-3 style parts, G0-4 overlay mounting, G1-2 interface
+widening, G1-6 placement, G1-13 icon registry, G2-4 `SoStepItem.key`) and 批次三 (G0-6 package shape,
+G1-8 `enUS` + date formatting, G1-10 deprecation channel) and a CSS cascade round (`@layer` wrapping,
+G0-6 §3). **No prop is removed and no prop is renamed in this release** — the JS interface is additive.
+The *CSS* interface is not: the shipped stylesheets are now wrapped in `@layer`, which changes who wins a
+cascade fight against unlayered host CSS, so *Breaking changes* below is a real section rather than a
+placeholder. The renames 0.4.0 will perform are shipped here as *data*
+(`scripts/deprecations.mjs`) plus a *tool* (`scripts/codemod.mjs`) — a breaking rename gets its migration
+channel before it gets its diff. `package.json` `version` still reads `0.2.1` in this tree; the bump
+belongs to the release commit, not to this round.
+
+### Added
+
+**Forms (批次一)**
+
+- `useSoField()` (`src/use-so-field.ts`) — binds a react-hook-form `register()` result or a
+  `Controller` `field` to a control whose callback signature is `(value) => void` rather than an event.
+  It re-emits `onBlur({ type: 'blur', target: { name, value } })` with the last value it handed back,
+  because RHF's blur branch requires `event.type === 'blur'` at the top level and `register()` carries
+  no `value`. Exported with `SoFieldSource` / `SoFieldBinding`.
+- A real `onBlur` exit on `SoSelect` and `SoDatePicker` (the trigger blurs with the panel closed, and an
+  open panel closing counts as exactly one blur). `src/blur-exit.test.tsx` locks those two plus the four
+  controls whose interfaces already forwarded blur (`SoSegmented`, `SoCheckboxGroup`, `SoRadioGroup`,
+  `SoTextarea`).
+- `SoDatePicker.valueType` (`'date' | 'timestamp' | 'string'`) selects the value shape in and out;
+  `min` / `max` keep comparing epoch milliseconds regardless. `src/date-value-type.test.tsx`.
+
+**Escape hatches to the DOM (批次一, 批次二)**
+
+- `rootRef` on every component — the outermost element in the document flow, alongside the eight
+  `forwardRef` components whose `ref` keeps its original (focusable) target. `src/root-ref.test.tsx`
+  renders the whole set; `SoRootRefProps` is exported for wrappers.
+- `classNames` / `styles` part maps on `SoButton`, `SoInput`, `SoSelect`, `SoTable`, `SoModal`
+  (`src/style-props.ts`: `SoPartMap`, `SoStyleProps`, `partStyle`; each component declares its own
+  `So*Part` union, e.g. `SoSelectPart`). See *Styling parts* in `README.md`.
+- `container`, `lockScroll` and `zIndex` on the overlays (`SoContainerProps` / `SoOverlayProps` in
+  `src/overlay.ts`). Portal targets accept an element, a ref or a getter; body-scroll locking is counted
+  and restores the `paddingRight` it wrote; an explicit `zIndex` wins over the stacking sequence.
+  `src/overlay-injection.test.tsx`.
+
+**Placement and icons (批次二)**
+
+- `src/placement.ts` — the library's own `SoPlacement` union plus `SoPlacementAlias` (`topLeft` …) and
+  `resolvePlacement()`, so `@floating-ui` types stop leaking through six component props. Locked by
+  `src/placement.test.tsx`.
+- `src/icon-registry.tsx` — `SoIconProvider` (subtree), `setIconRegistry` (global, for imperative
+  entries like `message.error()` that render outside the tree), `useIcon` / `resolveIcon` and
+  `SO_ICON_NAMES` (the slot list). Resolution order: provider > global table > lucide. With no registry
+  installed the rendered SVGs are byte-for-byte the previous output — the table deliberately keeps both
+  `circleCheck` and `circleCheckBig`, because lucide 0.468 maps the old `CheckCircle` name to the heavier
+  `circle-check-big` glyph and collapsing them would change a default icon. SSR path covered by a new
+  `src/ssr.test.tsx` case (see *Changed*).
+- `SoStepItem.key` (G2-4), so a steps list can be keyed without an index.
+
+**Language and dates (批次三, G1-8)**
+
+- `enUS` — the full 63-key English string set, exported. It is key-for-key with `zhCN` including the
+  `{placeholder}` braces, keeps the positional contracts (`weekdays` Monday-first, `months` indexed by
+  `Date#getMonth()`), and contains no CJK glyph. `defineLocale`'s merge base stays `zhCN`, so a partial
+  translation still falls back to Chinese — `src/locale-parity.test.tsx` asserts all of that, and that
+  `SoPagination` / an open `SoDatePicker` render no Chinese under the provider.
+- `SoDatePicker.format` (`Intl.DateTimeFormatOptions`) and `SoDatePicker.weekStartsOn`
+  (`SoWeekStartsOn = 0 | 1 | … | 6`, default `1`). `format` affects the trigger's display text only:
+  the `data-date` attributes, the `valueType: 'string'` output and the `min` / `max` comparison stay
+  `YYYY-MM-DD`. An `Intl` rejection (e.g. `dateStyle` together with `year`) falls back to the built-in
+  format instead of clearing the trigger. The locale tag for `Intl` comes from `LocaleProvider`.
+
+**Package shape (批次三, G0-6)**
+
+- 39 `soforge-design/components/<kebab>` subpaths and `soforge-design/tokens` (the DOM-free preset token
+  map) in `exports`, so a single-component import no longer has to go through the barrel.
+- `npm run bundle:check` (`scripts/check-tree-shaking.mjs`) — takes the built tree (no `src/` involved) and
+  bundles three entry shapes (`.` barrel, one component subpath, `import *`) with **esbuild 0.25.12 and
+  vite 6.4.6 / rollup 4.70.2**, and fails if the SoButton-only minified payload exceeds 12,000 B or if a
+  declared `./components/*` subpath does not resolve. Reproduced readings (node v24.21.0): **1,141 B**
+  esbuild / **1,837 B** rollup on this build; **62,946 B / 102,469 B** with `preserveModules: false`.
+- `scripts/deprecations.mjs` + `scripts/codemod.mjs` + `scripts/codemod.test.mjs` — see *Deprecated*.
+
+**Cascade layers (CSS round, G0-6 §3)**
+
+- `src/css-layer-support.test.ts` — four tests, none of which is a prose check. ① an executable support
+  guard: every browserslist engine's lower bound is compared against the `@layer` baseline
+  (`chrome`/`edge` 99, `safari` 15.4, `firefox` 97), and every baseline engine must actually *appear* in
+  the config, so deleting `safari 16.2` fails too; ② the order statement precedes both the `@import` and
+  every `@layer` block in each sheet, and openers/closers pair up (1 statement + 1 block in `tokens.css`,
+  1 statement + 2 blocks in `styles.css`); ③ segmentation is locked by content — `so-tokens` holds the 188
+  declarations incl. 184 `--so-*` tokens, `so-base` holds the five resets and must *not* contain
+  `.so-button`, `so-components` must contain `.so-button {`, `@keyframes so-spin` and the reduced-motion
+  block, and `so-base` must contain no `@media`; ④ the `!important` census is exactly the two
+  reduced-motion declarations, in that order, after the media query opens.
+- `src/style-props.test.tsx` gains the jsdom shim and 2 tests for it (see *Changed*): `stripLayerWrappers()`
+  drops only the order statement and the wrapper lines before the sheet is handed to jsdom, and the tests
+  assert the strip is declaration-neutral (`declLines(before) === declLines(after)`) and still yields
+  `sheet.cssRules.length > 500` — i.e. jsdom parsed the stylesheet it was given.
+
+### Changed
+
+- **Build shape**: `preserveModules` (so each component ships as its own module) and
+  `sourcemapExcludeSources` (maps no longer embed the original sources). Both legs below were read on
+  2026-12-12 in a scratch copy of this tree, one flag flipped at a time, via `npm run build && npm pack
+  --dry-run --json`: 979,488 B → 656,933 B unpacked, 159 entries either way, the 322,555 B gap being
+  exactly the `sourcesContent` those 51 maps drop (464,664 → 142,109 B) — nothing else moved. The live
+  `pack:check` read 657,569 B at that point (the layer round's number is at the end of this section).
+  `preserveModules` costs rather than saves: one 227,847 B bundle becomes 51
+  totalling 243,319 B, 638,020 B / 59 entries → 656,933 B / 159, and buys the tree-shaking pair under
+  *Added*. `dist/index.js` is a re-export barrel: 3,776 B = 1.55% of 243,319 B, gated at 10%.
+- **Overlay stacking**: the mask no longer gets an absolute inline `z-index`. `overlayStyle()` in
+  `src/overlay.ts` writes `--so-overlay-step`, and `src/styles/styles.css:1789` computes
+  `z-index: calc(var(--so-z-modal) + var(--so-overlay-step, 0))`, so the stacking base has one place to
+  change (G2-3) instead of a JS constant welded into inline style. An explicit `zIndex` prop still
+  writes inline `z-index` and wins.
+- **Existing assertions repointed at the new shape** (three test files were modified, and each keeps
+  guarding the same property):
+  - `src/modal-lifecycle.test.tsx` read `overlay.style.zIndex` before/after close (old expectation:
+    a non-empty absolute value such as `81`, reused during exit). It now reads
+    `style.getPropertyValue('--so-overlay-step')` with the same two expectations — the layer does not
+    drop out from under an animating overlay.
+  - `src/ssr.test.tsx`: the surface count `covered.size` was `40`, now `41`, because `SoIconProvider`
+    joined the smoke list — a context provider must render server-side too, and its injected glyph is
+    asserted through `data-so-glyph` rather than an `<svg>`. The `So*`-exports-must-all-be-covered
+    assertion is unchanged.
+  - `src/style-scope.test.ts`: the stylesheet census moved `segments 648 → 655` and `namespaced 640 →
+    647` (批次二 pulled 8 inline component styles into CSS: 7 new rules, 1 merged into an existing one);
+    `themeGated 32`, `hostPainting 9` and `leaks 0` are unchanged, i.e. the new rules all landed inside
+    the `so-` namespace.
+- **What the layer round did to those checks.** No expectation was edited; one file gained a shim, and the
+  line anchors above moved.
+  - `src/style-scope.test.ts` is untouched and its reading is identical before and after the wrappers —
+    `segments 655`, `namespaced 647`, `themeGated 32`, `hostPainting 9`, `leaks 0` — because its scanner
+    walks braces and `[^{}]+` cannot cross one, so an at-rule wrapper is invisible to it. That is a claim
+    about the checker, not a property of the CSS, so it was falsified the other way too: appending one
+    unlayered host-pollution rule (`body { overflow-x: hidden }`) to `styles.css` turned 2 of its 7 tests
+    red on `src/styles/styles.css line 3566: [body] body`, and removing it returned them to green
+    (`D:/tmp/layer/gate-red.txt`). Leak detection still bites after layering.
+  - `src/style-props.test.tsx` had to change: jsdom 25.0.1 does not parse `@layer` (it logs `Could not
+    parse CSS stylesheet` and returns `styleSheets[0] === null`), which put 6 of its 22 tests red the
+    moment the sheet was wrapped. The fix is `stripLayerWrappers()` — a line-level drop of the order
+    statement and the wrapper open/close comments only — and the file now runs 24 tests: the original 22
+    unchanged, plus 2 guards that the strip found exactly `1 / 2 / 2` wrapper lines and removed no
+    declaration (`declLines` equal, `sheet.cssRules.length > 500` after jsdom parses the stripped text).
+  - `src/interactions.test.tsx` is why nothing was re-indented: it asserts zero-indent, multi-line
+    substrings verbatim, so the wrappers are separate inserted lines and a `diff` of `styles.css` against
+    its pre-wrap self reports 0 deleted lines. `src/style-scope.test.ts:520`'s "3,549-line file" comment
+    moved to 3,563 with it.
+- **Every `styles.css:NNNN` anchor predating this round is stale by the insertion offsets**: +5 above the
+  `@import`, +7 through the `so-base` body, +10 from the `@layer so-components` opener down to the utility
+  column rules, +13 after them, +14 at the tail. `styles.css:1779` above is now `:1789`; in
+  `docs/API-ERGONOMICS-GAPS.md`, `:2324` (a `gap: var(--so-space-gap, 8px)` consumer) is now `:2386`, of
+  which 批次二 accounts for +52 and this round +10, and the `!important` sites `2373,2374,2417 + 3494,3495`
+  are now the two reduced-motion declarations at `3559-3560`. GAPS §9.5 carries the mapping; the counts in
+  §0–§8 stay as the plan-time readings §9's preamble says they should.
+- **A tool defect in `scripts/check-tree-shaking.mjs` was fixed, with authorisation.** The bundle sandbox
+  had no `package.json` of its own, so the nearest manifest above the probe entry was the repository's
+  (`"name": "soforge-design"` + `exports` → `./dist`) and Node's package self-reference resolved
+  `'soforge-design'` straight into `../../dist` — the copied `node_modules/soforge-design` mirror never
+  took part in the bundle. The readings were still honest for the tree under test (same bytes, same build),
+  but they could not be re-pointed at another `dist` to take a baseline, which is what the two *before*
+  legs in *Added* needed. The sandbox now writes
+  `{"name":"soforge-tree-shake-sandbox","private":true}`. Counterfactual: mutate the mirror's
+  `dist/utils.js` (`.filter(Boolean).join(" ")` → `join("")`) and rebuild — with the escape in place the
+  bundle's byte count does not move, with the fix it does (`D:/tmp/layer/self-reference-fix.txt`).
+  `npm run bundle:check` readings after the fix are unchanged: **1,141 B** esbuild on both single-component
+  legs, **1,837 B** rollup, 39/39 subpaths resolving through Node's own exports resolver.
+- `Select` / `DatePicker` / `Popconfirm` / `Tooltip` prop interfaces moved from
+  `Pick<AriaAttributes, …>` to an `Omit<HTMLAttributes<…>, …>` intersection, so `data-*` / `aria-*`
+  pass through on those four as they already did elsewhere (G1-2). Type widening only: no runtime
+  behaviour and no name changed.
+- `prepublishOnly` is `typecheck && typecheck:playground && test && build && bundle:check && pack:check`
+  — `bundle:check` sits after `build` because it consumes `dist/`, and before `pack:check` because a
+  payload regression is cheaper to read than a packaging regression. `.github/workflows/ci.yml` gained
+  the matching `Tree-shaking budget` step.
+- `scripts/check-package.mjs` (new assertions, none removed): every shipped `dist/components/*.js` must
+  have a `./components/*` export and vice versa; the barrel must stay under 10% of shipped JS bytes; and
+  no shipped JS module may carry a top-level effect (global write, listener, DOM touch, evaluation-time
+  call) while `sideEffects` declares only CSS. `enUS` joined its runtime-export contract list.
+
+### Deprecated
+
+Eight renames are registered in `scripts/deprecations.mjs` — the single source of truth for the ledger,
+the `@deprecated` markers and this section; `scripts/codemod.test.mjs` turns any drift between the three
+into a red test. Six of them are **decided** and two are **blocked**, and the decided six split by whether
+the *replacement* name already ships, because that is what makes a rename applicable:
+
+| Ledger id | Scope | Old | New | Removal | `--write` today |
+| --- | --- | --- | --- | --- | --- |
+| `G1-3-tag-on-visible-change` | `SoTag` | `onVisibleChange` | `onOpenChange` | 1.0.0 | applies (`announced`) |
+| `G1-3-tag-visible` | `SoTag` | `visible` | `open` | 1.0.0 | refuses, prerelease |
+| `G1-3-tag-default-visible` | `SoTag` | `defaultVisible` | `defaultOpen` | 1.0.0 | refuses, prerelease |
+| `G1-4-tab-item-title` | `SoTabItem` (`items`) | `title` | `label` | 1.0.0 | refuses, prerelease |
+| `G1-4-step-item-title` | `SoStepItem` (`items`) | `title` | `label` | 1.0.0 | refuses, prerelease |
+| `G1-4-breadcrumb-item-title` | `SoBreadcrumbItem` (`items`) | `title` | `label` | 1.0.0 | refuses, prerelease |
+
+`announced-prerelease` is the tier this release adds (0.3.0 review: *the codemod ran ahead of the rename*).
+`visible → open` is announced, but `SoTagProps` has no `open` yet, so applying that rewrite produces code
+that keeps running and quietly stops working: `open` reaches the `<span>` through the attribute spread and
+the visibility logic still reads `visible`, i.e. `<SoTag open={false}>` never closes. A preview reports
+those sites (marked *prerelease*), `--write` refuses them and exits 1. Only `onVisibleChange` carries an
+`@deprecated` tag — its replacement (`onOpenChange`) already ships as a working alias in `0.2.x`, so IDEs
+strike it and the rewrite is safe; `src/components/SoTag.tsx` says so at the declaration, and
+`src/codemod-prerelease-hazard.test.tsx` locks the hazard (spread `open` / `defaultOpen` stay inert, which
+is the red that forces the ledger to be promoted in 0.4.0).
+
+Two further rows are registered as `blocked`, not deprecated, because their interfaces already accept
+**both** names and no precedence rule has been decided: `SoCollapseItem.title` / `.label` and
+`SoTimelineItem.title` / `.label`. `scripts/codemod.mjs` refuses them by name
+(`--only=G1-4-collapse-item-title` exits 1 rather than quietly rewriting one of the pair) — deciding who
+wins is a product call, not a tool's.
+
+Apply the rename that is safe today, and preview the rest:
+
+```bash
+node scripts/codemod.mjs --list
+node scripts/codemod.mjs src playground                                  # preview every decided rename
+node scripts/codemod.mjs --only=G1-3-tag-on-visible-change --write src   # apply the announced one
+```
+
+`--only=G1-3-tag-visible --write` — the command this section used to advertise — now exits 1 with
+`status 'announced-prerelease' … 'open' is not published yet` and leaves the target byte-identical; a bare
+`--write` applies the announced rules, prints a `HELD` line for every refused site, and exits 1 so a script
+cannot read a partial migration as a finished one. Directory scans now skip `*.before.tsx` / `*.orig` /
+`*~` backups, which the previous run rewrote and counted as consumer files.
+
+The tool is deliberately narrow, and says so in its output: it rewrites JSX attribute names inside the
+named component's opening tag, and object-literal keys inside an inline `items={[ … ]}` array. It skips
+(and reports as *needs review*) a tag that carries both names, a tag with a `{...props}` spread, a
+variable or `.map()` result passed to `items`, a nested object's key, and a shorthand key. Previewing it
+over this repository reports **54** sites in 9 files (87 files scanned) — 4 `visible`, 3 `onVisibleChange`
+and 47 item `title` keys (12 tab / 21 step / 14 breadcrumb) — with `defaultVisible` at 0 because nothing
+here passes it, and 0 review lines because every `items` in this tree is an inline literal (the refusal
+paths are exercised by fixtures in `scripts/codemod.test.mjs`). The preview also states what it left out:
+`2 blocked rule(s) excluded — handle by hand`, plus the 5 prerelease ids whose replacement names are not
+published. That scan is a preview only: this release never runs `--write` against its own sources.
+Per-entry line numbers are exact under
+`--only=<id>`; the aggregate pass re-reads the rewritten bytes, so its reported lines can drift by the
+length of an earlier rename.
+
+### Breaking changes
+
+**The shipped stylesheets are now cascade layers.** `src/styles/tokens.css` is one
+`@layer so-tokens` block; `src/styles/styles.css` splits into `@layer so-base` (the five page-level
+resets gated on `html[data-so-theme]`, `styles.css:10-41`) and `@layer so-components` (every `.so-*`
+rule, the `@keyframes`, the three `@media` blocks — 508 rules by CSSOM count). Both sheets open with
+`@layer so-tokens, so-base, so-components;` **before** their `@import`, because a layer's rank is fixed
+by the first time the cascade graph meets its name: without the statement the order belongs to whoever
+imports first. Measured on a real page — `D:/tmp/layer/probe/rank-lab-a.html` (no order statement, the
+`@import` alone) resolves a competing token override to `rgb(1, 1, 1)`, `rank-lab-b.html` (with it) to
+`rgb(2, 2, 2)`.
+
+The CSS diff itself is 14 inserted lines and 3 dropped `!important` flags: `styles.css` 3,549 → 3,563
+lines / 71,253 → 72,343 B, `tokens.css` 205 → 211 lines / 8,671 → 9,040 B. No selector was rewritten, no
+rule moved between blocks, nothing was re-indented, so `dist/styles.css` stays byte-identical to its
+source (`md5 751fa84e…`) and line-wise comparable. The two stylesheets add 1,459 B to the tarball
+(657,569 → 659,028 B unpacked); the current `pack:check` reading, at the end of this section, also carries
+this file's own growth.
+
+What a consumer actually feels — each leg measured in Chrome/150.0.7871.250 against a host page that
+declares its own unlayered rules *after* the library (`D:/tmp/layer/readings/compare.md`, 6,966
+computed-style paths over 3 themes × light/dark; jsdom cannot parse `@layer` at all, so it proves none
+of this):
+
+1. **Unlayered host CSS now beats library CSS at any specificity.** This is the point of the exercise,
+   and it is a behaviour change. `html[data-so-theme] body { margin: 0 }` used to win on specificity
+   (0,2,1) against a host's `body { margin: 24px }`; it now loses: `body` margin-top `0px → 24px` in all
+   six variants, `font-family` `"HarmonyOS Sans SC", … → "Host Sans", Helvetica, sans-serif`, and
+   `background` `rgb(26, 26, 26) → rgb(250, 250, 250)`. The compound-selector case is the clearest: a
+   host rule written as `.so-button--primary { color: … }` (0,1,0) used to lose to the library's
+   `.so-button.so-button--primary.so-button--default` (0,2,0) — in `ironcore/dark` the computed colour was
+   `rgb(26, 26, 26)`, in `ironcore/light` `rgb(255, 255, 255)`; both now compute to the host's
+   `rgb(9, 99, 9)`.
+2. **Hosts that already use `@layer` change rank, in both directions.** Before, the library was unlayered,
+   so it outranked *every* layered host rule. Now both sides are layered and only the declared order
+   matters. If your own layers were established before the library's sheet loads, SoForge now outranks
+   them.
+3. **`!important` inverts inside a layer — and this one can bite.** Layered `!important` beats *unlayered*
+   `!important`. The library keeps exactly two `!important` declarations, both deliberate, in
+   `@media (prefers-reduced-motion: reduce)` (`styles.css:3559-3560`: `animation: none !important`,
+   `transition: none !important`), across 21 selectors — so the affected surface is `animation` and
+   `transition` and nothing else. A host that today defeats that collapse with its own `!important` no
+   longer wins: measured with `--force-prefers-reduced-motion`, `.so-button--primary`
+   `animation-duration` was `9s` before the wrap and is `0s` after. The collapse stays; what the round
+   added is the measured exit, in *Migration* below and in README → *Cascade layers, Tailwind, and host
+   styles* (`D:/tmp/docs-final/rm-exit-readings-4legs.json`, `rm-exit-readings-http-12456.json`,
+   `rm-exit-readings-http-78.json`, `rm-exit-readings-http-9.json`).
+4. **Three `!important` flags are gone** (`.so-table__header-cell--utility` / `.so-table__cell--utility`
+   `padding-right`/`padding-left`, `.so-table__expanded-cell` `padding`). Two of them existed to outrank
+   the size variants `.so-table--small`/`--large`, which share (0,2,0) — the compound class
+   `.so-table__cell.so-table__cell--utility` now wins by source order instead; the third had no competitor
+   at all. Host `!important` overrides on those paddings therefore keep working: measured
+   `padding-left` stayed `3px` (utility cell) and `2px` (expanded row) before *and* after. Restoring the
+   three flags as a counterfactual flips them to the library's own `8px` / `16px`
+   (`D:/tmp/layer/readings/after-imp-ironcore-dark.json`), which is why they stay removed.
+5. **Browser floor.** An engine without `@layer` discards the whole block, i.e. all component styling, so
+   Chrome/Edge 99, Safari 15.4 and Firefox 97 become the declared support floor. `package.json`
+   browserslist (chrome/edge ≥111, safari ≥16.2, firefox ≥113) is already above it;
+   `src/css-layer-support.test.ts` now fails the build if the config ever drifts below it. See *Added*.
+
+Migration:
+
+- **You relied on `@layer` to outrank us** (your layers lost to the previously-unlayered library): either
+  write the overriding rule unlayered, or name the library's layers in your own order statement and put
+  yours last — `@layer so-tokens, so-base, so-components, my-overrides;` (or prepend the three names to an
+  existing statement). Verified on both legs: an unlayered host rule wins over the layered library at any
+  specificity (cases *a* and *i* of `D:/tmp/layer/probe/cascade-lab.html`, 11/11 read as the spec says),
+  and a host `@layer` ranked after the library's three wins over both library layers (case *j*: the host's
+  `rgb(131, 131, 131)` beats `so-components`' `rgb(14, 14, 14)` *and* `so-base`' `rgb(130, 130, 130)`). That ranking rule is for normal declarations only — under `!important` it inverts, which
+  is what the reduced-motion bullet below walks through.
+- **You use Tailwind v4, or any other layered framework**: the *load order of two files* decides the winner.
+  Measured against a Tailwind-shaped pair of sheets: Tailwind parsed first → the contested element computes
+  the library's `rgb(1, 1, 1)` / `padding: 20px` (our three layers got appended after `utilities`); this
+  library first → the framework's `rgb(3, 3, 3)` / `4px`. One merged order statement makes it load-order
+  independent (both legs then read `rgb(3, 3, 3)` / `4px`); the recipe and all four legs are in README →
+  *Cascade layers, Tailwind, and host styles* (`D:/tmp/layer/probe/tailwind-lab.html`,
+  `D:/tmp/layer/readings/tailwind-lab.json`).
+- **You just want to keep overriding us**: do nothing — unlayered host rules now win for free, and with
+  higher reliability than specificity games. `!important` is not needed on either side.
+- **You own the reduced-motion behaviour**: the collapse is kept, by decision — a library's still-state is
+  not something a host stylesheet should be able to switch off. Its one exit is narrower than the first
+  bullet above, because the `!important` pass runs layers *earliest-first*: ranking your layer last is
+  precisely what loses here. Nine legs read against the shipped `dist/styles.css`, each twice (with and
+  without `--force-prefers-reduced-motion`, Chrome headless, `D:/tmp/docs-final/`): unlayered normal
+  declaration, unlayered `!important`, a host layer ranked after `so-components`, a rule written *into*
+  `@layer so-components` at doubled specificity (0,2,0), the same at the library's own (0,1,0), that
+  same-layer rule re-run with the host sheet inserted *before* the library `<link>`, and a non-layered
+  `!important` also inserted before it — every one of them stays `animation: none / 0s`. A declaration
+  wrapped in `@media (prefers-reduced-motion: no-preference)` — which is what this bullet used to suggest —
+  never matches in that state at all, which the same lab shows with a co-located `outline` probe
+  (`outline-style` stays `none`, so it is not a suppressed win). The leg that moves is a layer ranked
+  *first*, named by a statement the page reads before our own:
+
+  ```css
+  @layer lvfirst, so-tokens, so-base, so-components;
+  @layer lvfirst { .so-spinner { animation: my-spin 9s linear infinite !important; } }
+  ```
+
+  It computes `animation-name: lvspin` / `animation-duration: 9s` under forced reduce. Readings:
+  `rm-exit-readings-4legs.json` (e1–e4, `file://`), `rm-exit-readings-http-12456.json` (e1/e2/e4/e5/e6,
+  plus the CSSOM layer lists over `http://127.0.0.1:5188`), `rm-exit-readings-http-78.json` (e7/e8, the
+  host-sheet-before-library pair), `rm-exit-readings-http-9.json` (e9, the `no-preference` probe).
+- **You use Tailwind's preflight and no order statement**: the load-order coin lands on the reset as well,
+  not only on utilities — `@layer base` is appended behind `so-components` too, so preflight's
+  `*, *::before, *::after { padding: 0; margin: 0 }` overrides component spacing. Measured:
+  `.so-table__cell` `16px / 12px → 0px / 0px` and `.so-button` `16px / 0px → 0px / 0px`, both restored by the
+  merged statement of the second bullet (`D:/tmp/docs-final/preflight-readings.json`, legs
+  `plain` / `preflight` / `combined`).
+- **You `@import` our sheet from a stylesheet that carries its own `@layer { … }` block**: the block is a
+  style rule, and a style rule before `@import` invalidates it — so the library contributes *nothing*, which
+  is a worse failure than a lost property. Vite emits 84 B of CSS on this leg (108 B on the acceptance bar's
+  host sheet), prints `[vite:css][postcss] @import must precede all other statements (besides @charset or
+  empty @layer)` and still finishes the build; a browser drops the import and renders the UA baseline. This
+  is not caused by the wrapping, but the wrapping is what makes hosts write `@layer` blocks near an
+  `@import`. Load via `<link>` or `import 'soforge-design/styles.css'` instead; measurements and both safe
+  paths in README → *Cascade layers, Tailwind, and host styles* (`D:/tmp/docs-final/vite-legs.json`,
+  `import-order-readings.json`).
+- **You read the library's cascade position off sheet order** (e.g. a build step that appends
+  `dist/styles.css` last to win): that lever is gone for the two reset rules and for every component rule;
+  the reset half is exactly what `so-base` exists to be replaced by.
+
+The two behaviour-adjacent changes *Deprecated* already covered stay in place: overlay masks carry
+`--so-overlay-step` instead of an inline absolute `z-index`, and the payload shape changed while the
+public surface did not. The 0.4.0 renames remain scheduled behind the alias period.
+
+### Provenance and tracking state (0.3.0 target)
+
+- Written against the uncommitted working tree on top of `3d4737d` (`0.2.1`). `docs/API-ERGONOMICS-GAPS.md`
+  is still **untracked** (`??`), as are 17 `src/*` files and 4 `scripts/*` files (re-counted
+  `git status --short | grep '^??'` on 2026-12-12 after the layer round added `src/css-layer-support.test.ts`;
+  "thirteen" earlier in this section was the reading before 批次三 and the fix round added theirs). A
+  release commit that omits any of them breaks CI: `npm test` imports the new test files, and
+  `scripts/check-package.mjs` now fails on a shipped component that has no `./components/*` entry.
+- Gate evidence stays outside the repository, per this batch's rule that the tree gains no evidence
+  files: `D:/tmp/gate-red-batch3.txt` holds the four injected-red legs (`sideEffects` back to `true`, a
+  top-level token-table import in `src/utils.ts`, a deleted `./components/*` export, a padded
+  `dist/index.js`), each followed by its restoration to rc=0 and an md5 equality check. `D:/tmp/b3-*.json`
+  holds one `npm pack --dry-run --json` per flipped flag.
+- The layer round's evidence, also outside the tree (`D:/tmp/layer/`): `segments.md` is the segmentation
+  plan this round worked from, `gate-red.txt` the injected-leak red proof, `self-reference-fix.txt` the
+  sandbox counterfactual, `readings/compare.md` the 6,966-path computed-style diff with its change
+  tally, `readings/cascade-lab.json` / `readings/tailwind-lab.json` / `rank-lab-*.json` the browser-side
+  cascade labs, and `probe/` the sampling host (`probe.html`, `host.css`, the three labs) plus the
+  drivers `headless-legs.mjs`, `compare-readings.mjs`, `twlab.mjs`, `bundle-probe.mjs`, `serve.mjs`.
+  Nothing from that directory is required to build, test or ship the package.
+- The documentation round's evidence, same rule (outside the tree, `D:/tmp/docs-final/`): `rm-exit-lab.html`
+  plus the drivers `rm-exit-legs.mjs` / `rm-exit-legs-56.mjs` / `rm-exit-http.mjs` and their four JSON
+  readings are the nine reduced-motion exit legs; `preflight-lab.html` / `preflight-legs.mjs` /
+  `preflight-readings.json` the Tailwind-preflight coverage; `vite-legs.mjs` / `vite-legs.txt` /
+  `vite-legs.json` the three `vite build()` cases behind the `@import`-placement warning;
+  `host-misplaced.css` / `host-first.css` / `import-*.html` / `import-order-legs.mjs` /
+  `import-none-leg.mjs` the browser-side control pair for the same trap; `before-src-scripts.md5` the
+  101-file manifest that holds this round to documentation-only changes.
+- **What this release was *not* verified with.** There is no pixel comparison behind the layer change and
+  none is claimed: no visual-regression harness exists in this repository, the in-app browser's
+  `take_screenshot` is a silent no-op while its panel is hidden (`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE …
+  visible=false, attached=false`, also after `activate()`), and the round's own agreement was to ship the
+  documentation without adding a regression harness. The substitute is same-engine evidence: 6,966
+  computed-style paths plus `getBoundingClientRect` geometry over 3 themes × light/dark
+  (`D:/tmp/layer/readings/compare.md`), read twice — in-app browser and `--headless=new --dump-dom` — and
+  the cascade labs above. Consequences: an unexpected *paint* difference (a rasterised glyph, a shadow, a
+  gradient) would not have been caught by this round, and `file://` is not a usable substrate for
+  query-driven variants (`tab.goto` strips the query, which silently invalidated 13 earlier readings until
+  they were retaken over `http://127.0.0.1:5177`). `docs/test-report-0.3.0.md` is the acceptance bar's
+  artifact and is not edited from here; this bullet is where the gap is registered.
+- Publishing state, stated as measured rather than as a rule the tree does not have: nothing in this file
+  gates a release — a non-empty `### Breaking changes` has never been a `pack:check` condition, and the
+  gate chain is `prepublishOnly` plus CI. What actually blocks publishing this revision is that it is not
+  committed: HEAD is still `3d4737d`, `package.json` `version` still reads `0.2.1`, the target is `0.3.0`,
+  and `pack:check` refuses a dirty working tree unless `ALLOW_DIRTY=1` (which is how the reading below was
+  taken). Commit, bump and tag are the user's call.
+- Gate readings, re-measured after the last byte-moving edit of this docs round (2026-12-13; Node v24.21.0 / npm 11.19.0):
+
+```bash
+npx tsc --noEmit                                       # rc=0
+npm run typecheck:playground                           # rc=0
+npx vitest run                                         # 36 files / 433 tests passed
+npm run build                                          # 51 dist JS modules; dist/*.css md5-equal to src
+npm run bundle:check                                   # SoButton-only 1,141 B / 1,837 B; 39/39 subpaths
+ALLOW_DIRTY=1 npm run pack:check -- --skip-registry    # 0.2.1.tgz: 688689 B unpacked, 159 files, 40 components, 68 exports
+node scripts/verify-peer.mjs                           # verdict PASS (react 18.2.0 / @types/react 18.3.32)
+npm run gen:tokens                                     # src/preset-tokens.ts unchanged (51 keys × 6 theme modes)
+node scripts/codemod.mjs src playground                # preview: 54 sites, 0 files written
+```
+
+  The unpacked figure is this file's own problem: `README.md` and `CHANGELOG.md` ship, so the number
+  above is the reading taken after the last edit to either — if you edit those docs, re-measure instead
+  of trusting this line. `UNPACKED_LIMIT` is still `900_000`.
+
 ## 0.2.1
 
 Patch release. **No runtime code changed**: `src/**` moves by one test title line (`git diff --numstat

@@ -1,8 +1,9 @@
 import type { CSSProperties, HTMLAttributes } from 'react';
-import { cx, range } from '../utils.js';
+import { cx, range, type SoRootRefProps } from '../utils.js';
 
 /** 属性透传到根 `div`（`style` 与圆形尺寸变量合并）。骨架自身 `aria-hidden`，`children` 被占用。 */
-export interface SoSkeletonProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+export interface SoSkeletonProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>,
+  SoRootRefProps<HTMLDivElement> {
   lines?: number;
   width?: number | string;
   height?: number | string;
@@ -23,6 +24,7 @@ export function SoSkeleton({
   circle = false,
   animated = true,
   className,
+  rootRef,
   ...rest
 }: SoSkeletonProps) {
   const requestedLines = lines ?? (circle ? 1 : 3);
@@ -41,6 +43,7 @@ export function SoSkeleton({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx('so-skeleton', circle && 'so-skeleton--circle', className)}
       style={rootStyle}

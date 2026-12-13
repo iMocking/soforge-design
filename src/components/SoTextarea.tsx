@@ -5,13 +5,18 @@ import type {
   KeyboardEventHandler,
   TextareaHTMLAttributes
 } from 'react';
-import { cx, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useForkRef, type SoRootRefProps } from '../utils.js';
 
 export type SoTextareaSize = 'small' | 'default' | 'large';
 export type SoTextareaResize = 'none' | 'vertical' | 'both';
 
+/**
+ * 属性透传到原生 `<textarea>`。`ref` 给可聚焦的 `<textarea>`，`rootRef` 给最外层的
+ * `div.so-textarea`（计数条也在其中），与 `SoInput` 同一口径。
+ */
 export interface SoTextareaProps
-  extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'defaultValue' | 'onChange' | 'size' | 'value'> {
+  extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'defaultValue' | 'onChange' | 'size' | 'value'>,
+    SoRootRefProps<HTMLDivElement> {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
@@ -53,6 +58,7 @@ export const SoTextarea = forwardRef<HTMLTextAreaElement, SoTextareaProps>(funct
   maxLength,
   style,
   onKeyDown,
+  rootRef,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
   ...rest
@@ -114,6 +120,7 @@ export const SoTextarea = forwardRef<HTMLTextAreaElement, SoTextareaProps>(funct
 
   return (
     <div
+      ref={rootRef}
       className={cx(
         'so-textarea',
         `so-textarea--${size}`,

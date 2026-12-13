@@ -1,7 +1,7 @@
-import { ChevronRight } from 'lucide-react';
 import { useId } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 
 export interface SoCollapseItem {
   key: string;
@@ -16,7 +16,8 @@ export interface SoCollapseItem {
 
 /** 属性透传到根 `div[role="group"]`。`children` 由 `items` 渲染，`onChange` 是值变更回调。 */
 export interface SoCollapseProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'>,
+  SoRootRefProps<HTMLDivElement> {
   items: readonly SoCollapseItem[];
   activeKey?: string | string[];
   defaultActiveKey?: string | string[];
@@ -48,8 +49,10 @@ export function SoCollapse({
   destroyInactive = false,
   ariaLabel,
   className,
+  rootRef,
   ...rest
 }: SoCollapseProps) {
+  const ChevronRight = useIcon('chevronRight');
   const instanceId = useId();
   const handleValueChange = useChangeAlias<string[]>(onValueChange, onChange);
   const [currentKeys, setActiveKeys] = useControllableState<string[]>({
@@ -71,6 +74,7 @@ export function SoCollapse({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-collapse',

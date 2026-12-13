@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { clamp, cx, mergeIds } from '../utils.js';
+import { clamp, cx, mergeIds, type SoRootRefProps } from '../utils.js';
 import type { SoSemanticTone } from '../utils.js';
 
 /** 进度条没有 primary/info 两条色带，因此只取语义轴的子集 */
@@ -8,7 +8,8 @@ export type SoProgressTone = Extract<SoSemanticTone, 'default' | 'success' | 'wa
 
 /** 属性透传到根 `div[role="progressbar"]`。`children` 被占用：内容走 `label`。 */
 export interface SoProgressProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>,
+  SoRootRefProps<HTMLDivElement> {
   percent?: number;
   tone?: SoProgressTone;
   showValue?: boolean;
@@ -22,6 +23,7 @@ export function SoProgress({
   showValue = false,
   label,
   className,
+  rootRef,
   ...rest
 }: SoProgressProps) {
   const labelId = useId();
@@ -30,6 +32,7 @@ export function SoProgress({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-progress',

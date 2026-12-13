@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, TransitionEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, TransitionEvent } from 'react';
+import type { SoPortalContainer } from './utils.js';
 
-const OVERLAY_Z_INDEX = 80;
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'area[href]',
@@ -17,37 +17,102 @@ const FOCUSABLE_SELECTOR = [
 ].join(',');
 
 let overlaySeed = 0;
+/** 参与层叠递增的浮层数（与是否锁滚动无关）。 */
+let overlayCount = 0;
+/** 真正持有 body 滚动锁的数量：`lockScroll={false}` 的不计数。 */
 let scrollLocks = 0;
 let savedOverflow = '';
+let savedPaddingRight = '';
 
-export function acquireOverlay(): number {
-  if (typeof document === 'undefined' || !document.body) return 0;
-
-  if (scrollLocks === 0) {
-    overlaySeed = 0;
-    savedOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-  }
-
-  scrollLocks += 1;
-  overlaySeed += 1;
-  return OVERLAY_Z_INDEX + overlaySeed;
+/**
+ * 滚动条宽度补偿量。`innerWidth - documentElement.clientWidth` 在没有布局信息的环境里（jsdom 的
+ * `clientWidth` 恒为 0）会读出整个视口宽度，那种读数不可信，一律按 0 处理——否则一次 `overflow:
+ * hidden` 就给宿主 body 加上 1024px 内边距。真实滚动条不会超过 64px，这个上限是量级判断而非
+ * 调参：超过它说明拿到的不是滚动条宽度。
+ */
+function measureScrollbarGap(): number {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+  const gap = window.innerWidth - document.documentElement.clientWidth;
+  return gap > 0 && gap <= 64 ? gap : 0;
 }
 
-export function releaseOverlay(): void {
-  if (typeof document === 'undefined' || !document.body || scrollLocks === 0) return;
-
-  scrollLocks -= 1;
-  if (scrollLocks === 0) {
-    document.body.style.overflow = savedOverflow;
-    savedOverflow = '';
-    overlaySeed = 0;
+function lockBodyScroll(): void {
+  const body = document.body;
+  savedOverflow = body.style.overflow;
+  savedPaddingRight = body.style.paddingRight;
+  const gap = measureScrollbarGap();
+  body.style.overflow = 'hidden';
+  if (gap > 0) {
+    // 已有的右内边距属于宿主，补偿要累加而不是覆盖。
+    const computed = Number.parseFloat(window.getComputedStyle(body).paddingRight);
+    body.style.paddingRight = `${(Number.isFinite(computed) ? computed : 0) + gap}px`;
   }
+}
+
+function unlockBodyScroll(): void {
+  const body = document.body;
+  body.style.overflow = savedOverflow;
+  body.style.paddingRight = savedPaddingRight;
+  savedOverflow = '';
+  savedPaddingRight = '';
+}
+
+/** 返回本次浮层的层叠递增序（从 1 起），0 表示当前环境无法挂载。 */
+export function acquireOverlay(lockScroll: boolean): number {
+  if (typeof document === 'undefined' || !document.body) return 0;
+
+  if (overlayCount === 0) overlaySeed = 0;
+  overlayCount += 1;
+  overlaySeed += 1;
+
+  if (lockScroll && scrollLocks === 0) lockBodyScroll();
+  if (lockScroll) scrollLocks += 1;
+
+  return overlaySeed;
+}
+
+export function releaseOverlay(lockScroll: boolean): void {
+  if (typeof document === 'undefined' || !document.body || overlayCount === 0) return;
+
+  overlayCount -= 1;
+  if (lockScroll && scrollLocks > 0) {
+    scrollLocks -= 1;
+    if (scrollLocks === 0) unlockBodyScroll();
+  }
+  if (overlayCount === 0) overlaySeed = 0;
+}
+
+/**
+ * 遮罩节点的行内样式：显式 `zIndex` 优先（内联压过 CSS），否则只把递增序交给 CSS 去算绝对值。
+ * 自定义属性必须写成字符串——React 对 `--*` 键走 `style.setProperty`。
+ */
+export function overlayStyle(step: number, zIndex?: number): CSSProperties | undefined {
+  if (zIndex !== undefined) return { zIndex };
+  if (step <= 0) return undefined;
+  return { '--so-overlay-step': String(step) } as CSSProperties;
+}
+
+/** 浮层组件共享的三个注入口（§3 G0-4）。 */
+export interface SoContainerProps {
+  /**
+   * Portal 的挂载节点，缺省 `document.body`。可传节点或求值函数（触发时才读容器，适合容器
+   * 由宿主异步准备好的场景）。函数返回空值时回落到 `document.body`。
+   */
+  container?: SoPortalContainer;
+}
+
+export interface SoOverlayProps extends SoContainerProps {
+  /** 打开期间锁定 body 滚动（默认开）。关掉后仍然参与层叠递增，只是不动宿主。 */
+  lockScroll?: boolean;
+  /** 覆盖本层浮层的层叠基准；缺省由 CSS 用 `--so-z-modal` + 递增序算出。 */
+  zIndex?: number;
 }
 
 interface UseOverlayOptions {
   closeOnEsc: boolean;
   onEscape?: () => void;
+  /** 缺省锁：与 `SoOverlayProps.lockScroll` 同一语义。 */
+  lockScroll?: boolean;
 }
 
 function isHidden(element: HTMLElement, panel: HTMLElement) {
@@ -131,9 +196,9 @@ function trapFocus(event: KeyboardEvent<HTMLElement>, panel: HTMLElement) {
 export function useOverlay(
   open: boolean,
   panelRef: { current: HTMLElement | null },
-  { closeOnEsc, onEscape }: UseOverlayOptions
+  { closeOnEsc, onEscape, lockScroll = true }: UseOverlayOptions
 ) {
-  const [zIndex, setZIndex] = useState(0);
+  const [step, setStep] = useState(0);
   const closeOnEscRef = useRef(closeOnEsc);
   const onEscapeRef = useRef(onEscape);
 
@@ -142,24 +207,26 @@ export function useOverlay(
 
   useEffect(() => {
     if (!open) {
-      setZIndex(0);
+      setStep(0);
       return;
     }
 
     const panel = panelRef.current;
     if (!panel || typeof document === 'undefined') {
-      setZIndex(0);
+      setStep(0);
       return;
     }
 
     const active = document.activeElement;
     const trigger = active instanceof HTMLElement && active !== document.body ? active : null;
 
-    setZIndex(acquireOverlay());
+    // `lockScroll` 取自本次 effect 的闭包，与释放时用的是同一个值：调用方在浮层开着期间改它
+    // 不会让锁计数错位（effect 不在依赖里列它，因此不会重跑）。
+    setStep(acquireOverlay(lockScroll));
     focusPanel(panel);
 
     return () => {
-      releaseOverlay();
+      releaseOverlay(lockScroll);
       if (trigger && trigger.ownerDocument.contains(trigger)) trigger.focus();
     };
   }, [open, panelRef]);
@@ -180,7 +247,7 @@ export function useOverlay(
     }
   };
 
-  return { zIndex, handleKeyDown };
+  return { step, handleKeyDown };
 }
 
 /** 过渡时长读不出来时（jsdom、被样式覆盖等）的兜底退场时长 */
@@ -208,6 +275,7 @@ interface UseOverlayLifecycleOptions {
   onEscape: () => void;
   /** 这些属性的过渡一旦结束就立刻卸载；缺省只按兜底时长收尾 */
   exitProperties?: readonly string[];
+  lockScroll?: boolean;
 }
 
 /**
@@ -218,7 +286,7 @@ interface UseOverlayLifecycleOptions {
 export function useOverlayLifecycle(
   open: boolean,
   panelRef: { current: HTMLElement | null },
-  { closeOnEsc, onEscape, exitProperties = [] }: UseOverlayLifecycleOptions
+  { closeOnEsc, onEscape, exitProperties = [], lockScroll = true }: UseOverlayLifecycleOptions
 ) {
   const [mounted, setMounted] = useState(open);
   const [expanded, setExpanded] = useState(false);
@@ -251,12 +319,16 @@ export function useOverlayLifecycle(
   }, [open, mounted, panelRef]);
 
   const active = open && mounted;
-  const { zIndex, handleKeyDown } = useOverlay(active, panelRef, { closeOnEsc, onEscape });
-  const lastZIndexRef = useRef(0);
+  const { step, handleKeyDown } = useOverlay(active, panelRef, {
+    closeOnEsc,
+    onEscape,
+    lockScroll
+  });
+  const lastStepRef = useRef(0);
 
   useEffect(() => {
-    if (zIndex > 0) lastZIndexRef.current = zIndex;
-  }, [zIndex]);
+    if (step > 0) lastStepRef.current = step;
+  }, [step]);
 
   const handleTransitionEnd = (event: TransitionEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget || open) return;
@@ -267,8 +339,8 @@ export function useOverlayLifecycle(
   return {
     mounted,
     expanded,
-    // 退场时 useOverlay 已释放层级，沿用上一次的值，避免动画途中掉到别的浮层下面
-    zIndex: active ? zIndex : lastZIndexRef.current,
+    // 退场时 useOverlay 已释放递增序，沿用上一次的值，避免动画途中掉到别的浮层下面
+    step: active ? step : lastStepRef.current,
     handleKeyDown,
     handleTransitionEnd
   };

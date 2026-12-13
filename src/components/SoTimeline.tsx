@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 import type { SoSemanticTone } from '../utils.js';
 
 export type SoTimelineTone = SoSemanticTone;
@@ -16,7 +16,8 @@ export interface SoTimelineItem {
 }
 
 /** 属性透传到根 `ol`。`children` 被占用：条目由 `items` / `pending` 渲染。 */
-export interface SoTimelineProps extends Omit<HTMLAttributes<HTMLOListElement>, 'children'> {
+export interface SoTimelineProps extends Omit<HTMLAttributes<HTMLOListElement>, 'children'>,
+  SoRootRefProps<HTMLOListElement> {
   items: readonly SoTimelineItem[];
   mode?: SoTimelineMode;
   reverse?: boolean;
@@ -34,6 +35,7 @@ export function SoTimeline({
   reverse = false,
   pending,
   className,
+  rootRef,
   ...rest
 }: SoTimelineProps) {
   const visibleItems = reverse ? [...items].reverse() : items;
@@ -58,6 +60,7 @@ export function SoTimeline({
 
   return (
     <ol
+      ref={rootRef}
       {...rest}
       className={cx('so-timeline', `so-timeline--${mode}`, reverse && 'so-timeline--reverse', className)}
     >

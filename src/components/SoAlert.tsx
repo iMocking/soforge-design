@@ -1,14 +1,15 @@
-import { CircleCheck, CircleX, Info, TriangleAlert, X } from 'lucide-react';
+import { useIcon, type SoIconName } from '../icon-registry.js';
 import { useState } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 import { useLocale } from '../locale.js';
 
 export type SoAlertType = 'info' | 'success' | 'warning' | 'error';
 
 /** 属性透传到根 `div[role="alert"]`。`children` / `title` 被占用：内容走 `title` / `description` / `action`。 */
 export interface SoAlertProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title'>,
+  SoRootRefProps<HTMLDivElement> {
   type?: SoAlertType;
   title?: ReactNode;
   description?: ReactNode;
@@ -18,11 +19,12 @@ export interface SoAlertProps
   className?: string;
 }
 
-const STATUS_ICONS = {
-  info: Info,
-  success: CircleCheck,
-  warning: TriangleAlert,
-  error: CircleX
+/** G1-13：表里存的是图标位名，不是组件——组件要经 `useIcon` 解析才吃得到注入。 */
+const STATUS_ICONS: Record<SoAlertType, SoIconName> = {
+  info: 'info',
+  success: 'circleCheck',
+  warning: 'triangleAlert',
+  error: 'circleX'
 } as const;
 
 export function SoAlert({
@@ -33,16 +35,19 @@ export function SoAlert({
   onClose,
   action,
   className,
+  rootRef,
   ...rest
 }: SoAlertProps) {
   const { strings } = useLocale();
-  const StatusIcon = STATUS_ICONS[type];
+  const StatusIcon = useIcon(STATUS_ICONS[type]);
+  const X = useIcon('close');
   const [closed, setClosed] = useState(false);
 
   if (closed) return null;
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx('so-alert', `so-alert--${type}`, className)}
       role="alert"

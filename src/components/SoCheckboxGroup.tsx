@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
 import SoCheckbox from './SoCheckbox.js';
 
 export type SoCheckboxValue = string | number;
@@ -15,7 +15,8 @@ export interface SoCheckboxOption {
 export type SoCheckboxGroupOption = SoCheckboxOption;
 
 export interface SoCheckboxGroupProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'>,
+  SoRootRefProps<HTMLDivElement> {
   options: readonly SoCheckboxOption[];
   value?: SoCheckboxValue[];
   defaultValue?: SoCheckboxValue[];
@@ -37,6 +38,7 @@ export function SoCheckboxGroup({
   orientation = 'horizontal',
   name,
   className,
+  rootRef,
   ...rest
 }: SoCheckboxGroupProps) {
   const handleValueChange = useChangeAlias<SoCheckboxValue[]>(onValueChange, onChange);
@@ -56,6 +58,7 @@ export function SoCheckboxGroup({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx('so-checkbox-group', `so-checkbox-group--${orientation}`, className)}
       role="group"

@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
-import { clamp, cx } from '../utils.js';
+import { clamp, cx, type SoRootRefProps } from '../utils.js';
 
 export type SoDescriptionsSize = 'small' | 'default' | 'large';
 export type SoDescriptionsLayout = 'horizontal' | 'vertical';
@@ -13,7 +13,8 @@ export interface SoDescriptionItem {
 
 /** 属性透传到根 `div`（`style` 与列数变量合并）。`children` / `title` 被占用：条目由 `items` 渲染。 */
 export interface SoDescriptionsProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title'>,
+  SoRootRefProps<HTMLDivElement> {
   items: readonly SoDescriptionItem[];
   columns?: number;
   bordered?: boolean;
@@ -37,6 +38,7 @@ export function SoDescriptions({
   title,
   extra,
   className,
+  rootRef,
   ...rest
 }: SoDescriptionsProps) {
   const normalizedColumns = Number.isNaN(columns) ? 3 : Math.floor(columns);
@@ -49,6 +51,7 @@ export function SoDescriptions({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-descriptions',

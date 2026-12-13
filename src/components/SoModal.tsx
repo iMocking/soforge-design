@@ -1,18 +1,43 @@
 import { useId, useRef, useState } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { useOverlayLifecycle } from '../overlay.js';
-import { cx, mergeIds, Portal, useControllableState } from '../utils.js';
+import { useOverlayLifecycle, overlayStyle, type SoOverlayProps } from '../overlay.js';
+import { partStyle, type SoStyleProps } from '../style-props.js';
+import {
+  cx,
+  mergeIds,
+  Portal,
+  useControllableState,
+  useForkRef,
+  type SoRootRefProps
+} from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 import { useLocale } from '../locale.js';
 import { SoButton } from './SoButton.js';
 
 export type SoModalSize = 'small' | 'default' | 'large' | 'fullscreen';
 
 /**
+ * G0-3 部件名。`root` 是面板（`role="dialog"`），`overlay` 是它外面那层铺满视口的遮罩——
+ * 两者分开，是因为盖住页面的是遮罩、要改圆角和内边距的是面板。
+ */
+export type SoModalPart =
+  | 'overlay'
+  | 'root'
+  | 'header'
+  | 'title'
+  | 'description'
+  | 'body'
+  | 'footer'
+  | 'close';
+
+/**
  * 容器属性透传到面板节点（`role="dialog"`）。`title` 在本组件里是面板标题（ReactNode），
  * 与原生 `title` 提示同名不同义，因此 `Omit` 掉；`children` 沿用 `HTMLAttributes` 的可选声明。
  */
-export interface SoModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
+export interface SoModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>,
+  SoRootRefProps<HTMLDivElement>,
+  SoOverlayProps,
+  SoStyleProps<SoModalPart> {
   open?: boolean;
   /** Initial state for uncontrolled use; pair with `onOpenChange`. */
   defaultOpen?: boolean;
@@ -65,12 +90,21 @@ export function SoModal({
   onConfirmError,
   onCancel,
   className,
+  classNames,
+  style,
+  styles,
   onKeyDown,
+  container,
+  lockScroll = true,
+  zIndex,
   'aria-describedby': ariaDescribedBy,
+  rootRef,
   ...rest
 }: SoModalProps) {
+  const X = useIcon('close');
   const id = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
+  // 面板就是本组件的根 DOM 节点，所以 rootRef 与焦点陷阱共用的内部 ref 在此合并（G0-2）。
+  const [setPanelRef, panelRef] = useForkRef<HTMLDivElement>(rootRef);
   const [confirming, setConfirming] = useState(false);
   const confirmingRef = useRef(false);
   const { strings } = useLocale();
@@ -80,10 +114,10 @@ export function SoModal({
     onChange: onOpenChange
   });
   const requestClose = () => setIsOpen(false);
-  const { mounted, expanded, zIndex, handleKeyDown, handleTransitionEnd } = useOverlayLifecycle(
+  const { mounted, expanded, step, handleKeyDown, handleTransitionEnd } = useOverlayLifecycle(
     isOpen,
     panelRef,
-    { closeOnEsc, onEscape: requestClose, exitProperties: ['opacity', 'transform'] }
+    { closeOnEsc, onEscape: requestClose, exitProperties: ['opacity', 'transform'], lockScroll }
   );
 
   if (!mounted) return null;
@@ -120,25 +154,27 @@ export function SoModal({
   };
 
   return (
-    <Portal>
+    <Portal container={container}>
       <div
-        className="so-modal-overlay"
+        className={cx('so-modal-overlay', classNames?.overlay)}
         role="presentation"
         data-state={expanded ? 'open' : 'closed'}
         aria-hidden={isOpen ? undefined : true}
-        style={zIndex > 0 ? { zIndex } : undefined}
+        style={partStyle(overlayStyle(step, zIndex), styles?.overlay)}
         onClick={(event) => {
           if (event.target === event.currentTarget && closeOnBackdrop) requestClose();
         }}
       >
         <div
           {...rest}
-          ref={panelRef}
+          ref={setPanelRef}
           className={cx(
             'so-modal',
             size !== 'default' && `so-modal--${size}`,
-            className
+            className,
+            classNames?.root
           )}
+          style={partStyle(style, styles?.root)}
           role="dialog"
           aria-modal="true"
           aria-labelledby={showHeader ? titleId : undefined}
@@ -155,15 +191,19 @@ export function SoModal({
           onTransitionEnd={handleTransitionEnd}
         >
           {(showHeader || (description !== undefined && description !== null) || showClose) && (
-            <header className="so-modal__header">
+            <header className={cx('so-modal__header', classNames?.header)} style={styles?.header}>
               <div>
                 {showHeader && (
-                  <h2 id={titleId} className="so-modal__title">
+                  <h2 id={titleId} className={cx('so-modal__title', classNames?.title)} style={styles?.title}>
                     {title}
                   </h2>
                 )}
                 {description !== undefined && description !== null && (
-                  <p id={descriptionId} className="so-modal__description">
+                  <p
+                    id={descriptionId}
+                    className={cx('so-modal__description', classNames?.description)}
+                    style={styles?.description}
+                  >
                     {description}
                   </p>
                 )}
@@ -171,7 +211,8 @@ export function SoModal({
               {showClose && (
                 <button
                   type="button"
-                  className="so-icon-button so-modal__close"
+                  className={cx('so-icon-button', 'so-modal__close', classNames?.close)}
+                  style={styles?.close}
                   aria-label={strings.closeModal}
                   onClick={requestClose}
                 >
@@ -181,10 +222,12 @@ export function SoModal({
             </header>
           )}
 
-          <div className="so-modal__body">{children}</div>
+          <div className={cx('so-modal__body', classNames?.body)} style={styles?.body}>
+            {children}
+          </div>
 
           {(showFooter || hasCustomFooter) && (
-            <footer className="so-modal__footer">
+            <footer className={cx('so-modal__footer', classNames?.footer)} style={styles?.footer}>
               {hasCustomFooter ? (
                 footer
               ) : (

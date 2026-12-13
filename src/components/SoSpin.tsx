@@ -1,8 +1,13 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 
-/** 属性透传到根 `div`（覆盖模式与独立模式都落在根上）。 */
-export interface SoSpinProps extends HTMLAttributes<HTMLDivElement> {
+/**
+ * 属性透传到根 `div`。三种形态共用一个根：独立模式（无 `children` 且 `spinning`）、包裹模式
+ * （有 `children`）、覆盖模式（`overlay`）。`rootRef` 在三者上都落在这个根 `div`；唯一的例外是
+ * 「独立模式且 `spinning === false`」，那条分支返回 `null`，没有节点可挂。
+ */
+export interface SoSpinProps extends HTMLAttributes<HTMLDivElement>,
+  SoRootRefProps<HTMLDivElement> {
   spinning?: boolean;
   overlay?: boolean;
   label?: ReactNode;
@@ -27,6 +32,7 @@ export function SoSpin({
   label,
   children,
   className,
+  rootRef,
   ...rest
 }: SoSpinProps) {
   const hasChildren = children !== undefined && children !== null;
@@ -35,6 +41,7 @@ export function SoSpin({
   if (overlayMode) {
     return (
       <div
+        ref={rootRef}
         {...rest}
         className={cx(
           'so-spin',
@@ -58,6 +65,7 @@ export function SoSpin({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx('so-spin', 'so-spin--standalone', className)}
       aria-busy="true"

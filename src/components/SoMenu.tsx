@@ -1,5 +1,4 @@
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
-import { ChevronRight } from 'lucide-react';
 import {
   createContext,
   isValidElement,
@@ -17,8 +16,11 @@ import {
   Portal,
   scrollIntoViewIfNeeded,
   useChangeAlias,
-  useControllableState
+  useControllableState,
+  useForkRef,
+  type SoRootRefProps
 } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 
 export type SoMenuMode = 'inline' | 'vertical' | 'horizontal';
 
@@ -38,7 +40,8 @@ export interface SoMenuItem {
  * `onSelect` 在本组件里是「选中项」语义而非原生 selection 事件），因此 `Omit`。
  */
 export interface SoMenuProps
-  extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'onSelect'> {
+  extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'onSelect'>,
+  SoRootRefProps<HTMLElement> {
   items: readonly SoMenuItem[];
   mode?: SoMenuMode;
   selectedKey?: string;
@@ -171,6 +174,7 @@ function MenuNode({
   parentKey?: string;
   path: string[];
 }) {
+  const ChevronRight = useIcon('chevronRight');
   const {
     instanceId,
     mode,
@@ -303,11 +307,13 @@ export function SoMenu({
   collapsed = false,
   ariaLabel,
   className,
+  rootRef,
   ...rest
 }: SoMenuProps) {
   const instanceId = useId();
   const handleSelect = useChangeAlias<SoMenuItem>(onSelect, onValueChange);
-  const navRef = useRef<HTMLElement | null>(null);
+  // rootRef 交给调用方同一个 <nav>，与键盘导航用的内部 ref 在此合并（G0-2）。
+  const [setNavRef, navRef] = useForkRef<HTMLElement>(rootRef);
   const triggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const popupRefs = useRef(new Map<string, HTMLUListElement>());
   const pendingFocusRef = useRef<string | null>(null);
@@ -512,7 +518,7 @@ export function SoMenu({
     <MenuContext.Provider value={context}>
       <nav
         {...rest}
-        ref={navRef}
+        ref={setNavRef}
         className={cx('so-menu', `so-menu--${mode}`, collapsed && 'so-menu--collapsed', className)}
         aria-label={ariaLabel ?? rest['aria-label']}
       >

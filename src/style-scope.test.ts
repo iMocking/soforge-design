@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
  *
  * The library CSS is imported by the host document, so any selector that reaches the
  * host's own `:root` / `html` / `body` / `*` without a theme attribute qualifier is a
- * leak. `src/styles/styles.css:3345` shipped exactly that — an indented `:root,` inside
+ * leak. `src/styles/styles.css:3345` (numbering as of that fix; the file has grown since) shipped
+ * exactly that — an indented `:root,` inside
  * `@media (pointer: coarse), (max-width: 640px)` — and rewrote the root font size of
  * every host page on touch or narrow viewports (acceptance BLK-1).
  *
@@ -350,8 +351,12 @@ function selectorCensus(css: string) {
   return { segments, namespaced, themeGated, hostPainting: targets.length, leaks: leaks.length };
 }
 
-const SRC_STYLESHEET_CENSUS = { segments: 648, namespaced: 640, themeGated: 32, hostPainting: 9, leaks: 0 };
-const DIST_STYLESHEET_CENSUS = { segments: 648, namespaced: 640, themeGated: 32, hostPainting: 9, leaks: 0 };
+// G0-3 把 8 处组件行内样式挪进 styles.css，其中 7 处需要新规则（`.so-select__control`、
+// `.so-select__trigger--clear`、`.so-select__clear`、`.so-select__menu`、`.so-option__body`、
+// `.so-date-picker__grid--months`、`.so-date-picker__time-label`），另 1 处（日历 `maxWidth`）
+// 并入了既有规则——所以段数从 648 涨到 655，且全部落在 `so-` 命名空间内。
+const SRC_STYLESHEET_CENSUS = { segments: 655, namespaced: 647, themeGated: 32, hostPainting: 9, leaks: 0 };
+const DIST_STYLESHEET_CENSUS = { segments: 655, namespaced: 647, themeGated: 32, hostPainting: 9, leaks: 0 };
 
 function readSource(rel: string): string | undefined {
   const abs = resolve(process.cwd(), rel);
@@ -511,9 +516,10 @@ describe('host selector isolation (P0-2)', () => {
       const { targets, leaks } = hostTargets(css);
 
       // Nine, derived from the source rather than tuned to a green run: the theme root (line
-      // 3), the two body rules (13 and the @media one at 3345), the border-box trio (22),
-      // the two :where form-control resets (28, 32) and the popconfirm icon (3263). Every
-      // one carries a positive gate; nothing else in the 3,497-line file paints a host node.
+      // 10), the two body rules (20 and the @media one at 3410), the border-box trio (29),
+      // the two :where form-control resets (35, 39) and the popconfirm icon (3328). Every
+      // one carries a positive gate; nothing else in the 3,563-line file paints a host node.
+      // Numbers re-read on 2026-12-12 after the @layer wrap inserted 14 lines ahead of them.
       expect(leaks.map((t) => describeTarget(source, t)), `${source} unscoped leaks`).toEqual([]);
       expect(targets.length, `${source} host-painting segments`).toBe(9);
       expect(targets.map(signature).sort(), source).toEqual([...STYLESHEET_BASELINE].sort());

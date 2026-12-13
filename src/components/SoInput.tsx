@@ -5,14 +5,37 @@ import type {
   KeyboardEventHandler,
   ReactNode
 } from 'react';
-import { Eye, EyeOff, X } from 'lucide-react';
-import { cx, mergeIds, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
+import { cx, mergeIds, useChangeAlias, useControllableState, useForkRef, type SoRootRefProps } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
+import { type SoStyleProps } from '../style-props.js';
 import { useLocale } from '../locale.js';
 
 export type SoInputSize = 'small' | 'default' | 'large';
 
+/**
+ * G0-3 部件名。注意库内类名是 `so-control__*` 家族（wrapper 与 control 分两层），部件键名取元素
+ * 名而非前缀：`input` 对 `so-control__input`，`clear` 对 `so-control__clear`。密码可见切换与清除
+ * 按钮共用 `so-control__clear` 的观感，但分属 `passwordToggle` / `clear` 两个键，注入时不必互相让步。
+ */
+export type SoInputPart =
+  | 'root'
+  | 'control'
+  | 'input'
+  | 'prefix'
+  | 'suffix'
+  | 'clear'
+  | 'passwordToggle'
+  | 'count'
+  | 'error';
+
+/**
+ * 属性透传到原生 `<input>`。两个 ref 落点分开：`ref` 给可聚焦的 `<input>`（表单库要的就是它），
+ * `rootRef` 给最外层的 `div.so-input-wrapper`（「点外面关闭」「滚动到字段」看的是容器）。
+ */
 export interface SoInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'defaultValue' | 'onChange' | 'prefix' | 'size' | 'value'> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'defaultValue' | 'onChange' | 'prefix' | 'size' | 'value'>,
+    SoRootRefProps<HTMLDivElement>,
+    SoStyleProps<SoInputPart> {
   value?: string | number | null;
   defaultValue?: string | number | null;
   onValueChange?: (value: string) => void;
@@ -32,6 +55,8 @@ export interface SoInputProps
 export const SoInput = forwardRef<HTMLInputElement, SoInputProps>(function SoInput({
   id,
   className,
+  classNames,
+  styles,
   value,
   defaultValue,
   onValueChange,
@@ -51,10 +76,14 @@ export const SoInput = forwardRef<HTMLInputElement, SoInputProps>(function SoInp
   maxLength,
   autoComplete = 'off',
   onKeyDown,
+  rootRef,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
   ...rest
 }, forwardedRef) {
+  const X = useIcon('close');
+  const Eye = useIcon('eye');
+  const EyeOff = useIcon('eyeOff');
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [inputRef, internalRef] = useForkRef<HTMLInputElement>(forwardedRef);
@@ -95,23 +124,32 @@ export const SoInput = forwardRef<HTMLInputElement, SoInputProps>(function SoInp
   };
 
   return (
-    <div className={cx('so-input-wrapper', className)}>
+    <div
+      ref={rootRef}
+      className={cx('so-input-wrapper', className, classNames?.root)}
+      style={styles?.root}
+    >
       <div
         className={cx(
           'so-control',
           `so-control--${size}`,
           isInvalid && 'so-control--invalid',
-          disabled && 'so-control--disabled'
+          disabled && 'so-control--disabled',
+          classNames?.control
         )}
+        style={styles?.control}
       >
         {prefix !== undefined && prefix !== null ? (
-          <span className="so-control__prefix">{prefix}</span>
+          <span className={cx('so-control__prefix', classNames?.prefix)} style={styles?.prefix}>
+            {prefix}
+          </span>
         ) : null}
         <input
           {...rest}
           ref={inputRef}
           id={inputId}
-          className="so-control__input"
+          className={cx('so-control__input', classNames?.input)}
+          style={styles?.input}
           type={actualType}
           value={displayValue}
           disabled={disabled}
@@ -126,7 +164,8 @@ export const SoInput = forwardRef<HTMLInputElement, SoInputProps>(function SoInp
         {canClear ? (
           <button
             type="button"
-            className="so-control__clear"
+            className={cx('so-control__clear', classNames?.clear)}
+            style={styles?.clear}
             aria-label={strings.clearInput}
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleClear}
@@ -137,7 +176,8 @@ export const SoInput = forwardRef<HTMLInputElement, SoInputProps>(function SoInp
         {type === 'password' ? (
           <button
             type="button"
-            className="so-control__clear"
+            className={cx('so-control__clear', classNames?.passwordToggle)}
+            style={styles?.passwordToggle}
             disabled={disabled}
             aria-label={passwordVisible ? strings.hidePassword : strings.showPassword}
             aria-pressed={passwordVisible}
@@ -152,17 +192,23 @@ export const SoInput = forwardRef<HTMLInputElement, SoInputProps>(function SoInp
           </button>
         ) : null}
         {suffix !== undefined && suffix !== null ? (
-          <span className="so-control__suffix">{suffix}</span>
+          <span className={cx('so-control__suffix', classNames?.suffix)} style={styles?.suffix}>
+            {suffix}
+          </span>
         ) : null}
         {showCount ? (
-          <span className="so-control__count">
+          <span className={cx('so-control__count', classNames?.count)} style={styles?.count}>
             {displayValue.length}
             {maxLength ? ` / ${maxLength}` : null}
           </span>
         ) : null}
       </div>
       {hasError ? (
-        <p className="so-field__error" id={errorId}>
+        <p
+          className={cx('so-field__error', classNames?.error)}
+          style={styles?.error}
+          id={errorId}
+        >
           {error}
         </p>
       ) : null}

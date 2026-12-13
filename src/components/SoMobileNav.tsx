@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
 import { useLocale } from '../locale.js';
 
 export interface SoMobileNavItem {
@@ -12,7 +12,8 @@ export interface SoMobileNavItem {
 
 /** 属性透传到根 `nav`。`onChange` 是原生事件，本组件用 `onValueChange` 的别名 `onChange` 承担值变更。 */
 export interface SoMobileNavProps
-  extends Omit<HTMLAttributes<HTMLElement>, 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLElement>, 'onChange'>,
+  SoRootRefProps<HTMLElement> {
   items: SoMobileNavItem[];
   value?: string;
   defaultValue?: string;
@@ -31,6 +32,7 @@ export function SoMobileNav({
   onChange,
   fixed = true,
   className,
+  rootRef,
   ...rest
 }: SoMobileNavProps) {
   const { strings } = useLocale();
@@ -44,6 +46,7 @@ export function SoMobileNav({
 
   return (
     <nav
+      ref={rootRef}
       {...rest}
       className={cx('so-mobile-nav', className)}
       aria-label={rest['aria-label'] ?? strings.mobileNav}

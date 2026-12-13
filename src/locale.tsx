@@ -8,6 +8,10 @@ import type { ReactNode } from 'react';
  *
  * `{placeholder}` braces are interpolated: pass values as the second argument of
  * `formatString`, which components use for counted labels such as `selectRow`.
+ *
+ * Two of the 63 keys are arrays with a positional contract, not just a list of labels:
+ * `weekdays` is Monday-first (index 0 renders under `SoDatePicker`'s first column, and
+ * `weekStartsOn` rotates it at display time) and `months` is indexed by `Date#getMonth()`.
  */
 export interface SoLocaleStrings {
   confirm: string;
@@ -153,6 +157,91 @@ export const zhCN: SoLocaleStrings = {
   avatarFallback: '用户头像',
   unreadMessages: '有未读消息',
   unreadCount: '{count} 条未读消息'
+};
+
+/**
+ * English set (G1-8). Key-for-key with `zhCN`, including the `{placeholder}` braces —
+ * `src/locale-parity.test.ts` fails if either side drifts, because a missing brace silently
+ * renders the raw template. `weekdays` stays Monday-first like `zhCN`: the array order is a
+ * contract, and `SoDatePicker`'s `weekStartsOn` rotates it for display.
+ */
+export const enUS: SoLocaleStrings = {
+  confirm: 'OK',
+  cancel: 'Cancel',
+  done: 'Done',
+  close: 'Close',
+  closeModal: 'Close dialog',
+  closeDrawer: 'Close panel',
+  closeNotification: 'Close notification',
+  closeAlert: 'Close alert',
+  closeTag: 'Remove tag',
+  clearInput: 'Clear input',
+  clearSelect: 'Clear selection',
+  selectPlaceholder: 'Select…',
+  datePlaceholder: 'Select a date',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
+  searchOptions: 'Search options',
+  searchPlaceholder: 'Search…',
+  noMatch: 'No matching options',
+  options: 'Options',
+  selectAll: 'Select all',
+  selectRow: 'Select row {index}',
+  expandRow: 'Expand row {index}',
+  collapseRow: 'Collapse row {index}',
+  expand: 'Expand',
+  loading: 'Loading…',
+  menu: 'Menu',
+  mobileNav: 'Mobile navigation',
+  breadcrumb: 'Breadcrumb',
+  pagination: 'Pagination',
+  previousPage: 'Previous page',
+  nextPage: 'Next page',
+  pageSize: 'Rows per page',
+  perPage: '{size} / page',
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
+  previousYear: 'Previous year',
+  nextYear: 'Next year',
+  monthCell: '{month} {year}',
+  timeLabel: 'Time',
+  year: '{year}',
+  yearMonth: '{month} {year}',
+  weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  months: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
+  ],
+  yes: 'Yes',
+  no: 'No',
+  emptyData: 'No data',
+  emptySearch: 'No results found',
+  emptyFilter: 'No filtered results',
+  emptyError: 'Failed to load',
+  resultSuccess: 'Operation succeeded',
+  resultError: 'Operation failed',
+  resultInfo: 'Notice',
+  resultWarning: 'Warning',
+  resultForbidden: 'Access denied',
+  resultNotFound: 'Page not found',
+  resultServerError: 'Server error',
+  statusOnline: 'Online',
+  statusAway: 'Away',
+  statusBusy: 'Busy',
+  statusOffline: 'Offline',
+  avatarFallback: 'User avatar',
+  unreadMessages: 'You have unread messages',
+  unreadCount: '{count} unread messages'
 };
 
 export interface SoLocale {

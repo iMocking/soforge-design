@@ -8,14 +8,17 @@ import {
 } from 'react';
 import type { HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
-import { Check } from 'lucide-react';
 import {
   cx,
   Portal,
   scrollIntoViewIfNeeded,
   useChangeAlias,
-  useControllableState
+  useControllableState,
+  type SoRootRefProps
 } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
+import { resolvePlacement, type SoPlacementInput } from '../placement.js';
+import { type SoContainerProps } from '../overlay.js';
 import { useLocale } from '../locale.js';
 
 export interface SoDropdownItem {
@@ -29,19 +32,11 @@ export interface SoDropdownItem {
   checked?: boolean;
 }
 
-export type SoDropdownPlacement =
-  | 'top'
-  | 'bottom'
-  | 'left'
-  | 'right'
-  | 'top-start'
-  | 'top-end'
-  | 'bottom-start'
-  | 'bottom-end'
-  | 'left-start'
-  | 'left-end'
-  | 'right-start'
-  | 'right-end';
+/**
+ * G1-6：这里曾经是手写的 12 值联合（与 `SoTooltip` 那份 `= Placement`、`SoPopconfirm` 的第三份
+ * 并存）。三处现在共用 `SoPlacement`，并且都额外接受 AntD 风格别名（`topLeft` → `top-start`）。
+ */
+export type SoDropdownPlacement = SoPlacementInput;
 
 /**
  * 根节点是浮层触发器的包裹层，库内已占用点击/键盘/悬停事件（开合与 hover 触发），
@@ -51,7 +46,9 @@ export interface SoDropdownProps
   extends Omit<
     HTMLAttributes<HTMLDivElement>,
     'children' | 'onClick' | 'onKeyDown' | 'onMouseEnter' | 'onMouseLeave' | 'onSelect'
-  > {
+  >,
+  SoRootRefProps<HTMLDivElement>,
+  SoContainerProps {
   items: SoDropdownItem[];
   value?: string;
   onSelect?: (item: SoDropdownItem) => void;
@@ -95,8 +92,11 @@ export function SoDropdown({
   label,
   children,
   className,
+  container,
+  rootRef,
   ...rest
 }: SoDropdownProps) {
+  const Check = useIcon('check');
   const menuId = useId();
   const { strings } = useLocale();
   const handleSelect = useChangeAlias<SoDropdownItem>(onSelect, onValueChange);
@@ -126,7 +126,7 @@ export function SoDropdown({
   const { refs, floatingStyles } = useFloating({
     open,
     onOpenChange: setOpen,
-    placement,
+    placement: resolvePlacement(placement),
     strategy: 'fixed',
     middleware: FLOATING_MIDDLEWARE,
     whileElementsMounted: autoUpdate
@@ -301,6 +301,8 @@ export function SoDropdown({
         ref={(element) => {
           triggerRef.current = element;
           refs.setReference(element);
+          if (typeof rootRef === 'function') rootRef(element);
+          else if (rootRef) (rootRef as { current: HTMLDivElement | null }).current = element;
         }}
         className={cx('so-dropdown', className)}
         tabIndex={-1}
@@ -314,7 +316,7 @@ export function SoDropdown({
         {triggerElement}
       </div>
       {open && (
-        <Portal>
+        <Portal container={container}>
           <div
             ref={(element) => {
               menuRef.current = element;

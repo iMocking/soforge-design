@@ -1,6 +1,6 @@
-import { ChevronRight } from 'lucide-react';
 import type { HTMLAttributes, MouseEventHandler, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 import { useLocale } from '../locale.js';
 
 export interface SoBreadcrumbItem {
@@ -15,7 +15,8 @@ export interface SoBreadcrumbItem {
 
 /** 属性透传到根 `nav`。`children` 被占用：条目由 `items` 渲染。 */
 export interface SoBreadcrumbProps
-  extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
+  extends Omit<HTMLAttributes<HTMLElement>, 'children'>,
+  SoRootRefProps<HTMLElement> {
   items: readonly SoBreadcrumbItem[];
   separator?: ReactNode;
   maxItems?: number;
@@ -29,17 +30,19 @@ interface BreadcrumbEntry {
   ellipsis?: boolean;
 }
 
-const defaultSeparator = <ChevronRight size={16} aria-hidden="true" />;
-
 export function SoBreadcrumb({
   items,
-  separator = defaultSeparator,
+  separator,
   maxItems,
   ariaLabel,
   className,
+  rootRef,
   ...rest
 }: SoBreadcrumbProps) {
   const { strings } = useLocale();
+  const ChevronRight = useIcon('chevronRight');
+  // 默认分隔符必须在组件内构造：模块级常量拿不到注入的图标（G1-13）。
+  const separatorNode = separator ?? <ChevronRight size={16} aria-hidden="true" />;
   const currentKey = items[items.length - 1]?.key;
   const visibleLimit = maxItems === undefined ? items.length : Math.max(2, Math.floor(maxItems));
   const shouldCollapse = maxItems !== undefined && items.length > visibleLimit;
@@ -107,6 +110,7 @@ export function SoBreadcrumb({
 
   return (
     <nav
+      ref={rootRef}
       {...rest}
       className={cx('so-breadcrumb', className)}
       aria-label={ariaLabel ?? rest['aria-label'] ?? strings.breadcrumb}
@@ -121,7 +125,7 @@ export function SoBreadcrumb({
             ) : null}
             {index < entries.length - 1 ? (
               <span className="so-breadcrumb__separator" aria-hidden="true">
-                {separator}
+                {separatorNode}
               </span>
             ) : null}
           </li>

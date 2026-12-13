@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { clamp, cx, range, useChangeAlias, useControllableState } from '../utils.js';
+import { clamp, cx, range, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 import { formatString, useLocale } from '../locale.js';
 
 export interface SoPaginationValue {
@@ -13,7 +13,8 @@ export type SoPaginationRange = [number, number];
 
 /** 属性透传到根 `nav`；`onChange` 是原生事件，本组件用 `onValueChange` 的别名 `onChange` 承担值变更。 */
 export interface SoPaginationProps
-  extends Omit<HTMLAttributes<HTMLElement>, 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLElement>, 'onChange'>,
+  SoRootRefProps<HTMLElement> {
   total: number;
   currentPage?: number;
   defaultPage?: number;
@@ -76,8 +77,11 @@ export function SoPagination({
   onCurrentPageChange,
   onPageSizeChange,
   className,
+  rootRef,
   ...rest
 }: SoPaginationProps) {
+  const ChevronLeft = useIcon('chevronLeft');
+  const ChevronRight = useIcon('chevronRight');
   const { strings } = useLocale();
   const handleValueChange = useChangeAlias<SoPaginationValue>(onValueChange, onChange);
   const [pageValue, setPageValue] = useControllableState<number>({
@@ -126,6 +130,7 @@ export function SoPagination({
 
   return (
     <nav
+      ref={rootRef}
       className={cx(
         'so-pagination',
         align !== 'left' && `so-pagination--${align}`,

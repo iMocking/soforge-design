@@ -22,6 +22,7 @@ import {
   SoDropdown,
   SoEmpty,
   SoField,
+  SoIconProvider,
   SoInput,
   SoMenu,
   SoMessageHost,
@@ -66,6 +67,17 @@ describe('server rendering', () => {
     const html = renderToString(<div />);
     expect(html).toBe('<div></div>');
   });
+
+  it('resolves injected icons without a DOM', () => {
+    // 图标注入不能只在浏览器里成立：`useIcon` 走 context，服务端渲染要给出同一结果。
+    const html = renderToString(
+      <SoIconProvider icons={{ close: Glyph }}>
+        <SoTag closable>标签</SoTag>
+      </SoIconProvider>
+    );
+    expect(html).toContain('data-so-glyph');
+    expect(html).not.toContain('<svg');
+  });
 });
 
 /**
@@ -75,6 +87,11 @@ describe('server rendering', () => {
  * returns a string" — never panel content.
  */
 const trigger = <SoButton>触发</SoButton>;
+
+/** 假件图标：非 svg，用来证明注入的图标位在服务端也能解析出来。 */
+function Glyph({ size }: { size?: number | string }) {
+  return <i data-so-glyph="" style={{ fontSize: size }} />;
+}
 
 const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoButton', <SoButton variant="primary">保存</SoButton>],
@@ -129,7 +146,15 @@ const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoBadge', <SoBadge count={3}>{trigger}</SoBadge>],
   ['SoDivider', <SoDivider />],
   ['SoSpace', <SoSpace>{<SoButton>甲</SoButton>}{<SoButton>乙</SoButton>}</SoSpace>],
-  ['SoResult', <SoResult status="success" title="操作成功" />]
+  ['SoResult', <SoResult status="success" title="操作成功" />],
+  // G1-13：provider 自己也要过一遍服务端渲染——它读的是 context，包住的图标位必须在
+  // renderToString 下也能解析（不依赖 useEffect 或 DOM）。
+  [
+    'SoIconProvider',
+    <SoIconProvider icons={{ close: Glyph }}>
+      <SoTag closable>标签</SoTag>
+    </SoIconProvider>
+  ]
 ];
 
 /** Closed overlays and the message host have no server markup at all (`Portal` returns null). */
@@ -158,7 +183,10 @@ describe('server rendering surface coverage', () => {
     const exported = Object.keys(library).filter((name) => /^So[A-Z]/.test(name));
     const covered = new Set(smokeCases.map(([name]) => name));
     expect(exported.filter((name) => !covered.has(name))).toEqual([]);
-    expect(covered.size).toBe(40);
+    // 41 = 40 个对外组件 + SoIconProvider。这条门数的是「导出的 So* 命名空间都要过一遍 SSR」，
+    // 与 README/package.json 里那个「40 accessible components」不是同一口径——后者按
+    // scripts/check-package.mjs 的规则排除 `*Provider`（它发布的是 context，不是控件）。
+    expect(covered.size).toBe(41);
   });
 
   it('keeps locale context usable without a DOM', () => {

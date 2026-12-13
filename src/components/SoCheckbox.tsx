@@ -1,9 +1,14 @@
 import { forwardRef, useEffect, useId } from 'react';
 import type { ChangeEvent, InputHTMLAttributes, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState, useForkRef } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useForkRef, type SoRootRefProps } from '../utils.js';
 
+/**
+ * 属性透传到原生 `<input type="checkbox">`。两个 ref 落点分开：`ref` 给那个 input（表单库与
+ * `indeterminate` 都只看它），`rootRef` 给最外层的 `label.so-checkbox`。
+ */
 export interface SoCheckboxProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'checked' | 'defaultChecked' | 'onChange' | 'type'> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'checked' | 'defaultChecked' | 'onChange' | 'type'>,
+    SoRootRefProps<HTMLLabelElement> {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
@@ -31,6 +36,7 @@ export const SoCheckbox = forwardRef<HTMLInputElement, SoCheckboxProps>(function
   label,
   description,
   children,
+  rootRef,
   ...rest
 }, forwardedRef) {
   const generatedId = useId();
@@ -55,6 +61,7 @@ export const SoCheckbox = forwardRef<HTMLInputElement, SoCheckboxProps>(function
 
   return (
     <label
+      ref={rootRef}
       className={cx('so-checkbox', disabled && 'so-checkbox--disabled', className)}
       htmlFor={inputId}
     >

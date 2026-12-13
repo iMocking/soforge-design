@@ -1,8 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { AlertTriangle, CheckCircle, Info, X, XCircle } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { cx, Portal } from '../utils.js';
+import { cx, Portal, type SoRootRefProps } from '../utils.js';
+import { useIcon, type SoIconName } from '../icon-registry.js';
 import { useLocale } from '../locale.js';
 
 export type SoMessageType = 'success' | 'error' | 'warning' | 'info' | 'loading';
@@ -24,11 +23,12 @@ export interface SoMessageItem extends SoMessageOptions {
 const MAX_MESSAGES = 5;
 const DEFAULT_DURATION = 3200;
 const EMPTY_MESSAGES: SoMessageItem[] = [];
-const STATUS_ICONS: Record<Exclude<SoMessageType, 'loading'>, LucideIcon> = {
-  success: CheckCircle,
-  error: XCircle,
-  warning: AlertTriangle,
-  info: Info
+/** G1-13：图标位名表；`success` 用的是 `circleCheckBig`（HEAD 上这里是 `CheckCircle`，见注册表注释）。 */
+const STATUS_ICONS: Record<Exclude<SoMessageType, 'loading'>, SoIconName> = {
+  success: 'circleCheckBig',
+  error: 'circleX',
+  warning: 'triangleAlert',
+  info: 'info'
 };
 
 let messages = EMPTY_MESSAGES;
@@ -146,16 +146,26 @@ export function useMessage() {
 }
 
 /** 属性透传到宿主容器 `div.so-message-host`。`children` 被占用：队列内容由 `message` 驱动。 */
-export type SoMessageHostProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
+export type SoMessageHostProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> &
+  SoRootRefProps<HTMLDivElement>;
 
-export function SoMessageHost({ className, ...rest }: SoMessageHostProps = {}) {
+export function SoMessageHost({ className, rootRef, ...rest }: SoMessageHostProps = {}) {
   const { strings } = useLocale();
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  // 四条消息可能同时在场，所以图标在渲染入口一次性解析——每条调一次 hook 会违反 hook 规则。
+  const statusIcons = {
+    success: useIcon(STATUS_ICONS.success),
+    error: useIcon(STATUS_ICONS.error),
+    warning: useIcon(STATUS_ICONS.warning),
+    info: useIcon(STATUS_ICONS.info)
+  };
+  const CloseIcon = useIcon('close');
 
   return (
     <Portal>
       <div
         {...rest}
+        ref={rootRef}
         className={cx('so-message-host', className)}
         aria-live="polite"
         aria-atomic="false"
@@ -167,7 +177,7 @@ export function SoMessageHost({ className, ...rest }: SoMessageHostProps = {}) {
           const description =
             item.description ??
             (item.title !== undefined && item.title !== null ? item.content : null);
-          const StatusIcon = item.type === 'loading' ? null : STATUS_ICONS[item.type];
+          const StatusIcon = item.type === 'loading' ? null : statusIcons[item.type];
 
           return (
             <div
@@ -196,7 +206,7 @@ export function SoMessageHost({ className, ...rest }: SoMessageHostProps = {}) {
                 aria-label={strings.closeNotification}
                 onClick={() => message.close(item.key)}
               >
-                <X size={14} aria-hidden="true" />
+                <CloseIcon size={14} aria-hidden="true" />
               </button>
             </div>
           );

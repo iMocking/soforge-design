@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
 
 export type SoSegmentedValue = string | number;
 export type SoSegmentedSize = 'small' | 'default' | 'large';
@@ -15,7 +15,8 @@ export interface SoSegmentedOption {
 
 /** 属性透传到根 `div[role="radiogroup"]`。`children` 被占用：分段内容由 `options` 渲染。 */
 export interface SoSegmentedProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'>,
+  SoRootRefProps<HTMLDivElement> {
   options: readonly SoSegmentedOption[];
   value?: SoSegmentedValue;
   defaultValue?: SoSegmentedValue;
@@ -42,6 +43,7 @@ export function SoSegmented({
   disabled = false,
   ariaLabel,
   className,
+  rootRef,
   ...rest
 }: SoSegmentedProps) {
   const handleValueChange = useChangeAlias<SoSegmentedValue>(onValueChange, onChange);
@@ -93,6 +95,7 @@ export function SoSegmented({
 
   return (
     <div
+      ref={rootRef}
       {...rest}
       className={cx(
         'so-segmented',

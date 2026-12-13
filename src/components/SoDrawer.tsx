@@ -1,8 +1,15 @@
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { useOverlayLifecycle } from '../overlay.js';
-import { cx, mergeIds, Portal, useControllableState } from '../utils.js';
+import { useOverlayLifecycle, overlayStyle, type SoOverlayProps } from '../overlay.js';
+import {
+  cx,
+  mergeIds,
+  Portal,
+  useControllableState,
+  useForkRef,
+  type SoRootRefProps
+} from '../utils.js';
+import { useIcon } from '../icon-registry.js';
 import { useLocale } from '../locale.js';
 
 export type SoDrawerSize = 'default' | 'large';
@@ -11,7 +18,9 @@ export type SoDrawerSize = 'default' | 'large';
  * `title` 是面板标题（ReactNode），与原生 `title` 提示属性同名不同义，因此 `Omit` 掉；
  * 其余容器属性（`id`/`data-*`/`aria-*`/原生事件）透传到面板节点。
  */
-export interface SoDrawerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
+export interface SoDrawerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>,
+  SoRootRefProps<HTMLDivElement>,
+  SoOverlayProps {
   open?: boolean;
   /** Initial state for uncontrolled use; pair with `onOpenChange`. */
   defaultOpen?: boolean;
@@ -51,11 +60,17 @@ export function SoDrawer({
   onCancel,
   className,
   onKeyDown,
+  container,
+  lockScroll = true,
+  zIndex,
   'aria-describedby': ariaDescribedBy,
+  rootRef,
   ...rest
 }: SoDrawerProps) {
+  const X = useIcon('close');
   const id = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
+  // 面板就是本组件的根 DOM 节点，所以 rootRef 与焦点陷阱共用的内部 ref 在此合并（G0-2）。
+  const [setPanelRef, panelRef] = useForkRef<HTMLDivElement>(rootRef);
   const { strings } = useLocale();
   const [isOpen, setIsOpen] = useControllableState<boolean>({
     value: open,
@@ -66,10 +81,10 @@ export function SoDrawer({
     onCancel?.();
     setIsOpen(false);
   };
-  const { mounted, expanded, zIndex, handleKeyDown, handleTransitionEnd } = useOverlayLifecycle(
+  const { mounted, expanded, step, handleKeyDown, handleTransitionEnd } = useOverlayLifecycle(
     isOpen,
     panelRef,
-    { closeOnEsc, onEscape: requestClose, exitProperties: ['transform'] }
+    { closeOnEsc, onEscape: requestClose, exitProperties: ['transform'], lockScroll }
   );
 
   if (!mounted) return null;
@@ -79,20 +94,20 @@ export function SoDrawer({
   const descriptionId = `${id}-description`;
 
   return (
-    <Portal>
+    <Portal container={container}>
       <div
         className="so-drawer-overlay"
         role="presentation"
         data-state={expanded ? 'open' : 'closed'}
         aria-hidden={isOpen ? undefined : true}
-        style={zIndex > 0 ? { zIndex } : undefined}
+        style={overlayStyle(step, zIndex)}
         onClick={(event) => {
           if (event.target === event.currentTarget && closeOnBackdrop) requestClose();
         }}
       >
         <div
           {...rest}
-          ref={panelRef}
+          ref={setPanelRef}
           className={cx('so-drawer', size === 'large' && 'so-drawer--large', className)}
           role="dialog"
           aria-modal="true"

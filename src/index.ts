@@ -11,20 +11,51 @@ export type {
 } from './theme-config.js';
 export { contrastRatio, isColor, mixColors, parseColor, readableTextColor } from './color.js';
 export type { SoRgb } from './color.js';
-export { LocaleProvider, defineLocale, formatString, useLocale, zhCN } from './locale.js';
+export { LocaleProvider, defineLocale, enUS, formatString, useLocale, zhCN } from './locale.js';
 export type { LocaleProviderProps, SoLocale, SoLocaleStrings } from './locale.js';
-export type { SoSemanticTone } from './utils.js';
+export type {
+  SoBlurHandler,
+  SoClassMerger,
+  SoPortalContainer,
+  SoRootRefProps,
+  SoSemanticTone
+} from './utils.js';
+export type { SoContainerProps, SoOverlayProps } from './overlay.js';
+export type { SoPartMap, SoStyleProps } from './style-props.js';
+export { setClassMerger } from './utils.js';
+export { useSoField } from './use-so-field.js';
+export type { SoFieldBinding, SoFieldSource } from './use-so-field.js';
+export { resolvePlacement } from './placement.js';
+export { SO_ICON_NAMES, SoIconProvider, resolveIcon, setIconRegistry, useIcon } from './icon-registry.js';
+export type {
+  SoIconComponent,
+  SoIconName,
+  SoIconProps,
+  SoIconProviderProps,
+  SoIconRegistry
+} from './icon-registry.js';
+export type {
+  SoPlacement,
+  SoPlacementAlias,
+  SoPlacementInput
+} from './placement.js';
 
 export { SoButton } from './components/SoButton.js';
-export type { SoButtonProps, SoButtonSize, SoButtonVariant } from './components/SoButton.js';
+export type { SoButtonPart, SoButtonProps, SoButtonSize, SoButtonVariant } from './components/SoButton.js';
 export { SoField } from './components/SoField.js';
 export type { SoFieldProps } from './components/SoField.js';
 export { SoInput } from './components/SoInput.js';
-export type { SoInputProps, SoInputSize } from './components/SoInput.js';
+export type { SoInputPart, SoInputProps, SoInputSize } from './components/SoInput.js';
 export { SoTextarea } from './components/SoTextarea.js';
 export type { SoTextareaProps, SoTextareaSize, SoTextareaResize } from './components/SoTextarea.js';
 export { SoSelect } from './components/SoSelect.js';
-export type { SoSelectProps, SoSelectOption, SoSelectSize, SoSelectValue } from './components/SoSelect.js';
+export type {
+  SoSelectPart,
+  SoSelectProps,
+  SoSelectOption,
+  SoSelectSize,
+  SoSelectValue
+} from './components/SoSelect.js';
 export { SoCheckbox } from './components/SoCheckbox.js';
 export type { SoCheckboxProps } from './components/SoCheckbox.js';
 export { SoCheckboxGroup } from './components/SoCheckboxGroup.js';
@@ -46,7 +77,14 @@ export type {
 export { SoSwitch } from './components/SoSwitch.js';
 export type { SoSwitchProps } from './components/SoSwitch.js';
 export { SoDatePicker } from './components/SoDatePicker.js';
-export type { SoDatePickerProps, SoDatePickerSize, SoDateMode } from './components/SoDatePicker.js';
+export type {
+  SoDatePickerProps,
+  SoDatePickerSize,
+  SoDatePickerValue,
+  SoDateMode,
+  SoDateValueType,
+  SoWeekStartsOn
+} from './components/SoDatePicker.js';
 export { SoTabs } from './components/SoTabs.js';
 export type { SoTabsProps, SoTabItem } from './components/SoTabs.js';
 export { SoSteps } from './components/SoSteps.js';
@@ -72,11 +110,12 @@ export type {
   SoTableColumnAlign,
   SoTableSortOrder,
   SoTableSize,
+  SoTablePart,
   SoTableRowSelection,
   SoTableExpandable
 } from './components/SoTable.js';
 export { SoModal } from './components/SoModal.js';
-export type { SoModalProps, SoModalSize } from './components/SoModal.js';
+export type { SoModalPart, SoModalProps, SoModalSize } from './components/SoModal.js';
 export { SoDrawer } from './components/SoDrawer.js';
 export type { SoDrawerProps, SoDrawerSize } from './components/SoDrawer.js';
 export { MessageProvider, SoMessageHost, message, useMessage } from './components/SoMessageHost.js';

@@ -9,7 +9,6 @@ import {
   useHover,
   useInteractions
 } from '@floating-ui/react';
-import type { Placement } from '@floating-ui/react';
 import {
   Children,
   cloneElement,
@@ -24,16 +23,26 @@ import type {
   ReactNode,
   Ref
 } from 'react';
-import { cx, Portal, useControllableState } from '../utils.js';
+import { resolvePlacement, type SoPlacementInput } from '../placement.js';
+import { type SoContainerProps } from '../overlay.js';
+import { cx, Portal, useControllableState, type SoRootRefProps } from '../utils.js';
 
-export type SoTooltipPlacement = Placement;
+/**
+ * G1-6：这一度是 `= Placement`（第三方类型直接写进公开 `.d.ts`）。现在指向库自建的
+ * `SoPlacementInput`，取值集合不变（12 个规范值），另接受 8 个 AntD 风格别名。
+ */
+export type SoTooltipPlacement = SoPlacementInput;
 
 /**
  * 本组件没有自己的根元素（触发器是 `children`），所以只开放落到气泡面板上的那一类：
- * `className` 与面板自身的定位/显隐样式合并，其余容器属性无处安放。
+ * `className` 与面板自身的定位/显隐样式合并；G1-2 之后其余容器属性透传到面板节点，
+ * 触发器节点本身走 `rootRef`。面板 `id` 已被触发器的 `aria-describedby` 占用，因此 `Omit`；
+ * `title` 在原生元素上是浏览器提示，与本组件的气泡内容冲突，一并 `Omit`。
  */
 export interface SoTooltipProps
-  extends Pick<HTMLAttributes<HTMLDivElement>, 'className' | 'style'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'content' | 'id' | 'title'>,
+    SoRootRefProps<Element>,
+    SoContainerProps {
   content: ReactNode;
   placement?: SoTooltipPlacement;
   /** Hover 打开的延时（毫秒）；受控 `open` 时跳过延时。 */
@@ -70,7 +79,10 @@ export function SoTooltip({
   onOpenChange,
   className,
   style,
-  children
+  container,
+  rootRef,
+  children,
+  ...rest
 }: SoTooltipProps) {
   const child = Children.only(children) as TooltipChild;
   const childProps = child.props;
@@ -88,7 +100,8 @@ export function SoTooltip({
   const { refs, context, x, y, strategy } = useFloating({
     open,
     onOpenChange: setOpen,
-    placement,
+    // 别名（`topLeft` 等）在进入 floating-ui 前归一，库内只存在 `top-start` 一套表示。
+    placement: resolvePlacement(placement),
     whileElementsMounted: autoUpdate,
     middleware: [offset(6), flip(), shift({ padding: 8 })]
   });
@@ -108,9 +121,11 @@ export function SoTooltip({
   const mergedRef = useCallback(
     (node: Element | null) => {
       assignRef(childRef, node);
+      // rootRef 交的是触发器节点：本组件在文档流里只有这一个元素，面板是 Portal 内的浮层。
+      assignRef(rootRef, node);
       setReference(node);
     },
-    [childRef, setReference]
+    [childRef, rootRef, setReference]
   );
 
   useEffect(() => {
@@ -124,13 +139,14 @@ export function SoTooltip({
       open && !disabled ? tooltipId : undefined
     )
   }) as HTMLProps<Element>;
-  const floatingProps = getFloatingProps() as HTMLProps<HTMLDivElement>;
+  // 透传属性交给 getFloatingProps：它会组合而不是覆盖 floating-ui 自己的事件处理。
+  const floatingProps = getFloatingProps(rest) as HTMLProps<HTMLDivElement>;
 
   return (
     <>
       {cloneElement(child, { ...referenceProps, ref: mergedRef })}
       {open && !disabled && (
-        <Portal>
+        <Portal container={container}>
           <div
             {...floatingProps}
             ref={refs.setFloating}

@@ -1,9 +1,10 @@
 import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, MouseEventHandler } from 'react';
-import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, useMergedRef, type SoRootRefProps } from '../utils.js';
 
 export interface SoSwitchProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'onClick' | 'type'> {
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'onClick' | 'type'>,
+    SoRootRefProps<HTMLButtonElement> {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
@@ -24,8 +25,10 @@ export const SoSwitch = forwardRef<HTMLButtonElement, SoSwitchProps>(function So
   className,
   children,
   onClick,
+  rootRef,
   ...rest
 }, ref) {
+  const setNodeRef = useMergedRef<HTMLButtonElement>(ref, rootRef);
   const handleCheckedChange = useChangeAlias<boolean>(onCheckedChange, onChange);
   const [isChecked, setIsChecked] = useControllableState<boolean>({
     value: checked,
@@ -41,7 +44,7 @@ export const SoSwitch = forwardRef<HTMLButtonElement, SoSwitchProps>(function So
   return (
     <button
       {...rest}
-      ref={ref}
+      ref={setNodeRef}
       type="button"
       className={cx('so-switch', disabled && 'so-switch--disabled', className)}
       role="switch"

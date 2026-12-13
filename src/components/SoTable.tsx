@@ -1,7 +1,8 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, Inbox } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { CSSProperties, HTMLAttributes, Key, ReactNode } from 'react';
-import { cx, useControllableState } from '../utils.js';
+import { cx, useControllableState, type SoRootRefProps } from '../utils.js';
+import { useIcon } from '../icon-registry.js';
+import { partStyle, type SoPartMap, type SoStyleProps } from '../style-props.js';
 import { formatString, useLocale } from '../locale.js';
 import type { SoLocaleStrings } from '../locale.js';
 import { SoCheckbox } from './SoCheckbox.js';
@@ -9,6 +10,27 @@ import { SoCheckbox } from './SoCheckbox.js';
 export type SoTableSortOrder = 'asc' | 'desc' | null;
 export type SoTableColumnAlign = 'left' | 'center' | 'right';
 export type SoTableSize = 'small' | 'default' | 'large';
+
+/**
+ * G0-3 部件名，取 BEM 元素名的 camelCase：`headerCell` 对 `so-table__header-cell`。
+ * `row` / `cell` / `expandedRow` / `expandedCell` 是每行每格都注入（同一份值复用，不是回调），
+ * 需要按行动态取样式仍走 `column.render` 或 `className` 选择器。
+ */
+export type SoTablePart =
+  | 'root'
+  | 'scroll'
+  | 'table'
+  | 'header'
+  | 'headerCell'
+  | 'body'
+  | 'row'
+  | 'cell'
+  | 'expandedRow'
+  | 'expandedCell'
+  | 'expand'
+  | 'sort'
+  | 'empty'
+  | 'loading';
 
 /**
  * The field a column reads, spelled either by its canonical name or by the antd alias. At
@@ -76,7 +98,9 @@ export type SoTableProps<T extends object = Record<string, unknown>> =
     expandable?: SoTableExpandable<T>;
     onRowClick?: (row: T, index: number) => void;
     className?: string;
-  } & RowsSource<T>;
+  } & RowsSource<T> &
+  SoRootRefProps<HTMLDivElement> &
+  SoStyleProps<SoTablePart>;
 
 function toCssSize(value: number | string | undefined) {
   if (value === undefined) return undefined;
@@ -182,8 +206,16 @@ export function SoTable<T extends object>({
   expandable,
   onRowClick,
   className,
+  classNames,
+  style,
+  styles,
+  rootRef,
   ...rest
 }: SoTableProps<T>) {
+  const ArrowUp = useIcon('arrowUp');
+  const ArrowDown = useIcon('arrowDown');
+  const ChevronsUpDown = useIcon('chevronsUpDown');
+  const Inbox = useIcon('inbox');
   const { strings } = useLocale();
   const instanceId = useId();
   const rows: readonly T[] = data ?? dataSource ?? NO_ROWS;
@@ -276,24 +308,37 @@ export function SoTable<T extends object>({
   return (
     <div
       {...rest}
+      ref={rootRef}
       className={cx(
         'so-table',
         size !== 'default' && `so-table--${size}`,
         striped && 'so-table--striped',
         hover && 'so-table--hover',
         bordered && 'so-table--bordered',
-        className
+        className,
+        classNames?.root
       )}
+      style={partStyle(style, styles?.root)}
       aria-busy={loading}
     >
-      <div className="so-table__scroll" style={scrollStyle(maxHeight)}>
-        <table className="so-table__table" style={tableStyle(minWidth)}>
-          <thead className="so-table__header">
+      <div
+        className={cx('so-table__scroll', classNames?.scroll)}
+        style={partStyle(scrollStyle(maxHeight), styles?.scroll)}
+      >
+        <table
+          className={cx('so-table__table', classNames?.table)}
+          style={partStyle(tableStyle(minWidth), styles?.table)}
+        >
+          <thead className={cx('so-table__header', classNames?.header)} style={styles?.header}>
             <tr>
               {selectionEnabled && (
                 <th
-                  className="so-table__header-cell so-table__header-cell--utility"
-                  style={utilityHeaderStyle(stickyHeader)}
+                  className={cx(
+                    'so-table__header-cell',
+                    'so-table__header-cell--utility',
+                    classNames?.headerCell
+                  )}
+                  style={partStyle(utilityHeaderStyle(stickyHeader), styles?.headerCell)}
                   scope="col"
                   data-align="center"
                 >
@@ -308,8 +353,12 @@ export function SoTable<T extends object>({
               )}
               {expansionEnabled && (
                 <th
-                  className="so-table__header-cell so-table__header-cell--utility"
-                  style={utilityHeaderStyle(stickyHeader)}
+                  className={cx(
+                    'so-table__header-cell',
+                    'so-table__header-cell--utility',
+                    classNames?.headerCell
+                  )}
+                  style={partStyle(utilityHeaderStyle(stickyHeader), styles?.headerCell)}
                   scope="col"
                   data-align="center"
                 >
@@ -331,8 +380,8 @@ export function SoTable<T extends object>({
                 return (
                   <th
                     key={`column-${columnIndex}`}
-                    className="so-table__header-cell"
-                    style={headerStyle(column, stickyHeader)}
+                    className={cx('so-table__header-cell', classNames?.headerCell)}
+                    style={partStyle(headerStyle(column, stickyHeader), styles?.headerCell)}
                     data-align={column.align}
                     aria-sort={ariaSort}
                     scope="col"
@@ -340,7 +389,8 @@ export function SoTable<T extends object>({
                     {canSort ? (
                       <button
                         type="button"
-                        className="so-table__sort"
+                        className={cx('so-table__sort', classNames?.sort)}
+                        style={styles?.sort}
                         data-active={active}
                         onClick={() => toggleSort(column)}
                       >
@@ -361,7 +411,7 @@ export function SoTable<T extends object>({
               })}
             </tr>
           </thead>
-          <tbody className="so-table__body">
+          <tbody className={cx('so-table__body', classNames?.body)} style={styles?.body}>
             {rows.map((row, index) => {
               const key = rowKeyOf(row, index, rowKey);
               const keyValue = String(key);
@@ -390,6 +440,8 @@ export function SoTable<T extends object>({
                   expandedRowRender={expandable?.expandedRowRender}
                   totalColumns={totalColumns}
                   onRowClick={onRowClick}
+                  classNames={classNames}
+                  styles={styles}
                   onToggleSelection={() => toggleRowSelection(row, index)}
                   onToggleExpansion={() => toggleRowExpansion(row, index)}
                 />
@@ -399,7 +451,10 @@ export function SoTable<T extends object>({
               <tr>
                 <td colSpan={Math.max(1, totalColumns)}>
                   {emptyContent !== undefined ? emptyContent : (
-                    <div className="so-table__empty">
+                    <div
+                      className={cx('so-table__empty', classNames?.empty)}
+                      style={styles?.empty}
+                    >
                       <Inbox size={20} aria-hidden="true" />
                       <span>{emptyText ?? strings.emptyData}</span>
                     </div>
@@ -411,7 +466,12 @@ export function SoTable<T extends object>({
         </table>
       </div>
       {loading && (
-        <div className="so-table__loading" role="status" aria-live="polite">
+        <div
+          className={cx('so-table__loading', classNames?.loading)}
+          style={styles?.loading}
+          role="status"
+          aria-live="polite"
+        >
           <span className="so-spinner" aria-hidden="true" />
           <span>{strings.loading}</span>
         </div>
@@ -436,6 +496,9 @@ interface TableRowsProps<T extends object> {
   expandedRowRender?: (row: T) => ReactNode;
   totalColumns: number;
   onRowClick?: (row: T, index: number) => void;
+  /** G0-3：部件注入对原样透传到行/格，`SoTable` 不必为每行复制一份。 */
+  classNames?: SoPartMap<SoTablePart, string>;
+  styles?: SoPartMap<SoTablePart, CSSProperties>;
   onToggleSelection: () => void;
   onToggleExpansion: () => void;
 }
@@ -455,14 +518,24 @@ function TableRows<T extends object>({
   expandedRowRender,
   totalColumns,
   onRowClick,
+  classNames,
+  styles,
   onToggleSelection,
   onToggleExpansion
 }: TableRowsProps<T>) {
+  const ChevronDown = useIcon('chevronDown');
+  const ChevronRight = useIcon('chevronRight');
   const { strings } = useLocale();
   return (
     <>
       <tr
-        className={cx('so-table__row', selected && 'so-table__row--selected', expanded && 'so-table__row--expanded')}
+        className={cx(
+          'so-table__row',
+          selected && 'so-table__row--selected',
+          expanded && 'so-table__row--expanded',
+          classNames?.row
+        )}
+        style={styles?.row}
         data-selected={selected || undefined}
         tabIndex={onRowClick ? 0 : undefined}
         onClick={onRowClick ? () => onRowClick(row, index) : undefined}
@@ -478,7 +551,12 @@ function TableRows<T extends object>({
       >
         {selectionEnabled && (
           <td
-            className="so-table__cell so-table__cell--utility"
+            className={cx(
+              'so-table__cell',
+              'so-table__cell--utility',
+              classNames?.cell
+            )}
+            style={styles?.cell}
             data-align="center"
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
@@ -493,7 +571,8 @@ function TableRows<T extends object>({
         )}
         {expansionEnabled && (
           <td
-            className="so-table__cell so-table__cell--utility"
+            className={cx('so-table__cell', 'so-table__cell--utility', classNames?.cell)}
+            style={styles?.cell}
             data-align="center"
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
@@ -502,7 +581,8 @@ function TableRows<T extends object>({
               <button
                 type="button"
                 id={expandButtonId}
-                className="so-table__expand"
+                className={cx('so-table__expand', classNames?.expand)}
+                style={styles?.expand}
                 aria-label={formatString(
                   expanded ? strings.collapseRow : strings.expandRow,
                   { index: index + 1 }
@@ -530,9 +610,10 @@ function TableRows<T extends object>({
               key={`column-${columnIndex}`}
               className={cx(
                 'so-table__cell',
-                column.ellipsis && 'so-table__cell--ellipsis'
+                column.ellipsis && 'so-table__cell--ellipsis',
+                classNames?.cell
               )}
-              style={cellStyle(column)}
+              style={partStyle(cellStyle(column), styles?.cell)}
               data-align={column.align}
               title={!column.render && typeof content === 'string' ? content : undefined}
             >
@@ -542,8 +623,12 @@ function TableRows<T extends object>({
         })}
       </tr>
       {expanded && expandedRowRender && (
-        <tr className="so-table__expanded-row">
-          <td className="so-table__expanded-cell" colSpan={totalColumns}>
+        <tr className={cx('so-table__expanded-row', classNames?.expandedRow)} style={styles?.expandedRow}>
+          <td
+            className={cx('so-table__expanded-cell', classNames?.expandedCell)}
+            style={styles?.expandedCell}
+            colSpan={totalColumns}
+          >
             <div id={expandedPanelId} role="region" aria-labelledby={expandButtonId}>
               {expandedRowRender(row)}
             </div>

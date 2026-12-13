@@ -1,5 +1,12 @@
+/* 级联链：so-tokens < so-base < so-components。顺序声明写在 @import 之前（@layer 语句允许先于 @import，
+   规则语句不允许），否则层的名次会被块首次出现的顺序绑定 —— 实测见 README「与宿主样式共存」。
+   下面的包裹不重新缩进既有行：src/interactions.test.tsx 断言了零缩进原文子串。 */
+@layer so-tokens, so-base, so-components;
+
 @import './tokens.css';
 
+/* so-base：只负责页面级 reset，宿主想接管排版时覆盖的就是这一段。 */
+@layer so-base {
 html[data-so-theme] {
   font-family: var(--so-font-body);
   color: var(--so-color-text);
@@ -32,7 +39,10 @@ html[data-so-theme] *::after {
 :where(html[data-so-theme]) :where(button) {
   color: inherit;
 }
+} /* end @layer so-base */
 
+/* so-components：其余全部 —— .so-* 组件规则、主题微调、@keyframes、三段 @media。 */
+@layer so-components {
 .so-sr-only {
   position: absolute;
   width: 1px;
@@ -540,6 +550,23 @@ html[data-theme-style='daylight'] .so-button--primary:active:not(:disabled) {
   outline: none;
 }
 
+/* G0-3 挪进来的三条行内样式：`position: relative` 是清除按钮的定位基准，
+   `--clear` 是值文本给按钮让出的宽度（原为行内 paddingRight: 38）。 */
+.so-select__control {
+  position: relative;
+}
+
+.so-select__trigger--clear {
+  padding-right: 38px;
+}
+
+.so-select__clear {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  transform: translateY(-50%);
+}
+
 .so-select__value {
   min-width: 0;
   overflow: hidden;
@@ -587,6 +614,12 @@ html[data-theme-style='daylight'] .so-popover {
   overflow-y: auto;
 }
 
+/* 面板不越过视口（G0-3：原为 SoSelect 的行内 maxWidth，与 floating-ui 的定位混在同一
+   `style` 里，`styles.menu` 注入的同名属性永远盖不住它）。 */
+.so-select__menu {
+  max-width: calc(100vw - 16px);
+}
+
 .so-option,
 .so-dropdown__item {
   display: flex;
@@ -632,6 +665,14 @@ html[data-theme-style='daylight'] .so-popover {
   color: var(--so-color-text-tertiary);
   font-size: 10px;
   line-height: 1.4;
+}
+
+/* 标题在上、描述在下（G0-3：原为 SoSelect 选项体的行内 flex）。 */
+.so-option__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .so-dropdown__item--danger {
@@ -807,6 +848,8 @@ html[data-theme-style='daylight'] .so-switch__thumb {
 .so-date-picker__calendar {
   width: 272px;
   padding: 8px;
+  /* G0-3：面板不越过视口，原为组件行内。 */
+  max-width: calc(100vw - 16px);
 }
 
 .so-date-picker__header {
@@ -824,6 +867,11 @@ html[data-theme-style='daylight'] .so-switch__thumb {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 2px;
+}
+
+/* 月视图是 12 个月排 4 列（G0-3：原为组件行内 gridTemplateColumns）。 */
+.so-date-picker__grid--months {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .so-date-picker__weekday {
@@ -872,6 +920,15 @@ html[data-theme-style='daylight'] .so-switch__thumb {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--so-color-border);
+}
+
+/* 时间输入撑满剩余宽度（G0-3：原为 `<label>` 的行内 flex）。 */
+.so-date-picker__time-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .so-tabs {
@@ -1724,7 +1781,12 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 .so-drawer-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--so-z-modal);
+  /*
+   * 层叠基准只在这里取值（G0-4 / G2-3）。`--so-overlay-step` 由 JS 写在遮罩的行内样式上，
+   * 是「本次会话内的第几层」（1、2、3…），缺省 0 表示没有 JS 参与。改 `--so-z-modal` 会真实
+   * 影响遮罩层叠：改 2000 后第一层就是 2001。
+   */
+  z-index: calc(var(--so-z-modal) + var(--so-overlay-step, 0));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2367,11 +2429,13 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   padding: 16px 20px;
 }
 
-.so-table__header-cell--utility,
-.so-table__cell--utility {
+/* 复合类把特异度抬到 (0,2,0)，靠源码在后压过 .so-table--small/--large 的同分尺寸规则，
+   因此不需要 !important —— 入层后分层 !important 会反过来压制宿主的非分层 !important。 */
+.so-table__header-cell.so-table__header-cell--utility,
+.so-table__cell.so-table__cell--utility {
   width: 44px;
-  padding-right: 8px !important;
-  padding-left: 8px !important;
+  padding-right: 8px;
+  padding-left: 8px;
   text-align: center;
 }
 
@@ -2413,8 +2477,9 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   height: 24px;
 }
 
+/* 展开行只挂这一个类名，没有同分竞争者，普通声明即可；留 !important 会在入层后盖住宿主覆盖。 */
 .so-table__expanded-cell {
-  padding: 16px !important;
+  padding: 16px;
   background: var(--so-color-bg-elevated);
 }
 
@@ -3495,3 +3560,4 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
     transition: none !important;
   }
 }
+} /* end @layer so-components */

@@ -1,6 +1,6 @@
 import { useId, useRef } from 'react';
 import type { HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
-import { cx, useChangeAlias, useControllableState } from '../utils.js';
+import { cx, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
 
 export interface SoTabItem {
   key: string;
@@ -11,7 +11,8 @@ export interface SoTabItem {
 
 /** 属性透传到根节点。`children` 被占用：它在本组件里可以是「渲染函数」；`onChange` 承担值变更。 */
 export interface SoTabsProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onChange'>,
+  SoRootRefProps<HTMLDivElement> {
   items: SoTabItem[];
   value?: string;
   defaultValue?: string;
@@ -32,6 +33,7 @@ export function SoTabs({
   stretch = false,
   children,
   className,
+  rootRef,
   ...rest
 }: SoTabsProps) {
   const instanceId = useId();
@@ -79,7 +81,7 @@ export function SoTabs({
   }
 
   return (
-    <div {...rest} className={cx('so-tabs', stretch && 'so-tabs--stretch', className)}>
+    <div ref={rootRef} {...rest} className={cx('so-tabs', stretch && 'so-tabs--stretch', className)}>
       <div className="so-tabs__list" role="tablist" aria-orientation="horizontal">
         {items.map((item, index) => {
           const selected = item.key === activeKey;

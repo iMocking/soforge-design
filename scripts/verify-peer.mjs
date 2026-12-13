@@ -7,10 +7,11 @@
  * This script builds a throwaway consumer in the OS temp dir:
  *
  *   1. `npm pack` the repo into the temp workspace (never `npm publish`);
- *   2. install react@18.2.0 / react-dom@18.2.0 + @types/react@^18.2 + @types/react-dom@^18.2;
+ *   2. install react@18.2.0 / react-dom@18.2.0 + @types/react@^18.2 + @types/react-dom@^18.2
+ *      + react-hook-form@7.93.0 (the form library we publish a coexistence recipe for);
  *   3. overlay freshly emitted declarations (into the temp dir — the repo's dist/ is
  *      untouched) because a checked-in dist/ may lag the working tree;
- *   4. typecheck four real usages with `tsc --noEmit`, then split diagnostics into
+ *   4. typecheck five real usages with `tsc --noEmit`, then split diagnostics into
  *      "unique to @types/react@18" / "already red on the repo's React 19 types"
  *      (working-tree noise, subtracted via the declaration-emit baseline) /
  *      "consumer usage" / "third-party lib noise".
@@ -92,6 +93,10 @@ try {
           'react-dom': '18.2.0',
           '@types/react': '^18.2.0',
           '@types/react-dom': '^18.2.0',
+          // G0-1: the form-library contract is only real against the published types of
+          // react-hook-form, so the consumer installs it too. Exact pin keeps the probe
+          // reproducible; the library itself never takes on this dependency.
+          'react-hook-form': '7.93.0',
           typescript: repoPkg.devDependencies.typescript
         }
       },
@@ -293,6 +298,87 @@ export function TypeSurface() {
       />
       {resize + placement + sizes.length + statuses.length + tones.length + options.length + range[0]}
     </>
+  );
+}
+`
+  );
+
+  writeFileSync(
+    join(consumer, 'src', 'rhf.tsx'),
+    `import { Controller, useForm } from 'react-hook-form';
+import { SoCheckbox, SoDatePicker, SoInput, SoSelect, SoSwitch, useSoField } from '${repoPkg.name}';
+import type { SoSelectValue } from '${repoPkg.name}';
+
+interface FormValues {
+  name: string;
+  scene: string | null;
+  day: number | null;
+  notify: boolean;
+  agree: boolean;
+}
+
+const options = [{ label: '在线', value: 'online' }];
+
+/**
+ * G0-1: the react-hook-form coexistence recipe from the README has to compile against the
+ * published .d.ts, not just against the in-repo source. \`register()\` yields the event-shaped
+ * handlers, \`Controller\` yields the field object — both reach our value controls through
+ * \`useSoField\`, whose \`rootRef\` is the G0-2 root-node exit. Spreading \`register()\` straight
+ * onto a control is deliberately NOT asserted here: \`onChange\` is value-semantic library-wide,
+ * so that spread stays a type error until the 0.4 naming pass (G1-3 / G1-4).
+ */
+export function AssetForm() {
+  const { register, control } = useForm<FormValues>();
+  const name = useSoField<string>(register('name'));
+  const scene = useSoField<SoSelectValue>(register('scene'));
+  const day = useSoField<number | null>(register('day'));
+
+  return (
+    <form>
+      <SoInput {...name} data-testid="name" />
+      <SoSelect options={options} {...scene} />
+      <SoDatePicker {...day} valueType="timestamp" />
+      <Controller
+        control={control}
+        name="agree"
+        render={({ field }) => (
+          <SoCheckbox
+            label="同意"
+            checked={field.value}
+            onCheckedChange={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="notify"
+        render={({ field }) => (
+          <SoSwitch
+            label="告警"
+            checked={field.value}
+            onCheckedChange={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="scene"
+        render={({ field }) => (
+          <SoSelect
+            options={options}
+            name={field.name}
+            value={field.value}
+            onValueChange={field.onChange}
+            onBlur={field.onBlur}
+            rootRef={field.ref}
+          />
+        )}
+      />
+    </form>
   );
 }
 `

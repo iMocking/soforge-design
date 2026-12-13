@@ -41,8 +41,13 @@ describe('SoModal 开合生命周期', () => {
     await waitFor(() => {
       expect(doc.querySelector('.so-modal-overlay')).toHaveAttribute('data-state', 'open');
     });
-    const openedZIndex = (doc.querySelector('.so-modal-overlay') as HTMLElement).style.zIndex;
-    expect(openedZIndex).not.toBe('');
+    // G0-4 之后遮罩的行内值不再是绝对 `z-index: 81`，而是层叠递增序 `--so-overlay-step`
+    // （绝对值由 styles.css 用 calc(var(--so-z-modal) + …) 算出）。这里守的还是同一件事：
+    // 退场期间层级不能丢。原断言 `overlay.style.zIndex`（值形如 '81'）→ 现读自定义属性。
+    const openedStep = (doc.querySelector('.so-modal-overlay') as HTMLElement).style.getPropertyValue(
+      '--so-overlay-step'
+    );
+    expect(openedStep).not.toBe('');
 
     rerender(
       <SoModal open={false} title="确认" onOpenChange={onOpenChange}>
@@ -55,7 +60,7 @@ describe('SoModal 开合生命周期', () => {
     expect(overlay).toHaveAttribute('data-state', 'closed');
     expect(overlay).toHaveAttribute('aria-hidden', 'true');
     // 退场期间沿用上一次层级，避免动画途中掉到别的浮层下面
-    expect(overlay.style.zIndex).toBe(openedZIndex);
+    expect(overlay.style.getPropertyValue('--so-overlay-step')).toBe(openedStep);
     // 遮罩仍在 DOM 里，但 role="dialog" 已随 aria-hidden 退出无障碍树
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 

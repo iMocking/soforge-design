@@ -1,6 +1,6 @@
 import { Children } from 'react';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../utils.js';
+import { cx, type SoRootRefProps } from '../utils.js';
 import type { SoSemanticTone } from '../utils.js';
 import { formatString, useLocale } from '../locale.js';
 
@@ -8,7 +8,8 @@ export type SoBadgeTone = SoSemanticTone;
 export type SoBadgeSize = 'small' | 'default';
 
 /** 属性透传到外层包裹 `span`；徽标本体是内层的 `span[role="status"]`。 */
-export interface SoBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
+export interface SoBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'>,
+  SoRootRefProps<HTMLSpanElement> {
   children?: ReactNode;
   count?: number;
   dot?: boolean;
@@ -34,6 +35,7 @@ export function SoBadge({
   standalone = false,
   ariaLabel,
   className,
+  rootRef,
   ...rest
 }: SoBadgeProps) {
   const { strings } = useLocale();
@@ -58,6 +60,7 @@ export function SoBadge({
 
   return (
     <span
+      ref={rootRef}
       {...rest}
       className={cx('so-badge-wrapper', className)}
       style={badgeStyle}
