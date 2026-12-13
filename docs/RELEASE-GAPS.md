@@ -1286,4 +1286,53 @@ grep -rn "playground__theme-switch" . --exclude-dir=node_modules --exclude-dir=.
 - `Typecheck playground` 步骤与五腿 `prepublishOnly` **仍无任何 run 证据**；`annotations` 计数需 token 才能取证；`ci.yml` 的 YAML 可解析性本机未验（无解析器）。
 - 未跑 `npm run build` / `verify:peer`（并发写域约束）；`dist/` 等价性证据见 14.4 的边界说明。
 - `playground/tsconfig.json` 仍未跟踪：发布提交漏掉它，CI 新步骤即 `error TS5058`。
-- 注册表面：`latest` = 0.2.0、0.2.1 未发布；本轮无 git 写操作、无 publish/deprecate；临时件全在 `%TEMP%\sorelease\`（`v020.tgz`、`ext/`、开工快照、diff 探针），仓内无残留。
+- 注册表面：`latest` = 0.2.0、0.2.1 未发布；本轮无 git 写操作、无 publish/deprecate；临时件全在 `%TEMP%\sorelease\`（`v020.tgz`、`ext/`、开工快照、diff 探针），仓内无残留。〔Superseded 2026-12-13 §15：本句写作时为真，`v0.3.0` 发布后 `latest` 已不是 0.2.0；0.2.1 依旧未发布且按设计跳过。〕
+
+---
+
+## 15. 0.3.0 发布收口：注册表对账 + 消费探针 + 被发布证伪的现在时句（2026-12-13 Round 9，追加不覆盖 §0–§14）
+
+### 15.1 发布事实（匿名 curl packument，不用 `npm view`）
+
+| 项 | 值 | 取证方式 |
+|---|---|---|
+| `dist-tags.latest` | `0.3.0` | `GET https://registry.npmjs.org/soforge-design` |
+| `versions` | `0.0.0-stage, 0.1.0, 0.2.0, 0.3.0` | 同上（0.2.1 缺席 = 设计如此） |
+| `dist.shasum` | `48b053c518a2d6fcada0f895ca8824790b98c92c` | 与本地 `npm pack --dry-run --json` 同值 |
+| `dist.integrity` | `sha512-u+F8WOWZP4Cq/VeLr+lAesv7HMj7A4Jtb…` | 同上 |
+| `dist.fileCount` / `dist.unpackedSize` | 159 / 735,275 B | 与 `pack:check` 终读数一致 |
+| `gitHead` | `d150bbc` | 发布提交本身 |
+| `maintainers` / 工具链 | `yoosour` / npm 11.19.0 · node 24.21.0 | packument |
+| 标签 | `v0.3.0` → tag object `ac89b6e7…` → commit `d150bbc`，已推 `origin` | `git ls-remote --tags origin 'refs/tags/v0.3.0^{}'` |
+
+载荷等价性的**最强一条**不是元数据比对：`curl -o registry-0.3.0.tgz` 后 `cmp` 与本地 19:02 抓取的 `/d/tmp/soforge-design-0.3.0.tgz`（190,275 B）**逐字节相同**。⇒ 上传的就是我核过的那份包，无需依赖「shasum 会因 tar mtime 漂移」的宽大口径（本轮实测未漂移）。
+
+### 15.2 从注册表实装的消费探针（`D:/tmp/pub-check-030/`，不含任何仓库路径）
+
+`npm i soforge-design@0.3.0` → added 11 packages（peer `react@19.3.1` 自动装）。入包面只有 `CHANGELOG.md LICENSE README.md dist package.json`，无杂物。读数：根导出 **68**、`^So[A-Z]` 值导出 **41**（40 组件 + `SoIconProvider`，与 §14 已登记的口径一致）；`dist/styles.css` = 3,599 行 / md5 `c7a09014…`（== `src/styles/styles.css` 终态）、`dist/tokens.css` md5 `8d06efc3…`；`dist/components/*.js` 与 `*.d.ts` 各 **39**；`soforge-design/components/button` 解析到 `{ SoButton }`、`soforge-design/tokens` 解析到 `{ PRESET_TOKENS }`；`enUS` 与 `zhCN` 各 **63** 键；`useSoField` / `resolvePlacement` / `setIconRegistry` 均为 `function`；`package.json` 的 `exports` 有 44 个键。
+
+**取证自纠（我的探针自己造的两次假）**：
+
+- 后台轮询器 `D:/tmp/leader-ci/poll-packument.sh` 把 JS 写在内联 `node -e '…'` 里，其中 `join(',')` 的两个单引号**终止了 bash 的引号**，node 收到的是 `join(,)` ⇒ 60 轮全部打印 `SyntaxError` 而非读数，末尾那句 `TIMEOUT: 0.3.0 not visible` 是**死探针的产物，不是注册表状态**。判决作废并改写成独立文件 `check-published.cjs`，一次调用即得 15.1 的全绿对账。教训同 §「审计工具本身会造出假阳」：**「未观测到」必须先证明观测通道活着**；跨引号层的 JS 一律落文件。
+- 首轮消费探针用 `soforge-design/components/so-button` 拿到 `ERR_PACKAGE_PATH_NOT_EXPORTED`，我一度把它读成包缺陷。实测 `exports` 键形如 `./components/button`（**去 `So` 前缀**），是我写错了被试名。⇒ 该错误码只证明「说明符不存在」，不证明「子路径面缺失」；判 39 个子路径要逐个比对键名，不是拿直觉名去撞。
+
+### 15.3 被本轮发布证伪的「现在时」句（前向版本更正，不动已发布载荷）
+
+逐条按 `awk` 判定其所属章节（不是按「历史节」想当然）：
+
+- `CHANGELOG.md:820-824` —— 在 **`## 0.3.0` 节的 Provenance** 里（那条 2026-12-13 的 `〔Corrected 2026-12-13, this round〕` 块）：「`version` is `0.2.1`, **nothing is tagged**, and **nothing is published** — the registry … still serves `latest = 0.2.0`」。发布后三项全部转假：`version` 是 `0.3.0`、`v0.3.0` 已打并推送、`latest` 已是 `0.3.0`。**这是本轮唯一一条落在 0.3.0 自身节内的失效现在时句**，也是已发布 npm 载荷里读者真会撞到的误导（该文件随包发布，`files` 强制含 `CHANGELOG.md`）。
+- `CHANGELOG.md:930-931` —— 在 **`## 0.2.1` 节的 Provenance** 里：「`latest` on the registry is still `0.2.0`; nothing was published or deprecated」；前半句现已失效，后半句（0.2.1 未发布、未 deprecate）仍为真。
+- `docs/RELEASE-GAPS.md:1289`（§14.8 末行）—— 已在本节写作时就地追加 `〔Superseded …〕` 指路段，因为它不是发布载荷。
+
+npm 版本不可变 ⇒ 0.3.0 包内的 CHANGELOG 永远停在 `d150bbc` 版；`820-824` 与 `930-931` 的更正只能作为 **0.4.0 的第一条 Docs 项**（写法要点名「把两处现在时句改为过去时」，不得静默改写）。刻意**不**为它们现在再发一次 CHANGELOG 提交：那会让 `README.md:508` / `vite.config.ts:34` / `scripts/check-package.mjs:63-64` 的「本树现读 735,275 B」读数再次漂移，而这三处已在发布提交里钉为 0.3.0 的时点读数。
+
+### 15.4 仍开放的缺口（0.4.0 记账，不重复正文）
+
+- **全内侧焦点形态无独立验收**（`verify-inner-only` 未交付）：结论来源仅实现棒 + Leader 机械复扫；已在 README/CHANGELOG/发布说明三处登记。
+- G-7 真实 OS forced-colors（`src/**` 仍 0 命中 `@media (forced-colors: active)`）、dpr 1/3 亚像素、G-10 `colors.primary` 派生带色不跟随（`src/theme-config.ts:156`）、U-9 死令牌 `--so-focus-ring` 删除（`Removed` 条目）、G-8 复刻 markup 与真实挂载产物等价性、G-9 `daylight:dark` 是 light 皮肤映射（六腿实为 5 组独立读数）。
+- **GitHub Release 尚未创建**：本机无 `gh`、工具 shell 无 token；正文已备妥 `D:/tmp/leader-ci/github-release-0.3.0.md`（占位符 0 处），由用户在 UI 发布。
+- D-8 / D-9 改名与 0.4.0 文档站轮（`docs/DOCSITE-PLAN.md`）互相依赖：改名需要一个可编译的仓内消费者。
+
+### 15.5 本节自计数
+
+`docs/RELEASE-GAPS.md` 由 1,289 行增至 **1,338 行**（`wc -l` 口径，+49），删除 0 行；§0–§14 正文未改，唯一例外是 §14.8 末行追加了一句方括号 `〔Superseded …〕` 指路段（该行为本文件自有行、非发布载荷）。本轮改动仅此一文件，`src/**`、`README.md`、`CHANGELOG.md`、`package.json` 均 md5 不变。
