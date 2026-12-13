@@ -1335,7 +1335,7 @@ npm 版本不可变 ⇒ 0.3.0 包内的 CHANGELOG 永远停在 `d150bbc` 版；`
 
 ### 15.5 本节自计数
 
-`docs/RELEASE-GAPS.md` 由 1,289 行增至 **1,348 行**（`wc -l` 口径，+59），删除 0 行；§0–§14 正文未改，唯一例外是 §14.8 末行追加了一句方括号 `〔Superseded …〕` 指路段（该行为本文件自有行、非发布载荷）。本轮改动仅此一文件，`src/**`、`README.md`、`CHANGELOG.md`、`package.json` 均 md5 不变。
+`docs/RELEASE-GAPS.md` 由 1,289 行增至 **1,359 行**（`wc -l` 口径，+70），删除 0 行；§0–§14 正文未改，唯一例外是 §14.8 末行追加了一句方括号 `〔Superseded …〕` 指路段（该行为本文件自有行、非发布载荷）。本轮改动仅此一文件，`src/**`、`README.md`、`CHANGELOG.md`、`package.json` 均 md5 不变。
 
 ### 15.6 发布后 `pack:check` 默认腿必红（设计行为）与它暴露的探针文案缺陷
 
@@ -1350,4 +1350,10 @@ soforge-design@0.3.0 already exists on the registry (0.3.0) — bump the version
 
 **但消息本身有一处缺陷（0.4.0 修）**：`scripts/check-package.mjs:329-348` 把「名额已被占」的 `throw new Error('… already exists …')` 写在**自己的 `try` 内**（`:337`），于是紧接着的 `catch` 抓到它、发现文本不匹配 `/E404|not found|conflict/`，便重新包装成 `(offline?)` —— 一个「版本已存在」的正常信号被伪装成「疑似网络故障」，未来的读者会去查代理而不是查版本。修法：把该 `throw` 移到 `try` 之外（或先记 sentinel 变量再在 `try` 后判定），并补一条注入红证，让「E404 未占用」「已占用」「真离线」三种输入分别产出三条互不重叠的消息。
 
-不新造编号（本仓 `API-Q` 只是 §11.7 的「待确认」列标记，全仓 `grep -c 'API-Q-[0-9]'` = 0），因此**本节即为该闸门文案债的登记处**，归 0.4.0，不进已发布的 0.3.0 载荷。
+不新造编号（本仓 `API-Q` 只是 §11.7 的「待确认」列标记，可复现命令 `grep -rho 'API-Q-[0-9]' docs src README.md CHANGELOG.md | wc -l` 实测 0），因此**本节即为该闸门文案债的登记处**，归 0.4.0，不进已发布的 0.3.0 载荷。
+
+### 15.7 收尾提交自身的推送与 CI（同轮补记）
+
+- 推送 `356d25b` + `308aba8` 用了三次尝试：前两次 `git push` 分别得到 `Recv failure: Connection was reset` 与 `Connection timed out after 300033 ms`（`PUSH-rc=128`），第三次（19:50:58，`curl` 探到 `github.com` 的 git 引用端点回到 200）落地，远端 `main` 现为 `308aba8`。**取证纪律**：后台任务通知里的「exit code 0」是**脚本末条命令**的 rc，不是被测命令的 —— 第一条推送链把 `git push … | tail -n 3` 写在末尾，管道 rc 取 `tail` 的 0，于是「推送成功」是假绿；真值只认 `git push` 自己的 rc 加一次独立 `git ls-remote` 复核。
+- tip 提交 CI：run **`49106033619`**（event=push，head `308aba8`）`completed/success`，两条矩阵腿（job `151054735952` node 18、`151054736122` node 22）**各 15 步全 success**，含 step 11 `Package check` —— 即 15.6 所述「默认腿在发布后必红、CI 因 `--skip-registry` 不受影响」的实测背书。步骤表：`D:/tmp/leader-ci/steps-308aba8.txt`。
+- 本轮 `356d25b` 与 `308aba8` 只动 `docs/RELEASE-GAPS.md`：`docs/**` 不在 `files` 内，故 0.3.0 的已发布载荷读数（159 files / 735,275 B）不因这两个提交改变，三处「本树现读」钉句仍然成立。
