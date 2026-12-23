@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
  * `{placeholder}` braces are interpolated: pass values as the second argument of
  * `formatString`, which components use for counted labels such as `selectRow`.
  *
- * Two of the 63 keys are arrays with a positional contract, not just a list of labels:
+ * Two of the 73 keys are arrays with a positional contract, not just a list of labels:
  * `weekdays` is Monday-first (index 0 renders under `SoDatePicker`'s first column, and
  * `weekStartsOn` rotates it at display time) and `months` is indexed by `Date#getMonth()`.
  */
@@ -77,6 +77,16 @@ export interface SoLocaleStrings {
   avatarFallback: string;
   unreadMessages: string;
   unreadCount: string;
+  chatInputLabel: string;
+  chatPlaceholder: string;
+  chatAttachments: string;
+  chatSend: string;
+  chatVoice: string;
+  removeAttachment: string;
+  modelSelect: string;
+  modelManage: string;
+  sessionStatus: string;
+  sessionUsage: string;
 }
 
 /** Default set: Simplified Chinese, matching the copy the presets were designed with. */
@@ -156,7 +166,17 @@ export const zhCN: SoLocaleStrings = {
   statusOffline: '离线',
   avatarFallback: '用户头像',
   unreadMessages: '有未读消息',
-  unreadCount: '{count} 条未读消息'
+  unreadCount: '{count} 条未读消息',
+  chatInputLabel: 'AI 会话输入',
+  chatPlaceholder: '长按鼠标说话 · / 查命令，@ 添加上下文',
+  chatAttachments: '附件',
+  chatSend: '发送',
+  chatVoice: '按住说话',
+  removeAttachment: '移除 {name}',
+  modelSelect: '选择模型',
+  modelManage: '模型管理',
+  sessionStatus: '工作区会话状态',
+  sessionUsage: '会话用量'
 };
 
 /**
@@ -241,7 +261,17 @@ export const enUS: SoLocaleStrings = {
   statusOffline: 'Offline',
   avatarFallback: 'User avatar',
   unreadMessages: 'You have unread messages',
-  unreadCount: '{count} unread messages'
+  unreadCount: '{count} unread messages',
+  chatInputLabel: 'AI chat input',
+  chatPlaceholder: 'Hold to talk · / commands, @ context',
+  chatAttachments: 'Attachments',
+  chatSend: 'Send',
+  chatVoice: 'Hold to talk',
+  removeAttachment: 'Remove {name}',
+  modelSelect: 'Select model',
+  modelManage: 'Manage models',
+  sessionStatus: 'Workspace session status',
+  sessionUsage: 'Session usage'
 };
 
 export interface SoLocale {

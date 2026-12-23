@@ -366,8 +366,11 @@ function selectorCensus(css: string) {
 // §9.10 B 桶 G-6 再 +1 段 → 674 / 666：载体组 16→17 段，补的是 `SoDropdown` 自带触发器
 // `.so-dropdown__trigger:focus-visible`（该类名此前在 styles.css 里 0 命中，组件侧同轮落地）。
 // themeGated / hostPainting / leaks 三项不变——新段是类名选择器，无主题门、不触宿主节点。
-const SRC_STYLESHEET_CENSUS = { segments: 674, namespaced: 666, themeGated: 32, hostPainting: 9, leaks: 0 };
-const DIST_STYLESHEET_CENSUS = { segments: 674, namespaced: 666, themeGated: 32, hostPainting: 9, leaks: 0 };
+// AI workflow 轮（SoChatComposer / SoModelPicker / SoSessionStatus）+53 段 → 727 / 719：三个新
+// 组件的样式连同它们进共享焦点载体组、触摸命中区与 reduced-motion 白名单的条目；全部落在
+// `.so-` 命名空间内，themeGated / hostPainting / leaks 仍为 32 / 9 / 0。
+const SRC_STYLESHEET_CENSUS = { segments: 727, namespaced: 719, themeGated: 32, hostPainting: 9, leaks: 0 };
+const DIST_STYLESHEET_CENSUS = { segments: 727, namespaced: 719, themeGated: 32, hostPainting: 9, leaks: 0 };
 
 function readSource(rel: string): string | undefined {
   const abs = resolve(process.cwd(), rel);
@@ -536,6 +539,8 @@ describe('host selector isolation (P0-2)', () => {
       // Numbers re-read on 2026-12-12 after the @layer wrap inserted 14 lines ahead of them,
       // on 2026-12-13 after the focus round's +13/+9/+10 offsets (GAPS §9.8), after the
       // all-inner round's +25 lines (GAPS §9.9), and after G-6's +1 selector line (§9.10).
+      // The AI workflow block (SoChatComposer / SoModelPicker / SoSessionStatus) adds only
+      // `.so-`-scoped selectors, so the same nine host-painting segments remain.
       expect(leaks.map((t) => describeTarget(source, t)), `${source} unscoped leaks`).toEqual([]);
       expect(targets.length, `${source} host-painting segments`).toBe(9);
       expect(targets.map(signature).sort(), source).toEqual([...STYLESHEET_BASELINE].sort());

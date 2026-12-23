@@ -12,6 +12,7 @@ import {
   SoBreadcrumb,
   SoButton,
   SoCard,
+  SoChatComposer,
   SoCheckbox,
   SoCheckboxGroup,
   SoCollapse,
@@ -28,6 +29,7 @@ import {
   SoMessageHost,
   SoMobileNav,
   SoModal,
+  SoModelPicker,
   SoPagination,
   SoPopconfirm,
   SoProgress,
@@ -36,6 +38,7 @@ import {
   SoResult,
   SoSegmented,
   SoSelect,
+  SoSessionStatus,
   SoSkeleton,
   SoSpace,
   SoSpin,
@@ -98,6 +101,7 @@ const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoField', <SoField label="资产类型"><SoInput /></SoField>],
   ['SoInput', <SoInput defaultValue="轨道维修站" />],
   ['SoTextarea', <SoTextarea defaultValue="备注" />],
+  ['SoChatComposer', <SoChatComposer voice />],
   ['SoSelect', <SoSelect options={[{ label: '场景', value: 'scene' }]} />],
   ['SoCheckbox', <SoCheckbox label="自动巡检" />],
   ['SoCheckboxGroup', <SoCheckboxGroup options={[{ label: '轨道', value: 'orbit' }]} />],
@@ -108,6 +112,13 @@ const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoTabs', <SoTabs items={[{ key: 'overview', title: '概览' }]} />],
   ['SoSteps', <SoSteps items={[{ title: '准备' }, { title: '执行' }]} />],
   ['SoDropdown', <SoDropdown items={[{ key: 'rename', label: '重命名' }]}>{trigger}</SoDropdown>],
+  [
+    'SoModelPicker',
+    <SoModelPicker
+      options={[{ key: 'deepseek', label: 'DeepSeek-Flash' }]}
+      defaultValue="deepseek"
+    />
+  ],
   ['SoMenu', <SoMenu items={[{ key: 'assets', label: '资产' }]} />],
   ['SoPopconfirm', <SoPopconfirm title="确认删除？">{trigger}</SoPopconfirm>],
   ['SoSegmented', <SoSegmented options={[{ label: '列表', value: 'list' }]} />],
@@ -127,6 +138,7 @@ const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoMessageHost', <SoMessageHost />],
   ['SoCard', <SoCard title="资产">内容</SoCard>],
   ['SoProgress', <SoProgress percent={40} />],
+  ['SoSessionStatus', <SoSessionStatus environment="本地" branch="main" percent={40} />],
   ['SoEmpty', <SoEmpty preset="data" />],
   ['SoSkeleton', <SoSkeleton lines={2} />],
   ['SoTooltip', <SoTooltip content="提示">{trigger}</SoTooltip>],
@@ -183,10 +195,10 @@ describe('server rendering surface coverage', () => {
     const exported = Object.keys(library).filter((name) => /^So[A-Z]/.test(name));
     const covered = new Set(smokeCases.map(([name]) => name));
     expect(exported.filter((name) => !covered.has(name))).toEqual([]);
-    // 41 = 40 个对外组件 + SoIconProvider。这条门数的是「导出的 So* 命名空间都要过一遍 SSR」，
-    // 与 README/package.json 里那个「40 accessible components」不是同一口径——后者按
+    // 44 = 43 个对外组件 + SoIconProvider。这条门数的是「导出的 So* 命名空间都要过一遍 SSR」，
+    // 与 README/package.json 里那个「43 accessible components」不是同一口径——后者按
     // scripts/check-package.mjs 的规则排除 `*Provider`（它发布的是 context，不是控件）。
-    expect(covered.size).toBe(41);
+    expect(covered.size).toBe(44);
   });
 
   it('keeps locale context usable without a DOM', () => {

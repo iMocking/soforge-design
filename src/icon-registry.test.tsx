@@ -6,6 +6,7 @@ import {
   SO_ICON_NAMES,
   SoAlert,
   SoBreadcrumb,
+  SoChatComposer,
   SoCollapse,
   SoDatePicker,
   SoDrawer,
@@ -16,10 +17,12 @@ import {
   SoMenu,
   SoMessageHost,
   SoModal,
+  SoModelPicker,
   SoPagination,
   SoPopconfirm,
   SoResult,
   SoSelect,
+  SoSessionStatus,
   SoSteps,
   SoTable,
   SoTag,
@@ -80,8 +83,8 @@ describe('默认实现', () => {
 
   // 断言的是「能渲染出 lucide 图形」而不是 typeof === 'function'：lucide 的图标是
   // forwardRef 组件，typeof 是 'object'，按 function 断言会假红。
-  it('注册表覆盖 23 个图标位，逐个都渲染出 lucide 默认图形', () => {
-    expect(SO_ICON_NAMES).toHaveLength(23);
+  it('注册表覆盖 27 个图标位，逐个都渲染出 lucide 默认图形', () => {
+    expect(SO_ICON_NAMES).toHaveLength(27);
     for (const name of SO_ICON_NAMES) {
       const Icon = resolveIcon(name);
       const { container } = render(<Icon size={16} />);
@@ -118,6 +121,12 @@ describe('setIconRegistry 全局替换', () => {
       <>
         <SoAlert type="error" title="失败" closable />
         <SoBreadcrumb items={[{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }]} />
+        <SoChatComposer voice />
+        <SoChatComposer
+          onSubmit={() => {}}
+          attachments={[{ key: 'a', name: '截图' }]}
+          onRemoveAttachment={() => {}}
+        />
         <SoCollapse items={[{ key: '1', title: '一', children: '内容' }]} defaultActiveKey={['1']} />
         <SoDatePicker open defaultValue={null} valueType="timestamp" />
         <SoDrawer open title="抽屉">
@@ -133,12 +142,19 @@ describe('setIconRegistry 全局替换', () => {
         <SoModal open title="弹窗">
           内容
         </SoModal>
+        <SoModelPicker
+          open
+          defaultValue="m1"
+          options={[{ key: 'm1', label: '模型一' }]}
+          onManage={() => {}}
+        />
         <SoPagination currentPage={2} total={100} pageSize={10} />
         <SoPopconfirm title="确认" open>
           <button type="button">触发</button>
         </SoPopconfirm>
         <SoResult status="404" title="没找到" />
         <SoSelect open defaultValue="a" options={[{ label: 'A', value: 'a' }]} clearable searchable />
+        <SoSessionStatus environment="本地" branch="main" percent={40} />
         <SoSteps current={2} items={[{ key: 's1', title: '一步' }, { key: 's2', title: '二步' }]} />
         <SoTable
           columns={[{ key: 'name', title: '名称', sortable: true }]}

@@ -101,10 +101,13 @@ html[data-so-theme] *::after {
    而 UA 环画在 border box 之外（Chrome 的 computed `outline-offset` 仍是 0，只看偏移量抓不到它）。
    内侧带补上以后，「盒外不得有高亮环」才在全量探针上成立。 */
 .so-control__clear:focus-visible,
+.so-chat-composer:focus-within,
+.so-chat-composer__attachment-remove:focus-visible,
 .so-date-picker__day:focus-visible,
 .so-option:focus-visible,
 .so-dropdown__item:focus-visible,
 .so-dropdown__trigger:focus-visible,
+.so-model-picker__trigger:focus-visible,
 .so-mobile-nav__item:focus-visible,
 .so-table__sort:focus-visible,
 .so-tabs__panel:focus-visible {
@@ -3393,6 +3396,305 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   margin-top: 14px;
 }
 
+/* AI workflow: chat composer, model picker and workspace session status. */
+.so-chat-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 12px 10px;
+  border: var(--so-border-width-control) solid var(--so-color-border);
+  border-radius: var(--so-radius-dialog);
+  background: var(--so-color-bg-input);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.so-chat-composer--disabled {
+  background: var(--so-color-disabled-bg);
+}
+
+.so-chat-composer__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.so-chat-composer__attachment {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+}
+
+.so-chat-composer__attachment-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: var(--so-border-width-control) solid var(--so-color-border);
+  border-radius: var(--so-radius-control);
+  background: var(--so-color-bg-muted);
+  color: var(--so-color-text-secondary);
+  overflow: hidden;
+}
+
+.so-chat-composer__attachment-fallback {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.so-chat-composer__attachment-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: var(--so-border-width-control) solid var(--so-color-border);
+  border-radius: 999px;
+  background: var(--so-color-bg-popover);
+  color: var(--so-color-text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.so-chat-composer__attachment:hover .so-chat-composer__attachment-remove,
+.so-chat-composer__attachment:focus-within .so-chat-composer__attachment-remove {
+  opacity: 1;
+}
+
+.so-chat-composer__attachment-remove:hover {
+  color: var(--so-color-text);
+  background: var(--so-color-bg-muted);
+}
+
+.so-chat-composer__input {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  max-height: 160px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--so-color-text);
+  font: inherit;
+  font-size: var(--so-font-size);
+  line-height: 1.6;
+  resize: none;
+  overflow-y: auto;
+}
+
+.so-chat-composer__input::placeholder {
+  color: var(--so-color-text-tertiary);
+  opacity: 1;
+}
+
+.so-chat-composer__input:disabled {
+  color: var(--so-color-disabled-text);
+  cursor: not-allowed;
+}
+
+.so-chat-composer__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--so-color-border);
+}
+
+.so-chat-composer__leading,
+.so-chat-composer__trailing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.so-chat-composer__trailing {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.so-chat-composer__action {
+  width: var(--so-control-height);
+  flex: 0 0 auto;
+  padding: 0;
+}
+
+.so-chat-composer__action--active {
+  background: var(--so-color-primary-hover);
+  transform: translateY(1px);
+}
+
+.so-model-picker {
+  max-width: 100%;
+}
+
+.so-model-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--so-control-height-small);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--so-radius-control);
+  background: transparent;
+  color: var(--so-color-text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.so-model-picker__trigger:hover:not(:disabled) {
+  background: var(--so-color-hover-overlay);
+}
+
+.so-model-picker__trigger:disabled {
+  color: var(--so-color-disabled-text);
+  cursor: not-allowed;
+}
+
+.so-model-picker__trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.so-model-picker__trigger-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.so-model-picker__trigger-label--placeholder {
+  color: var(--so-color-text-tertiary);
+}
+
+.so-model-picker__trigger-detail {
+  flex: 0 0 auto;
+  color: var(--so-color-text-secondary);
+  font-size: 11px;
+}
+
+.so-model-picker__caret {
+  flex: 0 0 auto;
+  color: var(--so-color-text-tertiary);
+  transition: transform 160ms ease;
+}
+
+.so-model-picker__trigger[aria-expanded='true'] .so-model-picker__caret {
+  transform: rotate(180deg);
+}
+
+.so-model-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.so-model-picker__option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.so-model-picker__badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--so-color-success) 12%, transparent);
+  color: var(--so-color-success);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.so-model-picker__meta {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--so-color-text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.so-session-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  color: var(--so-color-text-secondary);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.so-session-status__main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+}
+
+.so-session-status__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.so-session-status__icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--so-color-text-tertiary);
+}
+
+.so-session-status__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.so-session-status__usage {
+  flex: 0 0 auto;
+  width: 112px;
+  max-width: 45%;
+}
+
+.so-session-status__progress {
+  gap: 8px;
+}
+
+.so-session-status__progress .so-progress__track {
+  height: 6px;
+}
+
+.so-session-status__progress .so-progress__value {
+  min-width: 34px;
+  color: var(--so-color-text);
+}
+
 @media (max-width: 480px) {
   .so-menu--vertical {
     width: 100%;
@@ -3452,6 +3754,15 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
     font-size: 14px;
   }
 
+  .so-chat-composer__action {
+    width: var(--so-touch-target);
+  }
+
+  .so-model-picker__trigger {
+    min-height: var(--so-touch-target);
+    font-size: 14px;
+  }
+
   .so-icon-button,
   .so-control,
   .so-tab,
@@ -3463,7 +3774,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   .so-control,
   .so-control__input,
   .so-input,
-  .so-textarea__native {
+  .so-textarea__native,
+  .so-chat-composer__input {
     font-size: 14px;
   }
 
@@ -3522,6 +3834,16 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   .so-control__clear::before {
     position: absolute;
     inset: -14px;
+    content: '';
+  }
+
+  .so-chat-composer__attachment-remove {
+    opacity: 1;
+  }
+
+  .so-chat-composer__attachment-remove::before {
+    position: absolute;
+    inset: -12px;
     content: '';
   }
 
@@ -3588,6 +3910,9 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   .so-segmented__option,
   .so-control,
   .so-textarea,
+  .so-chat-composer,
+  .so-chat-composer__attachment-remove,
+  .so-model-picker__caret,
   .so-select__caret,
   .so-switch__track,
   .so-switch__thumb,

@@ -3,6 +3,7 @@ import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  AudioLines,
   CalendarDays,
   Check,
   ChevronDown,
@@ -17,10 +18,13 @@ import {
   EyeOff,
   FileQuestion,
   FilterX,
+  GitBranch,
   Inbox,
   Info,
+  Monitor,
   Search,
   ServerCrash,
+  Settings,
   ShieldX,
   TriangleAlert,
   X
@@ -45,7 +49,7 @@ export interface SoIconProps {
 export type SoIconComponent = ComponentType<SoIconProps>;
 
 /**
- * 库内图标位的稳定名（23 个）。命名口径：一个键 = 一个视觉职责，不是 lucide 的导出名——`close`
+ * 库内图标位的稳定名（27 个）。命名口径：一个键 = 一个视觉职责，不是 lucide 的导出名——`close`
  * 在六处都是「关掉/清掉」，所以它一个键；lucide 那边它是 `X`。方向类图标按形状命名
  * （`chevronDown`），因为它们在库里就是同一形状的不同朝向，语义由调用方给。
  */
@@ -57,6 +61,7 @@ export type SoIconRegistry = Partial<Record<SoIconName, SoIconComponent>>;
 const DEFAULT_ICONS = {
   arrowDown: ArrowDown,
   arrowUp: ArrowUp,
+  audioLines: AudioLines,
   calendar: CalendarDays,
   check: Check,
   chevronDown: ChevronDown,
@@ -76,10 +81,13 @@ const DEFAULT_ICONS = {
   eyeOff: EyeOff,
   fileQuestion: FileQuestion,
   filter: FilterX,
+  gitBranch: GitBranch,
   inbox: Inbox,
   info: Info,
+  monitor: Monitor,
   search: Search,
   serverCrash: ServerCrash,
+  settings: Settings,
   shieldX: ShieldX,
   triangleAlert: TriangleAlert
 } satisfies Record<string, SoIconComponent>;

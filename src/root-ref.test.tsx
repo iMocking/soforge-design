@@ -9,6 +9,7 @@ import {
   SoBreadcrumb,
   SoButton,
   SoCard,
+  SoChatComposer,
   SoCheckbox,
   SoCheckboxGroup,
   SoCollapse,
@@ -24,6 +25,7 @@ import {
   SoMessageHost,
   SoMobileNav,
   SoModal,
+  SoModelPicker,
   SoPagination,
   SoPopconfirm,
   SoProgress,
@@ -32,6 +34,7 @@ import {
   SoResult,
   SoSegmented,
   SoSelect,
+  SoSessionStatus,
   SoSkeleton,
   SoSpace,
   SoSpin,
@@ -49,12 +52,12 @@ import {
 const trigger = <SoButton>触发</SoButton>;
 
 /**
- * G0-2：全库 40 个组件都接 `rootRef`，语义是「组件在文档流里的根节点」。
+ * G0-2：全库 43 个组件都接 `rootRef`，语义是「组件在文档流里的根节点」。
  * 断言只用两条通用事实，避免和类名/文案耦合：
  * ① 拿到的节点等于本次 render 的最外层元素（`container.firstElementChild`）；
  * ② 它的宿主标签与接口里 `SoRootRefProps<T>` 声明的元素类型一致（防止内部偷偷 cast）。
  * 面板类（Modal / Drawer / MessageHost）根节点在 Portal 里，容器内取不到，改按面板类名断言。
- * 另有 8 个组件同时 `forwardRef`：那里的 `ref` 指的是可聚焦元素，与根节点可能是两个节点
+ * 另有 9 个组件同时 `forwardRef`：那里的 `ref` 指的是可聚焦元素，与根节点可能是两个节点
  * （SoInput 的 ref 是 `<input>`，rootRef 是外层 div），SoButton / SoSwitch 的根就是那个元素。
  */
 interface RootCase {
@@ -74,6 +77,7 @@ const rootCases: RootCase[] = [
     render: (r) => <SoBreadcrumb rootRef={r} items={[{ key: 'home', title: '首页' }]} />
   },
   { name: 'SoCard', tag: 'DIV', render: (r) => <SoCard rootRef={r} title="资产">内容</SoCard> },
+  { name: 'SoChatComposer', tag: 'DIV', render: (r) => <SoChatComposer rootRef={r} /> },
   {
     name: 'SoCheckboxGroup',
     tag: 'DIV',
@@ -146,6 +150,11 @@ const rootCases: RootCase[] = [
       </SoModal>
     )
   },
+  {
+    name: 'SoModelPicker',
+    tag: 'DIV',
+    render: (r) => <SoModelPicker rootRef={r} options={[{ key: 'm1', label: '模型一' }]} />
+  },
   { name: 'SoPagination', tag: 'NAV', render: (r) => <SoPagination rootRef={r} total={120} /> },
   {
     name: 'SoPopconfirm',
@@ -173,6 +182,7 @@ const rootCases: RootCase[] = [
     tag: 'DIV',
     render: (r) => <SoSelect rootRef={r} options={[{ label: '场景', value: 'scene' }]} />
   },
+  { name: 'SoSessionStatus', tag: 'DIV', render: (r) => <SoSessionStatus rootRef={r} /> },
   { name: 'SoSkeleton', tag: 'DIV', render: (r) => <SoSkeleton rootRef={r} lines={2} /> },
   {
     name: 'SoSpace',
@@ -343,6 +353,7 @@ describe('native field census (isolated renders)', () => {
     // eslint-disable-next-line no-console
     console.log(`FIELD-CENSUS ${JSON.stringify([...own.entries()].sort())}`);
     expect(withField).toEqual([
+      'SoChatComposer',
       'SoCheckbox',
       'SoCheckboxGroup',
       'SoDatePicker',
@@ -354,6 +365,7 @@ describe('native field census (isolated renders)', () => {
       'SoTextarea'
     ]);
     expect(focusable).toEqual([
+      'SoChatComposer',
       'SoCheckbox',
       'SoCheckboxGroup',
       'SoInput',

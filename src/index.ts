@@ -48,6 +48,11 @@ export { SoInput } from './components/SoInput.js';
 export type { SoInputPart, SoInputProps, SoInputSize } from './components/SoInput.js';
 export { SoTextarea } from './components/SoTextarea.js';
 export type { SoTextareaProps, SoTextareaSize, SoTextareaResize } from './components/SoTextarea.js';
+export { SoChatComposer } from './components/SoChatComposer.js';
+export type {
+  SoChatComposerAttachment,
+  SoChatComposerProps
+} from './components/SoChatComposer.js';
 export { SoSelect } from './components/SoSelect.js';
 export type {
   SoSelectPart,
@@ -91,6 +96,11 @@ export { SoSteps } from './components/SoSteps.js';
 export type { SoStepsProps, SoStepItem, SoStepStatus } from './components/SoSteps.js';
 export { SoDropdown } from './components/SoDropdown.js';
 export type { SoDropdownProps, SoDropdownItem, SoDropdownPlacement } from './components/SoDropdown.js';
+export { SoModelPicker } from './components/SoModelPicker.js';
+export type {
+  SoModelOption,
+  SoModelPickerProps
+} from './components/SoModelPicker.js';
 export { SoMenu } from './components/SoMenu.js';
 export type { SoMenuProps, SoMenuItem, SoMenuMode } from './components/SoMenu.js';
 export { SoPopconfirm } from './components/SoPopconfirm.js';
@@ -130,6 +140,8 @@ export { SoCard } from './components/SoCard.js';
 export type { SoCardInteractiveProps, SoCardProps, SoCardStaticProps } from './components/SoCard.js';
 export { SoProgress } from './components/SoProgress.js';
 export type { SoProgressProps, SoProgressTone } from './components/SoProgress.js';
+export { SoSessionStatus } from './components/SoSessionStatus.js';
+export type { SoSessionStatusProps } from './components/SoSessionStatus.js';
 export { SoEmpty } from './components/SoEmpty.js';
 export type { SoEmptyProps, SoEmptyPreset, SoEmptySize } from './components/SoEmpty.js';
 export { SoSkeleton } from './components/SoSkeleton.js';

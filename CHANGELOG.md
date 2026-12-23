@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.1 — 2026-12-23
+
+Additive release: three AI-session components (`SoChatComposer`, `SoModelPicker`, `SoSessionStatus`),
+their icon slots, locale keys, subpath exports and playground section. No existing prop, class name or
+token changes; `0.4.0` remains the target for the announced breaking renames.
+
+### Added
+
+- `SoChatComposer` — the AI conversation input card: an auto-growing textarea, attachment previews
+  with remove buttons, and a toolbar whose left and right groups are `leading` / `trailing` slots
+  around the built-in action. With `voice`, the primary action holds to talk while the composer is
+  empty and morphs into send once text or an attachment exists; Enter submits (Shift+Enter adds a
+  newline) and IME composition is ignored. Controlled/uncontrolled text via `value` / `defaultValue`
+  / `onValueChange` (alias `onChange`), plus `onSubmit`, `submitOnEnter`, `showAction`, `disabled`
+  and `readOnly`. `src/chat-composer.test.tsx`.
+- `SoModelPicker` — a dropdown-backed model trigger and menu. Options take `icon`, `badge`, `meta`
+  and `disabled`; the trigger shows the selected label with an optional `detail` suffix; `onManage`
+  adds a divider and footer row; `value` / `defaultValue` / `onSelect` (alias `onValueChange`),
+  `open` / `defaultOpen` / `onOpenChange`, `placement` (default `top-end`) and `container` pass
+  through `SoDropdown`. `src/chat-composer.test.tsx`.
+- `SoSessionStatus` — a one-line workspace status bar with `environment`, `workspace` and `branch`
+  items (custom icons optional; `monitor` and `gitBranch` default where they apply) and an optional
+  `percent` usage bar built on `SoProgress`. `src/session-status.test.tsx`.
+- Four icon registry slots — `audioLines`, `gitBranch`, `monitor` and `settings` (23 → 27) — and
+  ten locale keys — `chatInputLabel`, `chatPlaceholder`, `chatAttachments`, `chatSend`, `chatVoice`,
+  `removeAttachment`, `modelSelect`, `modelManage`, `sessionStatus`, `sessionUsage` (63 → 73), in
+  both `zhCN` and `enUS`.
+- Package subpaths `./components/chat-composer`, `./components/model-picker` and
+  `./components/session-status`, and playground section *05 AI 会话与工作区*.
+
 ## 0.3.0 — 2026-12-13
 
 Interface-shape release: three batches of work off `docs/API-ERGONOMICS-GAPS.md` — 批次一 (G0-1 blur

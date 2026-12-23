@@ -1,6 +1,6 @@
 # soforge-design
 
-Three-theme React UI primitives — design tokens, theming and 40 a11y-aware components for desktop, web and mobile products.
+Three-theme React UI primitives — design tokens, theming and 43 a11y-aware components for desktop, web and mobile products.
 
 ```bash
 npm install soforge-design
@@ -130,10 +130,67 @@ The library persists only the selected name and mode (when uncontrolled); the pa
 **Overlay** — `SoModal` `SoDrawer` `SoDropdown` `SoPopconfirm` `SoTooltip` `MessageProvider` `SoMessageHost` `message` `useMessage`
 **Data display** — `SoTable` `SoDescriptions` `SoTimeline` `SoCollapse` `SoCard` `SoAvatar` `SoBadge` `SoTag` `SoProgress` `SoEmpty` `SoResult`
 **Layout / feedback** — `SoSpace` `SoDivider` `SoSpin` `SoSkeleton` `SoAlert` `SoButton`
+**AI session** — `SoChatComposer` `SoModelPicker` `SoSessionStatus`
 
 Controls follow the standard controlled / uncontrolled pattern: pass `value` to own the state, or `defaultValue` to let the component manage it.
 
 Tone-bearing components read from one axis, `SoSemanticTone` (`default` `primary` `success` `warning` `danger` `info`): `SoTag`, `SoBadge` and `SoTimeline` take the full set, `SoProgress` the four it has colors for. `SoAlert` is the one component that spells the danger case `type="error"` — a published name, kept for compatibility.
+
+### AI session surface
+
+`SoChatComposer` is the conversation card, `SoModelPicker` the model trigger and its menu, and `SoSessionStatus` the one-line workspace bar:
+
+```tsx
+import { useState } from 'react';
+import {
+  SoChatComposer,
+  SoModelPicker,
+  SoSessionStatus
+} from 'soforge-design';
+import type { SoChatComposerAttachment } from 'soforge-design';
+
+function PromptBar() {
+  const [model, setModel] = useState('deepseek');
+  const [attachments, setAttachments] = useState<SoChatComposerAttachment[]>([]);
+
+  return (
+    <>
+      <SoChatComposer
+        voice
+        leading={<button type="button">+</button>}
+        trailing={
+          <SoModelPicker
+            options={[
+              { key: 'deepseek', label: 'DeepSeek-Flash', badge: '上新', meta: '0.1×' },
+              { key: 'glm', label: 'GLM-5.4', meta: '0.8×' }
+            ]}
+            value={model}
+            detail="最大"
+            onValueChange={(option) => setModel(option.key)}
+            onManage={() => console.log('open model manager')}
+          />
+        }
+        attachments={attachments}
+        onRemoveAttachment={(key) =>
+          setAttachments((all) => all.filter((item) => item.key !== key))
+        }
+        onSubmit={(text) => console.log('send', text, attachments)}
+      />
+      <SoSessionStatus
+        environment="本地"
+        workspace="soforge-harness"
+        branch="main"
+        percent={81}
+      />
+    </>
+  );
+}
+```
+
+- **`SoChatComposer`** — the toolbar above the dashed divider is split into two slots: `leading` fills the left group and `trailing` fills the right group immediately before the built-in action. The built-in action exists when `onSubmit` or `voice` is set; `showAction={false}` hands the whole right side to the caller. With `voice`, an empty composer shows the hold-to-talk primary button (pointer hold, or Space / Enter while focused) and it morphs into the send button as soon as text or an attachment exists. `submitOnEnter` (default `true`) submits on Enter, ignores Shift / Ctrl / Meta / Alt combinations and IME composition. `value` / `defaultValue` / `onValueChange` (alias `onChange`) control the text; a controlled value is left for the parent to update after submit, an uncontrolled one clears. The textarea auto-resizes through `autoResize` (default `true`), takes `rows`, `maxLength`, `id` and `name`, and `ref` forwards the `<textarea>` element. `attachments` render 44px previews (falling back to the name's first letter), and `onRemoveAttachment` adds a remove button that returns focus to the textarea. `disabled` turns off the textarea, action and remove buttons; `readOnly` keeps the text visible and disables the action only.
+- **`SoModelPicker`** — wraps `SoDropdown`. Options carry `icon`, `badge`, right-aligned `meta` and `disabled`; the trigger shows the selected option's icon, label and an optional `detail` suffix (falling back to `placeholder`, then the localized select label). `value` / `defaultValue` with `onSelect(option)` and its alias `onValueChange(option)` pick a model; `onManage` adds a divider and a footer row named by `manageLabel`; `open` / `defaultOpen` / `onOpenChange`, `placement` (default `top-end`, opening upward) and `container` pass through to the dropdown. Selected check, keyboard navigation, Escape, outside-click close and trigger focus return all come from `SoDropdown`.
+- **`SoSessionStatus`** — one horizontal `role="group"` bar: `environment`, `workspace` and `branch` in order, each with an optional custom icon (`environmentIcon`, `workspaceIcon`, `branchIcon`); environment and branch fall back to the `monitor` and `gitBranch` icon slots. `percent` appends a `SoProgress` with a formatted value (`progressLabel` sets its accessible name). `role` and `aria-label` can be overridden on the root.
+- Copy and accessible names come from the locale set: `chatInputLabel`, `chatPlaceholder`, `chatAttachments`, `chatSend`, `chatVoice`, `removeAttachment` (`{name}`), `modelSelect`, `modelManage`, `sessionStatus` and `sessionUsage`.
 
 ### Value callbacks
 
@@ -141,11 +198,11 @@ One naming rule per kind of change, with an accepted alias so the common React s
 
 | Primary | Alias | Components |
 | --- | --- | --- |
-| `onValueChange(value)` | `onChange` | `SoInput` `SoTextarea` `SoSelect` `SoDatePicker` `SoTabs` `SoSegmented` `SoMobileNav` `SoPagination` `SoCollapse` `SoCheckboxGroup` `SoRadioGroup` |
-| `onSelect(item)` | `onValueChange` | `SoMenu` `SoDropdown` |
+| `onValueChange(value)` | `onChange` | `SoInput` `SoTextarea` `SoSelect` `SoDatePicker` `SoTabs` `SoSegmented` `SoMobileNav` `SoPagination` `SoCollapse` `SoCheckboxGroup` `SoRadioGroup` `SoChatComposer` |
+| `onSelect(item)` | `onValueChange` | `SoMenu` `SoDropdown` `SoModelPicker` |
 | `onCheckedChange(checked)` | `onChange` | `SoCheckbox` `SoSwitch` `SoRadio` |
 | `onVisibleChange(visible)` | `onOpenChange` | `SoTag` |
-| `onOpenChange(open: boolean)` | — | every floating layer: `SoModal` `SoDrawer` `SoTooltip` `SoPopconfirm` `SoSelect` `SoDatePicker` `SoDropdown` |
+| `onOpenChange(open: boolean)` | — | every floating layer: `SoModal` `SoDrawer` `SoTooltip` `SoPopconfirm` `SoSelect` `SoDatePicker` `SoDropdown` `SoModelPicker` |
 | `onOpenChange(openKeys: string[])` | — | `SoMenu` — the currently open submenu keys, not an open flag |
 
 Two names stay as they are, because they are not a component-level value: `SoTable.rowSelection.onChange(keys, rows)` and `SoTable.expandable.onExpandedRowsChange(keys)` live inside a nested config object that models a checkbox group. Renaming them would be breaking, so they are documented here instead.
@@ -254,7 +311,7 @@ Still hardcoded to `document.body`: `SoMenu`'s submenu portal (it renders recurs
 
 ### Placement
 
-`SoTooltip`, `SoDropdown` and `SoPopconfirm` share one vocabulary, `SoPlacementInput`: the twelve
+`SoTooltip`, `SoDropdown`, `SoPopconfirm` and `SoModelPicker` share one vocabulary, `SoPlacementInput`: the twelve
 canonical sides, plus the eight antd-style corner aliases.
 
 | Canonical | Accepted alias (same placement) |
@@ -270,7 +327,7 @@ same table. The alias lives here and nowhere else in the API — no `placement` 
 
 ### Icons
 
-Every glyph the library draws comes from one registry of **23 named slots**. The default
+Every glyph the library draws comes from one registry of **27 named slots**. The default
 implementation is lucide (`lucide-react` stays a dependency — replacing icons is opt-in and never
 removes it), and a slot can be swapped without touching the component that renders it.
 
@@ -296,16 +353,20 @@ does the same without context (for rendering outside React), and `SO_ICON_NAMES`
 
 | Slot | Default | Rendered by |
 | --- | --- | --- |
-| `close` | `X` | modal, drawer, alert, tag, input clear, select clear, message dismiss |
-| `check` | `Check` | select / dropdown selected row, completed step |
-| `chevronDown` | `ChevronDown` | select / date-picker trigger arrow |
+| `close` | `X` | modal, drawer, alert, tag, input clear, select clear, composer attachment remove, message dismiss |
+| `check` | `Check` | select / dropdown selected row, model picker selected row, completed step |
+| `chevronDown` | `ChevronDown` | select / date-picker trigger arrow, model picker trigger arrow |
 | `chevronLeft` / `chevronRight` | `ChevronLeft` / `ChevronRight` | pagination, date-picker month nav, breadcrumb separator, collapse toggle, submenu arrow, expandable table row |
-| `arrowUp` / `arrowDown` / `chevronsUpDown` | `ArrowUp` / `ArrowDown` / `ChevronsUpDown` | table sort indicator (asc / desc / unsorted) |
+| `arrowUp` / `arrowDown` / `chevronsUpDown` | `ArrowUp` / `ArrowDown` / `ChevronsUpDown` | table sort indicator (asc / desc / unsorted); `arrowUp` is also the composer send action |
+| `audioLines` | `AudioLines` | composer hold-to-talk primary action |
 | `calendar` | `CalendarDays` | date-picker trigger |
 | `search` | `Search` | select search field, `SoEmpty preset="search"` |
 | `filter` | `FilterX` | `SoEmpty preset="filter"` |
 | `eye` / `eyeOff` | `Eye` / `EyeOff` | input password visibility toggle |
+| `gitBranch` | `GitBranch` | session status branch icon |
 | `info` / `circleCheck` / `circleCheckBig` / `circleX` / `triangleAlert` | `Info` / `CircleCheck` / `CircleCheckBig` / `CircleX` / `TriangleAlert` | alert and message status icons (`circleCheck` is the alert / result tick, `circleCheckBig` the message one — the library shipped two weights before slots existed, and defaults were not changed) |
+| `monitor` | `Monitor` | session status environment icon |
+| `settings` | `Settings` | model picker "Manage models" row |
 | `circleAlert` / `inbox` / `fileQuestion` / `serverCrash` / `shieldX` | `CircleAlert` / `Inbox` / `FileQuestion` / `ServerCrash` / `ShieldX` | empty-state presets, result 403 / 404 / 500 |
 
 Slot names are public API: renaming or removing one is a breaking change, adding one is not. In
@@ -322,7 +383,7 @@ The prop vocabulary is deliberately narrow. These are the words, so there is not
 | rows / column field | `data` / `key` | — (`dataSource` / `dataIndex` accepted as aliases) |
 | sortability | `sortable` (a boolean affordance) | `sorter` |
 | semantic tone | `SoSemanticTone` — `default` `primary` `success` `warning` `danger` `info` | `error`, except the published `SoAlert.type="error"` |
-| overlay state | `open` / `defaultOpen` / `onOpenChange(next)` | `visible` / `defaultVisible` / `onClose` on the overlays (`SoModal`, `SoDrawer`, `SoDropdown`, `SoTooltip`, `SoPopconfirm` accept none of them). `SoTag` is the one component still on the `visible` spelling; 0.4.0 converges it onto `open` (G1-3 in `scripts/deprecations.mjs`, migrated by `scripts/codemod.mjs`) |
+| overlay state | `open` / `defaultOpen` / `onOpenChange(next)` | `visible` / `defaultVisible` / `onClose` on the overlays (`SoModal`, `SoDrawer`, `SoDropdown`, `SoModelPicker`, `SoTooltip`, `SoPopconfirm` accept none of them). `SoTag` is the one component still on the `visible` spelling; 0.4.0 converges it onto `open` (G1-3 in `scripts/deprecations.mjs`, migrated by `scripts/codemod.mjs`) |
 | value change | `onValueChange` / `onCheckedChange` / `onSelect` | — (`onChange` accepted as the alias of the first two, `onValueChange` as the alias of `onSelect`) |
 
 A live consumer type-check guessed five spellings for this API. Two are now accepted aliases (the table above); three are deliberately refused, and each refusal is locked by a compile-time assertion in `src/naming-vocabulary.test.tsx` so the type cannot drift away from this page:
@@ -367,7 +428,7 @@ Parameterise the hook with the control's own value type (`SoSelectValue`, `SoSeg
 
 The adapter wraps our value into the `{ target: { name, value } }` shape the library reads, turns the blur into the `type: 'blur'` event its touched logic looks for, and routes the library's `ref` to the control's `rootRef` — so nothing is silently dropped. `SoFieldSource` is a structural minimum (name / onChange / onBlur / optional value and ref), which is why the package does not depend on any form library. Wiring a `Controller` by hand is equally supported: pass `value`, `onValueChange` / `onCheckedChange`, `onBlur` and `rootRef={field.ref}`.
 
-**`rootRef` is the node the library registers.** All 40 components take `rootRef`, and it always receives the component's outermost element in the document flow. Eight of them are also `forwardRef`, and that `ref` keeps its original target — the focusable element (`SoInput` → the `<input>`, `SoSelect` / `SoDatePicker` → the trigger button; `SoButton` / `SoSwitch` are the case where root and control are the same node). For a `FormData` submit the wrapper is what matters, because that is where the hidden input sits. For focus management, pass `ref` instead of `rootRef` on the eight components that put a **focusable native field** behind it — `SoInput` (`<input>`), `SoTextarea` (`<textarea>`), `SoCheckbox` and `SoCheckboxGroup` (`input[type=checkbox]`), `SoRadio` and `SoRadioGroup` (`input[type=radio]`), `SoPagination` (the `showSizeChanger` `<select>`), and `SoSelect` (the `<input>` inside its searchable panel — without `searchable` its focusable element is the trigger button). The other 32 render no focusable field, and three of them are worth naming because the old list got them wrong: `SoSwitch` and `SoButton` are `<button>`s with no native input behind them, and `SoDatePicker` renders only the hidden registration `input[type=hidden]` — on those three `ref` (where it exists) targets a button, not a field. `src/root-ref.test.tsx` recomputes both lists from isolated renders (`FIELD-CENSUS`), because a component whose field arrives with a portal or a child is easy to over- or under-count.
+**`rootRef` is the node the library registers.** All 43 components take `rootRef`, and it always receives the component's outermost element in the document flow. Nine of them are also `forwardRef`, and that `ref` keeps its original target — the focusable element (`SoInput` → the `<input>`, `SoChatComposer` → the `<textarea>`, `SoSelect` / `SoDatePicker` → the trigger button; `SoButton` / `SoSwitch` are the case where root and control are the same node). For a `FormData` submit the wrapper is what matters, because that is where the hidden input sits. For focus management, pass `ref` instead of `rootRef` on the nine components that put a **focusable native field** behind it — `SoChatComposer` (`<textarea>`), `SoInput` (`<input>`), `SoTextarea` (`<textarea>`), `SoCheckbox` and `SoCheckboxGroup` (`input[type=checkbox]`), `SoRadio` and `SoRadioGroup` (`input[type=radio]`), `SoPagination` (the `showSizeChanger` `<select>`), and `SoSelect` (the `<input>` inside its searchable panel — without `searchable` its focusable element is the trigger button). The other 34 render no focusable field, and three of them are worth naming because the old list got them wrong: `SoSwitch` and `SoButton` are `<button>`s with no native input behind them, and `SoDatePicker` renders only the hidden registration `input[type=hidden]` — on those three `ref` (where it exists) targets a button, not a field. `src/root-ref.test.tsx` recomputes both lists from isolated renders (`FIELD-CENSUS`), because a component whose field arrives with a portal or a child is easy to over- or under-count.
 
 One shape difference to know: a checkbox-family value is published as `checked`, while `value` on those props is the native input value (a string). So bind them as `checked={field.value}` rather than spreading the field object; spreading is what the value controls (`SoInput` `SoTextarea` `SoSelect` `SoDatePicker` `SoSegmented` `SoCheckboxGroup` `SoRadioGroup`) take. `SoTooltip` and `SoPopconfirm` are the two components whose `rootRef` is the trigger — the trigger is their only element in the flow, their panel lives in a portal.
 
@@ -406,9 +467,9 @@ const en = defineLocale({
 <LocaleProvider locale={en}>{/* … */}</LocaleProvider>;
 ```
 
-`defineLocale` merges a partial set over `zhCN`, so a translation only lists what it overrides, and unknown keys fail at compile time. Counted copy interpolates `{name}` braces (`selectRow`, `expandRow`, `perPage`, `unreadCount`, `monthCell`). Props that already take text (`SoModal.confirmText`, `SoTable.emptyText`, `SoTag.closeAriaLabel`, …) still win over the locale; `aria-label` passed as a prop overrides the component's own name, and `lang` is left to the host application.
+`defineLocale` merges a partial set over `zhCN`, so a translation only lists what it overrides, and unknown keys fail at compile time. Counted copy interpolates `{name}` braces (`selectRow`, `expandRow`, `perPage`, `unreadCount`, `monthCell`, `removeAttachment`). Props that already take text (`SoModal.confirmText`, `SoTable.emptyText`, `SoTag.closeAriaLabel`, …) still win over the locale; `aria-label` passed as a prop overrides the component's own name, and `lang` is left to the host application.
 
-`enUS` ships as the second complete set (63 keys, the same key set and the same `{placeholder}` braces as `zhCN`), so an English product is one provider away:
+`enUS` ships as the second complete set (73 keys, the same key set and the same `{placeholder}` braces as `zhCN`), so an English product is one provider away:
 
 ```tsx
 import { enUS, LocaleProvider, SoDatePicker, SoPagination } from 'soforge-design';
@@ -434,13 +495,13 @@ The tool rewrites JSX attribute names inside the named component's opening tag, 
 
 ## Cascade layers, Tailwind, and host styles
 
-Both stylesheets ship inside `@layer`. `soforge-design/tokens.css` is entirely `@layer so-tokens`; `soforge-design/styles.css` puts its page-level `html[data-so-theme]` resets in `@layer so-base` and everything else — the 508 component rules, the `@keyframes`, the three `@media` blocks — in `@layer so-components`. Each file opens with the order statement `@layer so-tokens, so-base, so-components;`, before its `@import`. The statement is load-bearing: a layer's rank is fixed the first time the cascade graph meets its name, so without it the ranking belongs to whichever file happens to parse first. Measured in a real browser against competing overrides, the same source resolves to `rgb(1, 1, 1)` without the statement and `rgb(2, 2, 2)` with it (`D:/tmp/layer/probe/rank-lab-a.html`, `rank-lab-b.html`).
+Both stylesheets ship inside `@layer`. `soforge-design/tokens.css` is entirely `@layer so-tokens`; `soforge-design/styles.css` puts its page-level `html[data-so-theme]` resets in `@layer so-base` and everything else — the component rules (508 at the 0.3.0 CSSOM reading quoted below), the `@keyframes`, the three `@media` blocks — in `@layer so-components`. Each file opens with the order statement `@layer so-tokens, so-base, so-components;`, before its `@import`. The statement is load-bearing: a layer's rank is fixed the first time the cascade graph meets its name, so without it the ranking belongs to whichever file happens to parse first. Measured in a real browser against competing overrides, the same source resolves to `rgb(1, 1, 1)` without the statement and `rgb(2, 2, 2)` with it (`D:/tmp/layer/probe/rank-lab-a.html`, `rank-lab-b.html`).
 
 The reason to layer a library is that your CSS should not have to out-specify it. An unlayered declaration beats a layered one at any specificity, so `.so-button--primary { color: … }` (0,1,0) now wins against our compound `.so-button.so-button--primary.so-button--default` (0,2,0), and `body { margin: 24px }` wins against `html[data-so-theme] body { margin: 0 }` (0,2,1). Both legs were read on a host page declaring exactly those rules; the numbers are in `CHANGELOG.md` → *Breaking changes*. The repository's own suite cannot see any of this: jsdom 25.0.1 does not parse `@layer` (it reports `Could not parse CSS stylesheet` and returns a null sheet), so `src/style-props.test.tsx` strips the wrapper lines before handing the stylesheet to jsdom, and `src/css-layer-support.test.ts` checks the layering structurally instead.
 
 Two consequences are not free, which is why the wrapping is a breaking change rather than a cleanup. `!important` reverses inside a layer: the library's two remaining `!important` declarations (`animation: none` / `transition: none` in the reduced-motion block) now beat your *unlayered* `!important`. And any `@layer` you already declare stops automatically losing to the library and starts ranking against `so-tokens` < `so-base` < `so-components`.
 
-**The reduced-motion collapse keeps, and has exactly one exit.** It is 21 selectors and two properties — `animation` and `transition` under `@media (prefers-reduced-motion: reduce)` (`styles.css:3573-3598`) — and the library's still-state is not negotiable from a host stylesheet. To override it you have to win the `!important` pass, where layers run *earliest-first*. Nine host legs against the shipped `dist/styles.css`, each read twice (with and without `--force-prefers-reduced-motion`, Chrome headless, drivers and JSON in `D:/tmp/docs-final/`): unlayered normal (`rm-e1.html`), unlayered `!important` (`rm-e2.html`), your own layer ranked *after* `so-components` (`rm-e3.html`), your rule written *into* `@layer so-components` at doubled specificity (`rm-e5.html`) or at the library's own (0,1,0) (`rm-e6.html`), that same same-layer rule with the host sheet inserted *before* the library `<link>` (e7), and an unlayered `!important` in that earlier position too (e8) — all of them stay `animation: none / 0s`. A rule wrapped in `@media (prefers-reduced-motion: no-preference)` is not a suppressed win, it never matches in that state (probe: a co-located `outline` stays `none`). One leg moves:
+**The reduced-motion collapse keeps, and has exactly one exit.** It is 24 selectors and two properties — `animation` and `transition` under `@media (prefers-reduced-motion: reduce)` (`styles.css:3895-3923`) — and the library's still-state is not negotiable from a host stylesheet. To override it you have to win the `!important` pass, where layers run *earliest-first*. Nine host legs against the shipped `dist/styles.css`, each read twice (with and without `--force-prefers-reduced-motion`, Chrome headless, drivers and JSON in `D:/tmp/docs-final/`): unlayered normal (`rm-e1.html`), unlayered `!important` (`rm-e2.html`), your own layer ranked *after* `so-components` (`rm-e3.html`), your rule written *into* `@layer so-components` at doubled specificity (`rm-e5.html`) or at the library's own (0,1,0) (`rm-e6.html`), that same same-layer rule with the host sheet inserted *before* the library `<link>` (e7), and an unlayered `!important` in that earlier position too (e8) — all of them stay `animation: none / 0s`. A rule wrapped in `@media (prefers-reduced-motion: no-preference)` is not a suppressed win, it never matches in that state (probe: a co-located `outline` stays `none`). One leg moves:
 
 ```css
 /* your own entry stylesheet, and this statement must be the first one the page reads */
@@ -475,7 +536,7 @@ A later `@layer` statement cannot re-rank a name that already has a rank — it 
 
 Measured two ways. In a browser (`file://`, Chrome) the page renders with no library styling at all: `.so-table__cell` computes `1px / 1px` — the UA baseline, which the same markup with zero stylesheets also reads `1px / 1px` — and `--so-color-primary` is empty; swapping the two lines reads `16px / 12px` and `#f0a030` (`D:/tmp/docs-final/import-order-readings.json`, control `import-none.html`). Under Vite the emitted CSS asset collapses to **84 B** (the acceptance bar measured 108 B on its own host sheet; the figure is whatever your rules leave behind), and `vite build` is not silent — it prints `[vite:css][postcss] @import must precede all other statements (besides @charset or empty @layer)` — but it **exits 0** (`vite build()` resolves, `error: null`; the acceptance bar's CLI leg records rc=0), so a pipeline gated on the exit code ships an unstyled site (`D:/tmp/docs-final/vite-legs.txt`, `vite-legs.json`). Note the exemption inside that message: an *empty* `@layer` is tolerated, a block is not, which is exactly the distinction the package's own entry sheet relies on.
 
-Load the library one of the two ways that cannot hit it, both measured to emit the full 81,443 B layered asset with `@layer so-tokens, so-base, so-components;` intact:
+Load the library one of the two ways that cannot hit it, both measured (at 0.3.0) to emit the full 81,443 B layered asset with `@layer so-tokens, so-base, so-components;` intact:
 
 ```html
 <link rel="stylesheet" href="/node_modules/soforge-design/dist/styles.css" />
@@ -488,14 +549,14 @@ import 'soforge-design/styles.css';
 
 **Tailwind v3, preflight, or any unlayered host CSS.** Nothing to do — unlayered beats layered, so your rules take precedence without `!important` and without matching our specificity. Overrides you wrote with `!important` purely to beat the library can drop the flag. If you instead want the *old* outcome, where our compound selectors beat your single-class ones, keep your rule unlayered only where you mean it and give the rest a layer ranked after `so-components`.
 
-**Replacing the resets only.** `so-base` exists to be replaced: it holds exactly the five `html[data-so-theme]` blocks (root typography, the `body` margin/background pair, the `box-sizing` triple, and the two `:where()` form-control inherits) and no component rule. The CSSOM count is `so-tokens: 5`, `so-base: 5`, `so-components: 508` — read in Chrome off `dist/tokens.css` + `dist/styles.css` by walking `document.styleSheets` (`docs/API-ERGONOMICS-GAPS.md` §9.5; jsdom cannot parse `@layer`, so no test in this repository produces these three numbers). Do not use those three numbers to check a bundler's output: a Tailwind v4 pipeline rewrites the artifact, it drops every `@layer` order statement (the string `so-tokens, so-base, so-components;` hits **0** times in its four output legs) and splits each `color-mix()` into an `@supports` pair, which moves the same walk to `38 / 5 / 576`. That re-count is the acceptance bar's reading (`docs/test-report-0.3.0.md`); this tree has no Tailwind dependency, so it is registered as quoted-and-not-reproduced. `soforge-design/tokens.css` alone (`@layer so-tokens`) stays the option for self-drawn components, which is what the *Package entry points* table below describes.
+**Replacing the resets only.** `so-base` exists to be replaced: it holds exactly the five `html[data-so-theme]` blocks (root typography, the `body` margin/background pair, the `box-sizing` triple, and the two `:where()` form-control inherits) and no component rule. The CSSOM count at 0.3.0 was `so-tokens: 5`, `so-base: 5`, `so-components: 508` — read in Chrome off `dist/tokens.css` + `dist/styles.css` by walking `document.styleSheets` (`docs/API-ERGONOMICS-GAPS.md` §9.5; jsdom cannot parse `@layer`, so no test in this repository produces these three numbers). Do not use those three numbers to check a bundler's output: a Tailwind v4 pipeline rewrites the artifact, it drops every `@layer` order statement (the string `so-tokens, so-base, so-components;` hits **0** times in its four output legs) and splits each `color-mix()` into an `@supports` pair, which moves the same walk to `38 / 5 / 576`. That re-count is the acceptance bar's reading (`docs/test-report-0.3.0.md`); this tree has no Tailwind dependency, so it is registered as quoted-and-not-reproduced. `soforge-design/tokens.css` alone (`@layer so-tokens`) stays the option for self-drawn components, which is what the *Package entry points* table below describes.
 
 ## Package entry points
 
 | Subpath | Contents |
 | --- | --- |
 | `soforge-design` | ES module with all components, hooks and types |
-| `soforge-design/components/button` (one per component, 39 in total) | a single component module — its own `.js`, `.d.ts` and CSS-free runtime, so importing one widget does not pull the other 39 |
+| `soforge-design/components/button` (one per component, 42 in total) | a single component module — its own `.js`, `.d.ts` and CSS-free runtime, so importing one widget does not pull the other 42 |
 | `soforge-design/styles.css` | `@import` of the tokens + all component styles, layered: `so-base` for the page resets, `so-components` for every `.so-*` rule — load it with a `<link>` or a JS-side `import`, not from behind a host `@layer { … }` block (see *Cascade layers, Tailwind, and host styles*) |
 | `soforge-design/tokens.css` | the `--so-*` tokens and theme blocks only, in `@layer so-tokens`, for self-drawn components, native or Tailwind hybrids |
 | `soforge-design/tokens` | `PRESET_TOKENS` as a JS object (every preset's `--so-*` map per mode), without any component module |
@@ -505,11 +566,11 @@ Shipped as ESM only (`"type": "module"`, no `main`/`module` fields — resolutio
 Modules are emitted one per source file (`preserveModules`), `sideEffects` declares only CSS, and the barrel is a re-export rather than a copy: `npm run bundle:check` bundles a `SoButton`-only entry with esbuild and with rollup and fails past a 12,000 B minified budget or if any declared `./components/*` subpath does not resolve, and `pack:check` fails if `dist/index.js` grows past 10% of the shipped JS bytes. Reproduced on esbuild 0.25.12 / vite 6.4.6 / rollup 4.70.2 on **both** engines the CI matrix runs — node
 v24.21.0 and node v18.20.8 — which print the identical table (this convergence is recent: until 2026-12-13
 the gate had only ever been read on a single engine, and the Node 18 leg of CI is what found it). `import
-{ SoButton } from "soforge-design/components/button"` bundles to **1,141 B** (esbuild) / **1,837 B** (rollup). Both "before" legs are one flag or one artifact away and are reproducible: the same sources with `preserveModules: false` read **62,946 B** / **102,469 B**, and the published `v0.2.0` tarball (`npm view soforge-design@0.2.0 dist`, sha1 `971f4a76…`, a single 205,420 B module) reads **56,581 B** / **90,196 B** — through the barrel only, because that release exported no `./components/*` subpath. Source maps ship without inlined sources (`sourcemapExcludeSources`): that one flag is worth 322,555 B — the 51 maps carry 464,664 B with `sourcesContent` and 142,109 B without, both legs read on 2026-12-12 in a scratch copy of this tree (979,488 B vs 656,933 B unpacked, 159 entries either way) — and the live `pack:check` reads 735,275 B, a number that moves with edits to this file, so re-run the gate rather than trusting it.
+{ SoButton } from "soforge-design/components/button"` bundles to **1,141 B** (esbuild) / **1,837 B** (rollup). Both "before" legs are one flag or one artifact away and are reproducible: the same sources with `preserveModules: false` read **62,946 B** / **102,469 B**, and the published `v0.2.0` tarball (`npm view soforge-design@0.2.0 dist`, sha1 `971f4a76…`, a single 205,420 B module) reads **56,581 B** / **90,196 B** — through the barrel only, because that release exported no `./components/*` subpath. Source maps ship without inlined sources (`sourcemapExcludeSources`): that one flag is worth 322,555 B — the 51 maps carry 464,664 B with `sourcesContent` and 142,109 B without, both legs read on 2026-12-12 in a scratch copy of this tree (979,488 B vs 656,933 B unpacked, 159 entries either way) — and the live `pack:check` prints the current unpacked size and entry count, both of which move with edits to this file, so re-run the gate rather than trusting them.
 
 ## Browser and React support
 
-The stylesheets lean on `color-mix()` (57 declarations: 39 in the component stylesheet, 18 in `tokens.css`) and `:where()` (4), so the baseline is the evergreen set those landed in: **Chrome / Edge 111+, Safari 16.2+, Firefox 113+** (also recorded as `browserslist` in `package.json`). There is no `@supports` fallback (0 occurrences): below that baseline, tinted surfaces and brand-tinted shadows lose the declaration that uses them — layout, spacing and typography stay intact, and every non-mixed token still applies.
+The stylesheets lean on `color-mix()` (58 declarations: 40 in the component stylesheet, 18 in `tokens.css`) and `:where()` (4), so the baseline is the evergreen set those landed in: **Chrome / Edge 111+, Safari 16.2+, Firefox 113+** (also recorded as `browserslist` in `package.json`). There is no `@supports` fallback (0 occurrences): below that baseline, tinted surfaces and brand-tinted shadows lose the declaration that uses them — layout, spacing and typography stay intact, and every non-mixed token still applies.
 
 **`@layer` sets a hard floor at Chrome / Edge 99, Safari 15.4, Firefox 97.** Both stylesheets are wrapped in cascade layers (see *Cascade layers, Tailwind, and host styles*), and an engine that has no `@layer` discards the whole block: the component stylesheet is one `@layer so-components`, so below that floor the page renders unstyled rather than partially styled — layout, spacing and typography included. Versions below the floor are **not supported**. The floor is a gate, not a sentence: `src/css-layer-support.test.ts` compares every browserslist lower bound against it and fails if the config drifts below, and fails the same way if a baseline engine disappears from the config. `browserslist` itself stays above the floor because `color-mix()` is the stricter dependency.
 
@@ -517,7 +578,7 @@ The peer range covers React 18.2 through 19. `scripts/verify-peer.mjs` builds th
 
 ## SSR
 
-`ThemeProvider` and the components guard every `window` / `document` access, so a server render will not throw, and the DOM attributes are applied on the client without hydration mismatches. Floating panels — `SoModal`, `SoDrawer`, `SoSelect`, `SoDropdown`, `SoTooltip`, `SoMessageHost` — portal into `document.body`, so on the server they contribute an empty string and appear after mount; assert "renders without throwing" rather than panel content.
+`ThemeProvider` and the components guard every `window` / `document` access, so a server render will not throw, and the DOM attributes are applied on the client without hydration mismatches. Floating panels — `SoModal`, `SoDrawer`, `SoSelect`, `SoDropdown`, `SoModelPicker`, `SoTooltip`, `SoMessageHost` — portal into `document.body`, so on the server they contribute an empty string and appear after mount; assert "renders without throwing" rather than panel content.
 
 Because the attributes land on the client, a server response carries no palette unless you put one there yourself. `getPresetVars` and `resolveThemeVars` are the DOM-free escape hatches: they return the same `--so-*` map `tokens.css` would apply, so you can hand it to `style` and have the first byte of HTML already themed (React emits `--*` keys verbatim, no cast).
 

@@ -5,6 +5,7 @@ import {
   Bell,
   Boxes,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleUserRound,
   Cpu,
@@ -12,6 +13,8 @@ import {
   FolderKanban,
   Home,
   Layers3,
+  Mic,
+  Paperclip,
   Plus,
   Rocket,
   Settings2,
@@ -29,6 +32,7 @@ import {
   SoBreadcrumb,
   SoButton,
   SoCard,
+  SoChatComposer,
   SoCheckbox,
   SoCheckboxGroup,
   SoCollapse,
@@ -44,6 +48,7 @@ import {
   SoMessageHost,
   SoMobileNav,
   SoModal,
+  SoModelPicker,
   SoPagination,
   SoPopconfirm,
   SoProgress,
@@ -51,6 +56,7 @@ import {
   SoResult,
   SoSegmented,
   SoSelect,
+  SoSessionStatus,
   SoSkeleton,
   SoSpace,
   SoSpin,
@@ -65,7 +71,13 @@ import {
   message,
   useTheme
 } from '../../src/index.js';
-import type { SoCheckboxValue, SoTableColumn, SoTableSortOrder } from '../../src/index.js';
+import type {
+  SoChatComposerAttachment,
+  SoCheckboxValue,
+  SoModelOption,
+  SoTableColumn,
+  SoTableSortOrder
+} from '../../src/index.js';
 import '../../src/styles/styles.css';
 import './playground.css';
 
@@ -95,6 +107,22 @@ const themes: Array<{ key: string; label: string }> = [
   { key: 'nexus', label: 'NEXUS' },
   { key: 'daylight', label: 'DAYLIGHT' },
   { key: 'custom', label: 'CUSTOM' }
+];
+
+const modelOptions: SoModelOption[] = [
+  {
+    key: 'deepseek',
+    label: 'DeepSeek-Flash',
+    icon: <span className="playground__model-mark">DS</span>,
+    badge: '上新',
+    meta: '0.1×'
+  },
+  {
+    key: 'glm',
+    label: 'GLM-5.4',
+    icon: <span className="playground__model-mark playground__model-mark--glm">G</span>,
+    meta: '0.8×'
+  }
 ];
 
 function DemoField({
@@ -141,6 +169,8 @@ function Playground({
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [expandedRows, setExpandedRows] = useState<string[]>([]);
   const [tagVisible, setTagVisible] = useState(true);
+  const [composerModel, setComposerModel] = useState('deepseek');
+  const [composerAttachments, setComposerAttachments] = useState<SoChatComposerAttachment[]>([]);
 
   return (
     <div className="playground">
@@ -205,7 +235,7 @@ function Playground({
           <SoCard className="playground__system-card" title="SYSTEM ONLINE" description="主题、组件、类型与打包状态">
             <div className="playground__system-row"><span><ShieldCheck size={14} /> ACCESSIBLE</span><SoTag tone="success">READY</SoTag></div>
             <div className="playground__system-row"><span><Layers3 size={14} /> SEMANTIC TOKENS</span><b>--so-*</b></div>
-            <div className="playground__system-row"><span><Boxes size={14} /> COMPONENTS</span><b>40</b></div>
+            <div className="playground__system-row"><span><Boxes size={14} /> COMPONENTS</span><b>43</b></div>
           </SoCard>
         </section>
 
@@ -465,6 +495,108 @@ function Playground({
         </section>
 
         <section className="playground__section">
+          <div className="playground__section-title"><span>05</span><h2>AI 会话与工作区</h2></div>
+          <div className="playground__grid">
+            <SoCard title="AI 会话输入" description="leading / trailing 插槽、模型选择、附件预览与按住说话">
+              <div className="playground__stack">
+                <SoChatComposer
+                  voice
+                  leading={
+                    <>
+                      <SoButton
+                        variant="ghost"
+                        size="small"
+                        className="playground__composer-icon"
+                        aria-label="添加内容"
+                        icon={<Plus size={16} />}
+                        onClick={() => message.info('添加上下文')}
+                      />
+                      <SoButton
+                        variant="ghost"
+                        size="small"
+                        className="playground__composer-icon"
+                        aria-label="添加附件"
+                        icon={<Paperclip size={15} />}
+                        onClick={() =>
+                          setComposerAttachments((current) => [
+                            ...current,
+                            {
+                              key: `attachment-${Date.now()}-${current.length + 1}`,
+                              name: `附件-${current.length + 1}.png`,
+                              preview: <span className="playground__attachment-preview">PNG</span>
+                            }
+                          ])
+                        }
+                      />
+                      <SoButton
+                        variant="ghost"
+                        size="small"
+                        leftIcon={<ShieldCheck size={14} />}
+                        rightIcon={<ChevronDown size={12} />}
+                        onClick={() => message.info('切换访问权限')}
+                      >
+                        完全访问
+                      </SoButton>
+                    </>
+                  }
+                  trailing={
+                    <>
+                      <SoModelPicker
+                        options={modelOptions}
+                        value={composerModel}
+                        detail="最大"
+                        onValueChange={(option) => {
+                          setComposerModel(option.key);
+                          message.info(`已切换模型：${String(option.label)}`);
+                        }}
+                        onManage={() => message.info('打开模型管理')}
+                      />
+                      <SoButton
+                        variant="ghost"
+                        size="small"
+                        className="playground__composer-icon"
+                        aria-label="语音输入"
+                        icon={<Mic size={15} />}
+                        onClick={() => message.info('语音输入')}
+                      />
+                    </>
+                  }
+                  attachments={composerAttachments}
+                  onRemoveAttachment={(key) =>
+                    setComposerAttachments((current) =>
+                      current.filter((item) => item.key !== key)
+                    )
+                  }
+                  onSubmit={(value) => {
+                    const count = composerAttachments.length;
+                    message.success(
+                      value.trim() ? `已发送：${value.trim()}` : `已发送 ${count} 个附件`
+                    );
+                    setComposerAttachments([]);
+                  }}
+                />
+                <div className="playground__hint">
+                  <Sparkles size={14} /> 左右两组工具栏由 leading / trailing 插槽接管；空输入时主按钮为按住说话，输入文字或添加附件后切换为发送。
+                </div>
+              </div>
+            </SoCard>
+            <SoCard title="工作区会话状态" description="环境、工作区、分支与用量进度">
+              <div className="playground__session-bar">
+                <SoSessionStatus
+                  environment="本地"
+                  workspace="soforge-harness"
+                  branch="main"
+                  percent={81}
+                />
+              </div>
+              <div className="playground__hint">
+                <Layers3 size={14} /> 环境与分支图标可替换；percent 驱动右侧的 SoProgress。
+              </div>
+            </SoCard>
+          </div>
+        </section>
+
+        <section className="playground__section">
           <div className="playground__section-title"><span>06</span><h2>扩展组件总览</h2></div>
           <div className="playground__grid">
             <SoCard title="菜单与气泡确认" description="递归导航、受控展开、键盘移动与非模态确认">
@@ -589,7 +721,7 @@ function Playground({
         </section>
 
         <section className="playground__section playground__mobile-section">
-          <div className="playground__section-title"><span>05</span><h2>移动触控</h2></div>
+          <div className="playground__section-title"><span>07</span><h2>移动触控</h2></div>
           <div className="playground__mobile-preview">
             <div className="playground__mobile-top"><span>09:41</span><span><Wifi size={13} /> 100%</span></div>
             <div className="playground__mobile-body">

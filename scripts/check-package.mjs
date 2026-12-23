@@ -60,8 +60,12 @@ const skipRegistry = process.argv.includes('--skip-registry');
  *       ships a `.js`/`.js.map`/`.d.ts` triple — and buys tree-shakability: 1,141 B (esbuild) / 1,837 B
  *       (rollup) for a SoButton-only import, against 62,946 / 102,469 B with the flag off, and 56,581 /
  *       90,196 B on the published `v0.2.0` tarball, which exported no `./components/*` subpath at all.
- *   Current reading (2026-12-13, at the 0.3.0 release commit): unpacked 735,275 B in 159 entries = 81.7% of
+ *   0.3.0 reading (2026-12-13, at the 0.3.0 release commit): unpacked 735,275 B in 159 entries = 81.7% of
  *   the limit (164,725 B spare) — it moves with every edit to `README.md`/`CHANGELOG.md`, both of which ship.
+ *
+ *   0.3.1 reading (2026-12-23, at the 0.3.1 release commit): unpacked 778,620 B in 168 entries = 86.5% of
+ *   the limit (121,380 B spare; 43 components, 71 runtime exports, 42 component subpaths). Re-measure at
+ *   each release commit rather than quoting this figure later.
  */
 const UNPACKED_LIMIT = 900_000;
 
@@ -229,6 +233,7 @@ const runtimeExports = [
   'SoBreadcrumb',
   'SoButton',
   'SoCard',
+  'SoChatComposer',
   'SoCheckbox',
   'SoCheckboxGroup',
   'SoCollapse',
@@ -245,6 +250,7 @@ const runtimeExports = [
   'SoMessageHost',
   'SoMobileNav',
   'SoModal',
+  'SoModelPicker',
   'SoPagination',
   'SoPopconfirm',
   'SoProgress',
@@ -253,6 +259,7 @@ const runtimeExports = [
   'SoResult',
   'SoSegmented',
   'SoSelect',
+  'SoSessionStatus',
   'SoSkeleton',
   'SoSpace',
   'SoSpin',

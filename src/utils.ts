@@ -116,12 +116,12 @@ export function useChangeAlias<T>(
 
 /**
  * `rootRef`（§3 G0-2 的过渡形态）：把**根 DOM 节点**交给调用方，用于「点外面关闭」「滚动定位」
- * 这类只看容器的逻辑，而不动已有 `ref` 的落点。库里有 8 个组件（SoButton / SoCheckbox /
- * SoDatePicker / SoInput / SoRadio / SoSelect / SoSwitch / SoTextarea）的 `ref` 指的是内部
- * 可聚焦元素，改它的语义是 breaking，所以 0.x 用这个新增 prop 并存，1.0 再把根节点语义合并回
- * `ref`（§6 的 1.0.0 行）。
+ * 这类只看容器的逻辑，而不动已有 `ref` 的落点。库里有 9 个组件（SoButton / SoChatComposer /
+ * SoCheckbox / SoDatePicker / SoInput / SoRadio / SoSelect / SoSwitch / SoTextarea）的 `ref`
+ * 指的是内部可聚焦元素，改它的语义是 breaking，所以 0.x 用这个新增 prop 并存，1.0 再把根节点
+ * 语义合并回 `ref`（§6 的 1.0.0 行）。
  *
- * 这 8 个也一律带上 `rootRef`：只有「每个组件都有根节点出口」才谈得上一个统一的适配层
+ * 这 9 个也一律带上 `rootRef`：只有「每个组件都有根节点出口」才谈得上一个统一的适配层
  * （`useSoField` 的产物要能 spread 到任何值控件上），否则缺出口的那几个会在 spread 时报
  * TS2322 —— 报错比静默丢弃好，但调用方就被迫按组件分两种写法。
  */

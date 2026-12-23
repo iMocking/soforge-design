@@ -316,6 +316,50 @@
   gap: 16px;
 }
 
+.playground__composer-icon {
+  width: var(--so-control-height-small);
+  padding: 0;
+}
+
+.playground__attachment-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: color-mix(in srgb, var(--so-color-primary) 16%, transparent);
+  color: var(--so-color-primary);
+  font-family: var(--so-font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+
+.playground__model-mark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--so-color-primary) 18%, transparent);
+  color: var(--so-color-primary);
+  font-family: var(--so-font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.playground__model-mark--glm {
+  background: var(--so-color-text);
+  color: var(--so-color-bg-surface);
+}
+
+.playground__session-bar {
+  padding: 10px 12px;
+  border: 1px solid var(--so-color-border);
+  border-radius: var(--so-radius-control);
+  background: var(--so-color-bg-surface);
+}
+
 .playground__sync-box {
   display: flex;
   align-items: center;
