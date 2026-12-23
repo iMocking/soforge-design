@@ -791,3 +791,268 @@ node /d/tmp/accept-a/c4tab.mjs          # 判据 4 的相邻轴分派表
 bash  /d/tmp/accept-a/gates.sh          # 判据 8 闸门（含 packdirty 的设计拦）
 bash  /d/tmp/accept-a/inject.sh         # 判据 9 沙箱注入（跑完 md5 核回 910ad363…）
 ```
+## 追加轮次：发布后独立验收与可发布判决（Round 4，2026-12-13）
+
+**验收棒**：Test Engineer（独立验收，不改实现）。**判据来源**：Leader 派工的九条 + 用户两条裁决原文：① 「我期望**所有情况都不要有外部额外的高亮边框**。」 ② 「每次版本需求变更，实施完成后就提交并且推送到远程仓库，然后开始发布迭代版本到 npm。」——故本轮必须给三选一判决。
+**取证根目录**：`D:/tmp/accept-b/`（下文简写 `$B`）。**写入范围**：仅本节（append-only，历史章节一字未改）；除本报告外工作树零变更；全程未做 git 写操作、未 `npm install`、未碰 `package-lock.json`、未动 `src/**`。
+**性质前提**：npm `latest` 已是 `0.3.0`，tag `v0.3.0` 已在远程。所以本轮不是「发不发」的事前闸，而是「已发布的 0.3.0 是否站得住 + 下一版必须收口什么」的事后判决。判决里凡说「可发布」，指的是**该载荷无需撤回**。
+
+### R4.0 对象、漂移与我现测的指纹
+
+| 项 | 读数（本轮现测） |
+| --- | --- |
+| 开工实测 | `git status --porcelain` = 0 行；开工时 `HEAD = 308aba8`，复验途中本地被推进到 `d54e8f2`（= `origin/main`） |
+| 指派对象 | `cd7dd90`（brief 里的 `HEAD`） |
+| 实际对象 | `d54e8f2`；`v0.3.0..HEAD` = **3** 个提交（`356d25b` / `308aba8` / `d54e8f2`） |
+| 漂移的实质 | `git diff --name-only v0.3.0..HEAD` = 仅 `docs/RELEASE-GAPS.md`（3 个提交各 +50/+16/+8 行）⇒ **代码、样式、脚本、`package.json`、`README.md`、`CHANGELOG.md` 与 tag `v0.3.0`（`d150bbc`）逐字节相同**，故下列判决直接适用于已发布载荷 |
+| `src/styles/styles.css` | md5 `c7a0901432ba9ab59ce11db8300e709e`，3,599 行 / 75,214 B |
+| `dist/styles.css` | md5 `c7a0901432ba9ab59ce11db8300e709e`（与源同）⇒ 产物未加工 |
+| `src/styles/tokens.css` / `dist/tokens.css` | md5 `8d06efc31d0788778d76c358884e2b40`，221 行 / 9,893 B |
+| `src/interactions.test.tsx` | md5 `e607bede413dadcd542e68c620b2d925`，**431 行** / 22,655 B |
+| `src/style-scope.test.ts` | md5 `26fa4e710015f6f1c470f7cd8af78bea`，554 行 |
+| `src/css-layer-support.test.ts` | md5 `98035f1db3bfee6524c3f88864f0267f`，119 行 |
+| `README.md` | md5 `6998a075d30b8b4522573615a3133e5f`，572 行 |
+| `dist/` 跟踪状态 | `.gitignore:2` = `dist/`，`git ls-files dist` 命中 0 ⇒ **tag 无法复现发布载荷**（见全内-F5） |
+
+### R4.1 九条判据逐条判决
+
+| # | 判据 | 判决 | 决定性证据 |
+| --- | --- | --- | --- |
+| ① | 六模式下盒外不得有可见环（计算 offset ≤0 **且** 像素落点） | **通过（库内载体面）** | R4.2 |
+| ② | 强调态可见性（A′-F1 复测）+ 独立复核「单色带双侧 ≥3:1 在三套皮肤算术不可达」 | **通过（可见性）／命题部分否证** | R4.3 |
+| ③ | 错误态两条路径 + 反向注入 + 样张落盘（收上一轮 U-11） | **通过（样张已落盘，U-11 关闭；但带色不是 danger）** | R4.4 |
+| ④ | 引擎地板：带色不依赖 `color-mix()` / `:has()` / `@supports`（查产物） | **通过（产物层）** | R4.5 |
+| ⑤ | `@layer` 宿主逃生口 + README:82 字面配方 | **通过（8 腿，H 腿已单独重跑）** | R4.6 |
+| ⑥ | 闸门与产物一致性（vitest / bundle:check / pack:check 默认腿 / verify:peer / dist↔src md5 / CI） | **通过（全绿，但承诺的 `verify-inner-only` 不存在）** | R4.7 |
+| ⑦ | ≥4 条我自己的反向注入且真红 | **通过（6/6 红，红因可归因）** | R4.8 |
+| ⑧ | 账本精度 + 点名更正 | **有 5 处不成立（见更正 M1–M5）** | R4.9 |
+| ⑨ | G-1…G-12 分级（发布阻断 vs 后续债） | **0 条发布阻断** | R4.10 |
+
+### R4.2 判据 ①（用户主判据）——盒外无可见环
+
+三层证据必须同时成立，缺一不算绿。
+
+1. **声明层**：`dist/styles.css` 里 `outline-offset` 共 **12 处，全为 `-2px`**；正则 `outline-offset: [0-9]`（正的 CSS px 偏移）**命中 0**。
+2. **计算层**：真实 `Input.dispatchKeyEvent` Tab（非 `el.focus()`）遍历 playground 得 **72 个落点 / 67 个 `so-` 载体**，全部 `fv=true`，落点四元组里 offset 无正值（`$B/readings/_p1h.txt`、`_p5.txt` 的 `A-none` 腿）。
+3. **像素层**（本轮唯一「落点」判据）：dpr 固定 **2**、差异阈值 **Δsum≤12**、带色命中 **Δsum≤24**、取景 PAD **8 CSS px**、focus/blur 各沉降 **700 ms**（> 库自身 `transition … 0.18s`）。
+   - `$B/readings/_p1h.txt`（67 载体逐点）：**严格档（盒外 ≥2 device px）带色像素 = 0/67**；骑缝档（恰好 1 device px，= 0.5 CSS px）带色 >0 的有 **13 落点**（值域 **25–190 device px**，`$B/recheck-p1h.mjs` 复核；`$B/readings/_p1h.txt` 逐行），这是内缩环在斜接/圆角处的抗锯齿外溢，不构成「可见外部环」，但如实登记。
+   - 唯一严格档任意色落点 `base#12`（`button.so-button--secondary`，严格 any=2,938、严格 own=0）已由 `$B/p1j.mjs` 归因为**取样原点位移约 13 CSS px**，不是被画出的环；且它 own=0 ⇒ 不是带色。
+   - 交叉仪器复核：`$B/readings/_p3.txt` 的 `now` 腿 **30 个 invalid/normal 落点（5 模式 × 6 落点）盒外严格档 own=0 且 any=0**；本轮另补 `$B/p2c.mjs` → `$B/readings/_p2c.txt`（**上一轮被跳过的 `ironcore:light` / `nexus:light`**，14+14 落点，沉降改 700 ms）⇒ **28 落点里 27 个「盒外 own=0 且 any=0」**，唯一非零是 `ironcore-light/btn-primary`（own=38 / any=48），量级与 `p1h` 的骑缝档（值域 25–190 px，仅 1 device px）同一签名 ⇒ 圆角处内缩环越过**外接矩形**边界的半像素抗锯齿，不是画在元素可见描边之外的环（`$B/shots/p2c__*__{focus,blur}.png` 成对样张）。
+4. **阳性对照（证明我这把尺子看得见盒外环）**：`$B/readings/_p1f.txt` 的 `ctl-flip` 腿把 12 处 `-2px` 全改成 `+2px` ⇒ 抽检 5 个落点的严格档 own = **1,790 / 581 / 266 / 20,175 / 20,140 device px**（`own分布` 集中在 off=5–8 device px，即 +2px 环的应有位置）。夹具层同样成立：`$B/readings/_p3.txt` 的 `inj-offset2` 腿 **15/18 落点严格档 own>0**（5,468–20,224 px）。
+5. **不作「全绿」依据的两类读数（按判据要求显式排除）**：隐藏原生控件（`input.so-checkbox__native` / `__radio__native`，`opacity:0` 或 `clip-path:inset(50%)`）的计算样式确有 `2px/solid/-2px`，其像素可见性由库内 R6 断言与本轮 I6 注入（红）覆盖，不以它当像素证据；playground 自身的 `button@noclass`（`1px/auto/0px rgb(238, 238, 238)`）是宿主 chrome，不计入库内。
+
+**结论**：用户裁决 ① 在「使用库自带样式表 + 库自有组件」的范围内成立，**未发现盒外可见环**。保留项：宿主自写、未纳入载体组的可聚焦节点不在库的管辖内（见全内-F6）。
+
+### R4.3 判据 ②——强调态可见性与「算术不可达」的独立复核
+
+**算术侧**（`$B/p2arith3.mjs` → `$B/readings/_p2arith3.txt`，离线、无浏览器、无探针）：按行段实取 `dist/tokens.css` 的 5 个主题块并断言选择器与行号（`:root @6-62`、`nexus @65-105`、`daylight @108-148`、`ironcore/light @151-185`、`nexus/light @188-219`，段错位即 `BLOCK-LAYOUT-CHANGED` 抛错），解「∃ 带色 L_b 使 带/内侧 ≥3:1 且 带/外侧 ≥3:1」的三分支可行域：
+
+| 有效模式 | `--so-color-primary` | `focus==primary`? | 可行域（内侧=primary，外侧=page/surface） | 提交态 `--so-color-focus-on-accent` | 里 / 外 / min |
+| --- | --- | --- | --- | --- | --- |
+| `ironcore-dark` | `#f0a030`（L=0.4388） | 是 | **不可达（三分支皆空）** | `#ffffff` | 2.15 / 17.40 / **2.15 ✗** |
+| `ironcore-light` | `#854d0e` | 是 | 仅「暗于两侧 L_b ≤ 0.0011」⇒ 只有纯黑 | `#000000` | 3.07 / — / **3.07 ✓** |
+| `nexus-dark` | `#00f0ff`（L=0.6954） | 是 | 仅「夹中间 L_b ∈ [0.1100, 0.1985]」 | `#5f5f9e` | 4.12 / 3.39 / **3.39 ✓** |
+| `nexus-light` | `#005b66` | 是 | **不可达** | `#000000` | 2.69 / — / **2.69 ✗** |
+| `daylight-light` | `#155e75` | 是 | **不可达** | `#000000` | 2.89 / 19.53 / **2.89 ✗** |
+| `daylight-dark` | 同 `daylight-light` | — | 同左（`tokens.css` 不存在 daylight 的 dark 段，`data-theme-mode="dark"` 全文 0 命中） | 同左 | 同左 |
+
+**像素侧**（`$B/p2b.mjs` + 离线重算 `$B/p2re.mjs` → `$B/readings/_p2re.txt`；本轮又用 `$B/p2c.mjs` + `$B/p2cre.mjs` 补上上一轮跳过的两个 light 模式 → `$B/readings/_p2cre.txt`，dpr=2，剖面逐边取中位，邻域跨过 `o=0` 空洞重算）：强调态「双侧最差」与算术逐项吻合（Δ≤0.06，来自抗锯齿）——
+
+| 腿 | 强调态 n | 双侧最差集合（按 `btn-primary pager-active day-selected cbx-checked cbx-indet radio-selected tab-selected switch-on` 序） | 达标（≥3） | 任意带色上限 <3 的落点数 |
+| --- | --- | --- | --- | --- |
+| `now__ironcore-dark` | 8 | `[2.09 2.15 2.15 2.15 2.15 1.24 2.15 1.26]` | **0/8** | 4 |
+| `now__ironcore-light` | 8 | `[2.45 3.07 3.07 3.07 3.07 1.25 3.07 1.22]` | **5/8** | 0（提交态纯黑 3.07 ✓ 正是算术唯一可行解） |
+| `now__nexus-dark` | 8 | `[2.6 3.39 3.39 3.39 3.39 1.1 2.89 1.18]` | **4/8** | 1 |
+| `now__nexus-light` | 8 | `[2.17 2.69 2.69 2.69 2.69 1.25 16.32 1.22]` | **1/8** | **5** ⇒ 这些落点任何带色都到不了双侧 3:1 |
+| `now__daylight-light` | 8 | `[2.89 2.89 2.89 2.89 2.89 1.25 2.89 1.22]` | **0/8** | 5 |
+
+静止态对照普遍 ≥6（`ironcore-light` 6.04、`nexus-light` 7.14、`ironcore-dark` 6.68），唯 `switch-off` 一族仍塌缩（1.00 / 1.02 / 1.18–1.27）⇒ 账本 G-5 的量级被我独立复现。**夹具不是宽松面**：同一仪器在真组件 playground 上（`pg__ironcore-dark` / `pg__daylight-light`，各 7 个强调落点）读出 `[2.09 2.15 2.15 1.24 2.15 2.15 2.15]`，与自建夹具逐值同量级 ⇒ 自建 markup 对现状并不更宽松（该项在上一轮是假设，本轮已实测）。
+
+⇒ **对命题的独立裁决（部分否证）**：「单色带双侧同时 ≥3:1 在三套皮肤里算术不可达」——若「三套皮肤」指三套都不可达，**为假**：`ironcore-light`（唯一解=纯黑，提交态正是纯黑，3.07 ✓）与 `nexus-dark`（唯一解=中等亮度带色，提交态 `#5f5f9e` 恰落在 [0.1100,0.1985] 内，3.39 ✓）两个模式可行且已达标；若指「至少三个模式不可达」，**为真**（`ironcore-dark` / `nexus-light` / `daylight` 三分支皆空）。账本 G-1/G-2 逐模式写法（`ironcore:dark` 上限 2.87、`nexus:light` 2.85、`daylight` 2.89）与我实测的上限集合在同一量级（我读到的同位上限 = 2.85 / 2.58–2.85 / 2.89），分歧只在把 5 个有效模式概括成「三套皮肤」。
+
+**A′-F1 复测**：现状强调态换色后**不再与自身填充塌缩**——`btn-primary` 带/填充：`ironcore-dark` 1.24 → 2.15（对填充）且带色已改用 `--so-color-focus-on-accent`；像素侧塌缩落点集合从上一轮的 1.00 抬到 2.15 / 3.39 / 2.89。**三腿对照**：`prime` 腿（= §9.8 的 A′ 外推：`outline-offset: +2px` + 与 primary 同色的带）实测强调落点 `2px/solid/2px`，双侧最差 `[8.1 1.46 6.7]`（`1.46` 即与填充塌缩），且**盒外严格档 own ≈ 1,778–1,865 device px/落点** ⇒ A′ 同时违反判据 ①（画出盒外环）与判据 ②（同色塌缩），owner 撤销 A′ 的处置被本轮像素证据支持。`a699876` 腿（发布前）15 探针「带集空」——该版焦点可见性由 `--so-focus-ring` 双停 `box-shadow` 承载，本 outline 探针不适用（其盒外结论沿用上一轮帧差证据，本轮未复测）。
+
+**残留（进条件 C3）**：`--so-color-focus-on-accent` 在 5 个有效模式里 **3 个 <3:1**（`ironcore-dark` 2.15 / `nexus-light` 2.69 / `daylight` 2.89）⇒ WCAG 2.4.11 非文本对比暴露；静止态对照普遍 ≥6（`ironcore-dark` 6.68 ✓），唯 `switch-off` 与 `cbx-*` 一族的塌缩（1.10–1.27）仍在。
+
+### R4.4 判据 ③——错误态两条路径（U-11 在本轮关闭）
+
+夹具 `$B/pages/p3__now__<模式>.html`（自写 markup，`aria-invalid="true"` 落内层控件），5 个模式 × `ctl-invalid` / `ta-invalid` 两条路径，逐点 focus/blur **成对样张已落盘**：`$B/shots/p3__*__{focus,blur}.png` 共 **204 张**（`now` 腿 60 + 注入腿 144），抽验非空（`p3__now__ironcore-dark__ctl-invalid__focus.png` 5,926 B / `__blur.png` 6,068 B）⇒ 上一轮 U-11「无样张」缺口关闭。
+
+| 读数轴 | 实测（`$B/readings/_p3.txt:7-41`） |
+| --- | --- |
+| 两条路径带色一致性 | 5/5 模式逐点相同（`true,true,true,true,true`） |
+| 带色身份 | **`--so-color-focus-on-accent` 5/5**；命中 `danger` = **0/5**。取色：`ironcore-dark` `rgb(255,255,255)`、`ironcore-light`/`nexus-light`/`daylight-light` `rgb(0,0,0)`、`nexus-dark` `rgb(95,95,158)` |
+| 1px 边框 | `danger` 5/5 保留（`dist/styles.css:427` `.so-control--invalid`、`:532` `.so-textarea--invalid`；另 `:207` 属 `.so-button--danger:hover:not(:disabled)`，与错误带无关）〔更正 M6：本行原写 `:426`/`:531`，是我按记忆偏移 1，实测 `grep -n "border-color: var(--so-color-danger)"` = 207/427/532〕 |
+| 带 / 框 比 | 2.19 / 2.53 / 2.10 / 2.53 / 2.53 ⇒ 换色后带与 danger 边框已可辨，但**仍 <3:1** |
+| 四元组 | 全部 `2px/solid/-2px`，盒外严格档 own=0 且 any=0（30/30）；唯 `ctl-invalid` 的**骑缝档**（恰好 1 device px）own = 609–626，`ta-invalid` 为 0 ⇒ 差异来自承载 `div` 与内层 `<input>` 交界处（边框/填充换色时的半像素抗锯齿），不是画在盒外的环 |
+
+⇒ 判据 ③ 的字面措辞「两条路径都 danger」在提交态**不成立，且这是有意为之**：`dist/styles.css:117` 的注释自述「错误态继续由 danger 边框 + `aria-invalid` + 文案承载（本轮不新增第三个带色令牌）」，即 G-4 为消除「带色 == 自身 danger 边色」塌缩而换色。**代价是文档没跟上**：`README.md:82` 仍写「a control that is invalid paints the band in `--so-color-danger`」⇒ 全内-F1。
+
+**反向注入（夹具层，CSS 副本写在 `$B/lib-inj/`，不碰仓库工作树；每腿都有 `ANCHOR-MISS`/`NO-OP` 抛错自证注入生效）**：
+
+| 腿 | 注入 | 结果 |
+| --- | --- | --- |
+| `inj-shorthand` | invalid 两条退回单类名 + `outline` 简写（A′ 原样，Δ+58 B） | 两条路径都塌回 `--so-color-focus`：`ironcore-dark` 带 = `rgb(240,160,48)` 带/框 **1.02**、`nexus-dark` 带/框 1.96、`daylight` 1.14 ⇒ **复现 A′-F2**，证现写的「双类名 + `outline-color` 长写」承重 |
+| `inj-noborder` | 两条 invalid 规则的 `border-color: danger` → `border`（Δ0 B，等长改写） | 6/6 invalid 落点「框=danger」归零（`框=border`，带/框比升到 10.23 / 2.32 / 15.89）⇒ 「错误态由 danger 边框承载」这条断言对改动敏感 |
+| `inj-offset2` | 载体组 offset `-2px` → `+2px`（Δ−1 B） | 15/18 落点严格档 own>0（5,468–20,224 px）⇒ 判据 ① 的阳性对照在夹具层成立 |
+| `inj-dropcar` | 从载体组删掉 `.so-tabs__panel:focus-visible`（Δ−31 B） | 该落点露出 UA 自动环 `1px/auto/0px rgb(16,16,16)`（`nexus-dark` 为 `rgb(238,238,238)`），严格档 any = **9,912 / 9,775 / 9,898 px** 而 own=0 ⇒ 载体条目是承重的，删掉就真的漏出外部环（G-6 形态的反证） |
+
+**本轮未取得的读数（不作通过依据）**：`dd-classless`（无类名宿主触发器）在 5 条腿全部「未到达」——我的 `HITJS` 按「activeElement → 父 → 兄弟」顺序取第一个命中，`<span>` 得焦点时被其**已消费的兄弟** `.so-dropdown__trigger` 抢先命中 ⇒ 探针缺陷，不是库缺陷证据；`aria-invalid` 同因（读的是承载 `div`，属性在内层 `<input>` 上）全为 `null` ⇒ 本轮对 aria 轴**未验证**。
+
+### R4.5 判据 ④——引擎地板（查产物而非源文件）
+
+| 依赖面 | `dist/styles.css` | `dist/tokens.css` |
+| --- | --- | --- |
+| 含 `outline` 的声明里引用 `color-mix` | **0** | — |
+| `:has(` | 1 处，且在 `:129` 的注释里（`… 不用 \`:has()\`（Firefox 97 地板） … */`）⇒ 生效声明 **0** | 0 |
+| `@supports` | **0** | **0** |
+| 带色令牌形态 | — | 纯 6 位 hex 字面量，5 主题 × 2 令牌全部实测（`--so-color-focus` `:24/84/127/173/206`，`--so-color-focus-on-accent` `:29/86/128/174/207`）⇒ 无 `var()` 链、无 `color-mix` |
+| `color-mix` 总量 | 0（描边无关） | **17 处 / 8 个赋值目标**（`$B/recheck-readme.mjs` 现测）：`--so-shadow-button-hover` :45/102/144/184/217（5）、`--so-shadow-card-hover` :43/100/182/215（4）、`--so-shadow-button` :101/216（2）、`--so-color-disabled-bg` :50、`--so-color-disabled-text` :51、`--so-color-hover-overlay` :49、`--so-color-primary-light` :157/191（2）、`--so-focus-ring` :105 —— **落在带色令牌上的数量 = 0**〔更正 M6：本行原写「全在 shadow / disabled 派生」，实测还有 `--so-focus-ring`/`--so-color-hover-overlay`/`--so-color-primary-light` 三类目标〕 |
+| `:focus-visible` | 36 处 | 0 |
+
+⇒ 焦点带的**颜色**与**位置**都不落在 `color-mix()`（Chrome 111 / Safari 16.2 / Firefox 113）、`:has()`（105/15.4/121）、`@supports` 条件块上；即使旧引擎按声明粒度丢弃那 17 处 `color-mix`，丢的也只是阴影/悬停叠层/禁用态/`--so-color-primary-light` 派生，**带色令牌与 `outline` 声明一处都不在里面**，故不会撤销描边。`@layer`（99/15.4/97）地板另由 `src/css-layer-support.test.ts`（119 行）逐引擎下界钉住。
+**附带现测（判据 ① 的令牌侧风险）**：`--so-focus-ring` 仍随 5 主题里 4 段发布，其值是 `0 0 0 2px bg, 0 0 0 4px var(--so-color-focus)[, 0 0 12px color-mix(...)]` 形态的**外扩 box-shadow 环**（`tokens.css:52/105/148/219`）；`dist/styles.css` 内该令牌被读 **0 次**（`grep -o | wc -l` = 0，`tokens.css` 自身 4 次定义）⇒ 与 `README.md:82`「no library focus rule reads it」一致，产物层无回归，但**宿主若照旧配方应用该令牌就会得到盒外环**——判据 ① 的「所有情况」在宿主侧仍留此令牌形状陷阱（并入全内-F6 的文档面）。
+**未验证**：本机没有 Chrome 99 / Safari 15.4 / Firefox 97 二进制 ⇒ 真机渲染未跑，本轮给的是「产物依赖面」证明（进条件 C4）。
+
+### R4.6 判据 ⑤——`@layer` 宿主逃生口（真级联、真 Tab、8 腿）
+
+`$B/p5.mjs` → `$B/readings/_p5.txt`（基线 `A-none` 72 落点，Tab 环于 hop73 闭合）+ `$B/p5h.mjs` → `$B/readings/_p5h.txt`（H 腿单独重跑）。jsdom 25.0.1 不解析 `@layer`，故仓库自身闸门测不到这件事，必须真浏览器。
+
+| 腿 | 宿主声明 | 差异落点 | 判读 |
+| --- | --- | --- | --- |
+| `B-unlayeredVar` | 未分层 `:root{--so-color-focus:#00ff55}` | **45** | 未分层变量能改写静止带；余 **27** 落点不动（强调/错误组读 `--so-color-focus-on-accent` = `#ffffff`）⇒ G-10 成立 |
+| `C-unlayeredOutline` | README:82 字面配方：未分层 `.so-button:focus-visible{outline:3px dashed rgb(1,2,3)}`，**无** `!important` | **22** | 22 个 `.so-button*` 落点全部从 `2px/solid/-2px` 改写成 `3px/dashed/-2px rgb(1,2,3)` ⇒ 逃生口真实存在（未分层普通声明压过 `@layer so-components`） |
+| `D-layerSoBase` | 写进更早的 `@layer so-base` | **0** | 该腿 72 落点与基线逐点相同 ⇒ 库内层压过宿主早期层；「beat every `@layer`」只对**未分层**成立 |
+| `E-layerHost` | 新层 `@layer zzzhost{…}`（在库内层之后出现） | **22** | 后来的层赢（同层序规则） |
+| `F-unlayeredImportant` | 未分层 `…{outline:3px dotted rgb(9,9,9) !important}` | **22** | 未分层 `!important` 赢 ⇒ 现实里最常见的强改法可用 |
+| `G-inlineVar` | 行内 `--so-color-focus:#ff00aa`（模拟 `createTheme`，挂在 `[data-so-theme]`） | **45** | 与 B 同构；强调组 `color` 仍是 `rgb(255,255,255)`、`varAccent=#ffffff` 未动 ⇒ **G-10 是令牌入口够不到，不是级联问题**（`src/theme-config.ts:156` 只写 `--so-color-focus`） |
+| `H-layeredImportant` | `@layer so-components{…4px solid rgb(7,7,7) !important}` + 未分层 `…2px solid rgb(8,8,8) !important` | **16** | **分层 `!important` 压过未分层 `!important`**（落点变 `4px/solid/-2px rgb(7,7,7)`）⇒ 与 CSS Cascade 的「important 层序反转、未分层 important 最弱」一致；README 未覆盖此角落 |
+
+注：H 腿落点 55 < 基线 72（环于 hop56 判闭合），差异只按共有 id 比对 ⇒ 16 是下界。
+**结论**：判据 ⑤ 在现实形态（未分层规则 / 未分层 `!important` / 未分层变量）下**成立**；「一条规则就够」（README:82 的 *one*）与「`!important` 总能压住」两处措辞不准确 ⇒ 全内-F3、全内-F4。
+
+### R4.7 判据 ⑥——闸门与产物一致性（我自己跑的，非引用）
+
+| 项 | 读数 | 日志 |
+| --- | --- | --- |
+| `vitest`（剥 ANSI 后读） | **36 files / 437 tests，rc=0** | `$B/gates2/vitest.txt` |
+| `bundle:check` | esbuild **1,141 / 1,141** B、vite **1,837 / 1,837** B、子路径 **39 / 39**，rc=0 | `$B/gates2/bundle.txt` |
+| `pack:check --skip-registry`（默认腿，**未设** `ALLOW_DIRTY`） | **rc=0**，输出未打印 `ALLOW_DIRTY` 行 ⇒ 脏树闸门确在生效；`159 files, 735,275 B unpacked, 40 components, 68 runtime exports, 39 component subpaths, barrel 3,776 B of 243,688 B` | `$B/gates2/packclean.txt` |
+| `verify:peer` | verdict **PASS** | `$B/gates2/peer.txt` |
+| `tsc --noEmit` | rc=0 | `$B/gates2/typecheck.txt` |
+| `dist` ↔ `src` | `styles.css` 与 `tokens.css` 两边 md5 逐位相同（见 R4.0）⇒ CI 步 `Generated tokens are in sync` 的等价性独立复现 | 本轮 `md5sum` |
+| CI（我直接读公开 API，非引用他棒） | `49100899926`(`50106fa`)、`49101455482`(`d150bbc`=tag `gitHead`)、`49106033619`(`308aba8`)、`49106318155`(`d54e8f2`) 全 `status=completed` + `conclusion=success`；release run 两条腿各 **15 步全 success**（含 `Generated tokens are in sync` / `Test` / `Build` / `Tree-shaking budget` / `Package check` / `Peer contract`） | 本轮 API 读数 |
+
+**缺口**：账本承诺的 `verify-inner-only` 闸门在 tip **不存在**——`ls scripts/` 只有 `check-package.mjs` / `check-tree-shaking.mjs` / `codemod.mjs` / `codemod.test.mjs` / `deprecations.mjs` / `gen-preset-tokens.mjs` / `props-census.mjs` / `token-census.mjs` / `verify-peer.mjs`，且 `grep -c inner-only package.json` = **0** ⇒ 判据 ① 的像素面在 CI 里**没有任何机检**，只有我这台仪器守过（全内-F2）。
+另注：本轮未复测 npm registry 侧的 tarball 字节（上一轮的 `cmp` 逐字节相等结论沿用但**不记为本轮证据**）。
+
+### R4.8 判据 ⑦——我自己的反向注入（6 条，全红，工作树零变更）
+
+沙箱 `$B/sandbox/`（`node_modules` 走 junction，未 `npm install`）。基线复跑与仓库同计数（`36 files / 437 tests`，`$B/readings/_inj_baseline2.txt`）⇒ 红因可归到注入本身。每条红都点名失败断言（ANSI 剥离后读）：
+
+| # | 注入 | 变红的断言（实测） | 失败计数 |
+| --- | --- | --- | --- |
+| I1 | `outline-offset: -2px` → `+2px` | `src/interactions.test.tsx > component interactions > keeps every focus band inside the element box` | 1 failed / 24 passed |
+| I2 | 错误态带色改回 `danger` | `src/contrast.test.ts > semantic ink contrast (P0-5 gate) > keeps the invalid-state focus band off its own danger border and off its own fill` + 上条 inner-box 闸门 | 2 failed / 36 passed |
+| I3 | 带色令牌身份改动 | `src/preset-tokens.test.ts > PRESET_TOKENS stays generated from tokens.css > re-parses tokens.css to the exact checked-in table (drift guard)` | 1 failed / 58 passed |
+| I4 | 删掉一个载体选择器 | 上条 focus 闸门 + `src/style-scope.test.ts > host selector isolation (P0-2) > counts every host-painting segment in both stylesheets against the audited baseline` | 2 failed / 23 passed |
+| I5 | textarea 退回 `outline` 简写 | `keeps divider lines, table focus and menu layering visible` + `keeps every focus band inside the element box` | 2 failed / 23 passed |
+| I6 | 隐藏原生控件改为可见 | `keeps every focus band inside the element box` | 1 failed / 29 passed |
+
+跑完 `git status --porcelain` = **0 行**，R4.0 表里 6 个文件 md5 逐位核回。
+**同时暴露闸门形状**：I2/I5 的红都来自 `contrast.test.ts` / `interactions.test.tsx` 的**值面**断言，而 I3 的红来自 drift 守卫 ⇒ 「focus 闸门只钉令牌名」这一判断成立（值塌缩只有 `preset-tokens` + `contrast` 两处能接住，见全内-F7）。
+
+### R4.9 判据 ⑧——账本精度与点名更正
+
+| # | 账本原述（位置） | 我本轮实测 | 处置 |
+| --- | --- | --- | --- |
+| **M1** | §15 的 `vitest` 36 / **433**（13:42 快照） | tip 上 **36 files / 437 tests**（`$B/gates2/vitest.txt`） | 历史节不回改（版本自足），但 tip 的「当前门集读数」应为 437；§15.5 同类自计数每次追加后须重扫 |
+| **M2** | §9.9 的 bundle 读数 **154,546 / 234,951** B | tip 实测 **154,813 / 235,302** B，预算 1,141 / 1,837 B 未动 | 属当时快照；引用者需知它已过期 |
+| **M3** | `README.md:82`「a control that is invalid paints the band in `--so-color-danger`」（该行是一条 **1,450 字符**的长段落，同时含 `color-mix` 品牌辉光、「`outline-offset: -2px` / nothing paints outside its own box」、`--so-color-focus-on-accent` 例外组、`--so-focus-ring` 弃用、「add one unlayered `outline` rule」五件事——我以精确子串探针逐条命中确认，见 `$B/recheck-readme.mjs` 输出） | `dist/styles.css:119-121` 两条 invalid 路径带色均为 `var(--so-color-focus-on-accent)`；danger 只剩 1px 边框（`:427`/`:532`） | **已发布载荷内的文档失真** ⇒ 全内-F1 |
+| **M4** | §15 记「`verify-inner-only` 为验收面闸门」 | tip 无 `scripts/verify-inner-only.mjs`、`package.json` 无该 script | 承诺未落地 ⇒ 全内-F2（判决按「不存在」计） |
+| **M5** | §15.5 的 pack 对账 +16,354 B 未归因（G-12） | 我在 tip 逐项解出 **735,275 = 565,241（`dist/` 155 文件）+ 170,034（4 个根文件：`CHANGELOG.md` 111,616 + `README.md` 52,040 + `package.json` 5,294 + `LICENSE` 1,084）**，与 `pack:check` 报出的解包总量逐字节吻合（读数 `$B/readings/packfinal.json`，命令 `npm pack --dry-run --json`）；而 owner 用来相减的旧状态（`CHANGELOG.md` 84,766 B、`README.md` 51,475 B、`styles.css` 73,123 B、`tokens.css` 9,040 B）在 `git log --since=60.days` 的任何修订里都不存在（近 40 个修订内无该宽度的 `CHANGELOG.md`） | 记账/追溯债，**非产物回归** ⇒ 全内-F8；G-12 定级为后续债 |
+| **M6** | 本节自己前文的三处引用（R4.4 表「`dist/styles.css:426`、`:531`」、R4.5 表「17 处全在 shadow / disabled 派生」、以及 `--so-color-focus` 的取值列举） | 复扫实测：danger 边框行 = **207/427/532**；17 处 `color-mix` 的赋值目标是 **8 类**（多出 `--so-focus-ring`、`--so-color-hover-overlay`、`--so-color-primary-light`）；带色令牌是 5 主题 × 2 个纯 hex 定义 | 本轮内自纠，已在原处改写并点名（`$B/recheck-readme.mjs`）；不影响任何判决，只影响可复核性 |
+| — | §15.7 推送重试 / §15.5 计数 1,359 / +70 | 与本轮无关，`d54e8f2` 已自行更正 | 无需再动 |
+
+### R4.10 判据 ⑨——G-1…G-12 分级（发布阻断 vs 后续债）
+
+| G | 内容（账本原条） | 本轮实测后定级 |
+| --- | --- | --- |
+| G-1 | `ironcore:dark` 强调带填充侧 1.76/2.12 <3，表⑥ 上限 2.87 | **后续债**（我复核：算术不可达属实，min=2.15；WCAG 2.4.11 暴露但环可见、且判据 ① 无外部环） |
+| G-2 | `nexus:light` 2.36（上限 2.85）、`daylight` 2.89=上限 | **后续债**（复核：达成值 2.69 / 2.89，上限同量级；`nexus:light` 可行域为空） |
+| G-3 | `.so-switch` 胶囊左缘剖面取不到带色（只有三条边被像素证明） | **后续债**（本轮 `p2re` 剖面里 `switch-off` 双侧最差 1.18–1.27 仍为塌缩落点，第四条边仍靠声明推断） |
+| G-4 | invalid 带色 == 控件 1px 边色（`border=1.00`） | **已关闭**（改为 `--so-color-focus-on-accent`；本轮带/框比 2.10–2.53 ⇒ 收口但未达 3:1，转 G-1/G-2 同族债） |
+| G-5 | `.so-control__clear` 等带色 == 自身 focus 边色（1.02–1.33），但静止态边框是灰 ⇒ 与 G-4 不同级 | **后续债**（本轮 `inj-offset2`/剖面复核未变，量级一致） |
+| G-6 | 库自有 `<span role=button>` 触发器无类名 ⇒ 吃 UA 盒外环 | **已关闭**（`dist/styles.css:107` 的 `.so-dropdown__trigger:focus-visible` 在载体组内，本轮 `now` 腿 `dd-trigger` 四元组 `2px/solid/-2px`、盒外 0 px）；宿主自写无类名节点仍需 README 逃生口 ⇒ 全内-F6 |
+| G-7 | `@media (forced-colors: active)` 在 `src/**` 0 命中、未实测 | **后续债**（本轮仍未测；白高对比下 `outline-color` 被系统色替换，风险在宿主侧） |
+| G-8 | 浮层类落点用复刻 markup（`ov-*`），未证与真实挂载等价 | **后续债**（本轮判据 ⑥ 的 `pack:check` / `bundle:check` 不涉及；复刻等价性仍未单独证明） |
+| G-9 | `daylight:dark` 是 light-only 皮肤的映射 ⇒ 六腿实际 5 组独立读数 | **降级为文档口径**（我复核：`tokens.css` 里 `data-theme-mode="dark"` 对 daylight **0 段**，`README.md:36/43` 已声明 light-only ⇒ 「六模式」在令牌层是 5 个有效值，像素层仍各测一遍，无害；故不作缺陷） |
+| G-10 | `createTheme({colors:{primary}})` 会连带改 `--so-color-focus` 但**不写** `--so-color-focus-on-accent` | **后续债（API 债）**，本轮 B/G 腿给出直接机理证据：行内 `--so-color-focus:#ff00aa` 后强调组 `color` 仍 `rgb(255,255,255)`，`src/theme-config.ts:156` 即断点 |
+| G-11 | 实施棒未提交/未 push/未 publish | **已消解**（发布链已完成，`latest=0.3.0`、tag 在远程；仅 GitHub Release 仍待用户点击） |
+| G-12 | pack 增量 +16,354 B 无法逐项复算 | **后续债**（更正 M5：当前总量已 100% 归因闭合，缺的只是「与一个 git 里从未存在过的状态的差」） |
+
+⇒ **发布阻断：0 条**。
+
+### R4.11 新缺陷（编号 全内-F\*）
+
+| 编号 | 缺陷 | 证据 | 影响面 |
+| --- | --- | --- | --- |
+| **全内-F1** | `README.md:82` 断言 invalid 带色为 `--so-color-danger`，产物里实为 `--so-color-focus-on-accent` | `dist/styles.css:119-121`；`$B/readings/_p3.txt`（danger 命中 0/5，样张 `$B/shots/p3__now__*`） | **使用者会照文档去覆盖一个用不到的令牌**；且该句已随 0.3.0 发布（与 CHANGELOG 内 `:822-824`/`:930-931` 的现在时句同类） |
+| **全内-F2** | 承诺的 `verify-inner-only` 像素闸门不存在 | `ls scripts/`（9 个脚本无该项）、`grep -c inner-only package.json` = 0 | 判据 ①（用户主判据）在 CI 无机检，回归只能靠人工像素复验 |
+| **全内-F3** | README:82 的逃生口配方「add **one** unlayered `outline` rule」数量上不足 | `$B/readings/_p5.txt` C 腿：字面配方只改写 22 个 `.so-button*` 落点，其余 **45** 个载体（`so-control__clear`、`so-select__trigger`、`so-date-picker__day`、`so-segmented__option`、`so-alert__close` 等）仍需各自补规则 | 宿主按文档写一条规则会以为已全量接管 |
+| **全内-F4** | 「未分层（`!important`）」之外的层组合未写进文档 | `$B/readings/_p5h.txt` H 腿：**分层 `!important` 压过未分层 `!important`**（16 落点变 `4px solid rgb(7,7,7)`） | 宿主与库同层名/用分层 `!important` 的边角下，README 的「beat every `@layer`」会被误读 |
+| **全内-F5** | `dist/` 不入版本控制 ⇒ 仅凭 tag `v0.3.0` 无法复现发布载荷 | `.gitignore:2`；`git ls-files dist` 命中 0 | 事故复盘/取证需重跑 `npm run build`；构建不确定时无法比对 |
+| **全内-F6** | 载体靠类名匹配，宿主自定义无类名可聚焦节点仍吃 UA 盒外环 | `$B/readings/_p5.txt` `A-none` 腿首落点 `button@noclass 1px/auto/0px rgb(238,238,238)`（playground chrome）；G-6 同类 | 与用户裁决 ① 的「所有情况」字面有张力；库侧只能靠文档给逃生口 |
+| **全内-F7** | focus 闸门只钉令牌名，值面塌缩仅由 2 处断言接住 | 注入 I2（`contrast.test.ts`）与 I3（`preset-tokens.test.ts` drift 守卫）为唯一红源 | 若有人同时改 `contrast.test.ts` 阈值，值面证据可被静默抹掉 |
+| **全内-F8** | G-12 的差值参照了一个 git 里从未存在的状态 | 更正 M5 的逐项解算 | 追溯噪声；不影响产物 |
+
+### R4.12 判决
+
+**有条件可发布**（三选一里的第二项）。**已发布的 `0.3.0` 载荷无需撤回**：用户主判据 ① 在库内全部载体上以「声明 + 计算 + 像素」三层成立（严格档盒外带色 0/67，且阳性对照能测到红）；6 个闸门全绿；产物与源同指纹；CI 两条腿 ×15 步全 success；G-1…G-12 无一条构成发布阻断。
+
+**条件（0.4.0 收口前必须满足，逐条可验）**：
+- **C1** 修 `README.md:82` 两处失真（invalid 带色句、逃生口「one rule」措辞），并按 M3 写明「错误态由 danger 边框 + `aria-invalid` + 文案承载，带色为 `--so-color-focus-on-accent`」；同时清掉 CHANGELOG 里被发布证伪的现在时句（`$B` 侧已有本轮样张支撑）。
+- **C2** 落地 `scripts/verify-inner-only.mjs` 并接线到 CI（或正式删除该承诺），判据 ① 的像素面必须有可跑的红证；接线的验收 = 注入 I1 让 CI 变红。
+- **C3** 强调态双侧对比：把 3 个 <3:1 的有效模式（`ironcore-dark` 2.15 / `nexus-light` 2.69 / `daylight` 2.89）与 `switch-off` / `cbx-*` 一族塌缩点（1.10–1.27）收口。本轮已证明「单色带」在这些位置**算术不可能**（可行域为空），所以 C3 只能靠**双停环 / 外描边 / 换填充**解决，而不是继续调色——请据此重新立项，别再用「换个带色」结案。
+- **C4** 真机旧引擎（Chrome/Edge 99 · Safari 15.4 · Firefox 97）至少各跑一次焦点可见性；本轮只给产物依赖面证明。
+- **C5** 决定 `dist/` 是否入库或改由 CI 产物留存（全内-F5），并为宿主无类名可聚焦节点写清逃生口径（全内-F6）。
+
+### R4.13 取证异常披露（本轮，不作通过依据）
+
+1. **静态宿主曾静默死亡，首轮读数作废重跑**：`$B/serve.mjs` 一度被写成行双份（`SyntaxError: Identifier 'createServer' has already been declared`），子进程以 `stdio:'ignore'` 启动 ⇒ 主脚本无感知；Chrome 落自己的 `neterror` 页，那页也有 3 个可 Tab 的 `blue-button`/`text-button`，外形合法。诊断见 `$B/diag2.mjs`（`links=''`、`bodyBg=rgb(255,255,255)`、`BODY.neterror`）。修复：重写 `serve.mjs` + 新增 `waitServe()`（连不上 5311 即抛 `SERVE-DEAD`）+ `PAGE-NOT-LOADED`/`PAGE-NOT-READY` 页面身份闸。**首轮 `p2b`/`p5` 读数全部作废，本节引用的一律是重跑后的。**
+2. **剖面的 `o=0` 空洞（两版同源缺陷）**：`p2b`/`p2c` 的 `PROF` 刻意跳过 `o=0`（怕骑缝），于是带段结束在 `-1` 时「外侧邻」回退成带自身（`rout` 恒 1.00）、带段起始在 `+1` 时「内侧邻」同样回退（`rin` 恒 1.00）⇒ 直接读 `_p2b.txt`/`_p2c.txt` 的「双侧最差=1」是采样缺陷而非测量结果。未重跑浏览器，改由 `$B/p2re.mjs`（对 `_p2b.json`）与 `$B/p2cre.mjs`（对 `_p2c.json`）离线重算：邻域定义为「段起点之下最近的已采样 o」与「段终点之上最近的已采样 o」，跨过 `o=0` 空洞；**本节判据 ② 的像素数值一律取自 `_p2re.txt` / `_p2cre.txt`**。重算后与令牌层算术逐项吻合（差 ≤0.06），互为对照。
+3. **`p2b`/`p2c` 的残影与覆盖洞**：`p2b` 的 focus/blur 只沉降 110/130 ms，短于库自身 `0.18s` 过渡 ⇒ 其「盒外 own>0」残值（`now/pg btn-primary` own=38、`cbx-indet` own=25）不作判据，本轮依据换成 700 ms 沉降的 `p1h` 与 `p2c`（`$B/p2c.mjs` = `p2b` 的两 light 模式补口，沉降改 700 ms，只跑 `now` 腿）。`p2c` 的 `ironcore-light/btn-primary` 仍有 own=38 / any=48（其余 27/28 落点 = 0），量级与 `p1h` 的骑缝档签名一致（1 device px），按 R4.2 第 3 条的口径归入「外接矩形角点半像素」，不计为外部环。另 `radio-unselected` 在 `p2c` 两模式都「未到达」（Tab 40 跳内未出现）⇒ 该落点仍未取得像素读数。
+4. **并行 Chrome 争用**：`p5` 的 H 腿与并行的 `p3` 抢同一 Chrome 实例（9444），H 腿 `PAGE-NOT-READY` 且 url 指向 p3 页面 ⇒ 该腿作废，**单独重跑**（`$B/p5h.mjs`）后才有 R4.6 表里的 H 行。教训：同一 Chrome 端口的腿不得并发。
+5. **`HITJS` 兄弟回退抢命中** ⇒ `dd-classless` 全腿未到达、`aria-invalid` 读在承载 `div`（属性在内层 `<input>`）上为 `null`：这两轴本轮**未验证**，不是通过。
+6. **旧引擎真机 / registry tarball 字节 / A′ 原始外推的 0.1.0 基线像素**：本轮未复测，均记未验证（C4 与 R4.3 的对应句已点名）。
+
+### R4.14 证据索引与复现
+
+| 类别 | 路径 |
+| --- | --- |
+| 判据 ①（像素/阳性） | `$B/p1f.mjs`、`$B/p1h.mjs`（离线重算）、`$B/p1g.mjs`、`$B/p1j.mjs`；读数 `$B/readings/_p1f.txt`、`_p1h.txt`（72 行逐落点）、`_p1j.txt`；样张 `$B/shots/p1f__*` |
+| 判据 ②（算术/像素/三腿） | `$B/p2arith3.mjs` → `$B/readings/_p2arith3.txt`；`$B/p2b.mjs` → `_p2b.{json,txt}`；`$B/p2re.mjs` → `_p2re.{json,txt}`；补测 `$B/p2c.mjs` → `_p2c.{json,txt}` + 样张 `$B/shots/p2c__*__{focus,blur}.png`；作废的两版：`$B/p2arith.mjs`（`Unexpected end of input`）、`$B/p2arith2.mjs`（块解析塌陷，读出的 `primary` 错位） |
+| 判据 ③⑤ | `$B/p3.mjs` → `_p3.{json,txt}` + `$B/shots/p3__*`（204 张成对）；注入 CSS 副本 `$B/lib-inj/<腿>/{styles.css,tokens.css}`；`$B/p5.mjs` → `_p5.{json,txt}`；`$B/p5h.mjs` → `_p5h.{json,txt}` |
+| 判据 ⑥ | `$B/gates2/{vitest,bundle,packclean,peer,typecheck}.txt` |
+| 判据 ⑦ | `$B/sandbox/`、`$B/inj.sh`、`$B/readings/_inj_{baseline,baseline2,I1..I6}.txt` |
+| 复核 / 自纠（M6 与账本精度） | `$B/recheck-p1h.mjs`（离线复算 `_p1h.txt`：严格档 own>0 = 0/67、`严格any>0` = 1 落点、`骑缝own>0` = 13 值域 25–190、`ctl-flip` 严格 own 5/5 >0）→ `$B/readings/_p1h-recheck.txt`；`$B/recheck-readme.mjs`（README 精确子串探针 + `dist/tokens.css` 的 17 处 `color-mix` 赋值目标普查 + `dist/styles.css` 的 27 条 `outline*` 声明引用面）→ `$B/readings/_readme-recheck.txt`；`$B/checklinks.mjs`（本节引用的 42 条证据路径存在性） |
+| 宿主 / 工具链 | `$B/serve.mjs`（重写版）、`$B/lib.mjs`（`THRESH=12` / `PAD_CSS=8` / `DPR=2` / `READER` / `splitDiff` / `waitServe`）、`$B/cdp2.mjs`（自写 CDP，Chrome 9444 + profile `$B/chrome-profile`） |
+
+```bash
+# 判据 ①（阳性对照 + 严格档落点）
+node /d/tmp/accept-b/p1f.mjs && node /d/tmp/accept-b/p1h.mjs
+# 判据 ②（算术可行域 / 像素剖面 / 离线重算 / 补测两个 light 模式）
+node /d/tmp/accept-b/p2arith3.mjs && node /d/tmp/accept-b/p2b.mjs && node /d/tmp/accept-b/p2re.mjs && node /d/tmp/accept-b/p2c.mjs
+# 判据 ③⑤（同一 Chrome 端口，务必串行）
+node /d/tmp/accept-b/p3.mjs && node /d/tmp/accept-b/p5.mjs && node /d/tmp/accept-b/p5h.mjs
+# 判据 ⑥（闸门全跑，vitest 输出需剥 ANSI）
+bash /d/tmp/accept-b/gates2.sh   # 逐条等价：npm run typecheck / npm test / npm run bundle:check / npm run pack:check -- --skip-registry / npm run verify:peer
+# 判据 ⑦（沙箱注入，跑完自动 md5 核回工作树）
+bash /d/tmp/accept-b/inj.sh
+# 复核 / 自纠（M6）：离线复算 + 引用面普查 + 证据路径存在性（均不碰浏览器、不碰工作树）
+node /d/tmp/accept-b/recheck-p1h.mjs > /d/tmp/accept-b/readings/_p1h-recheck.txt
+node /d/tmp/accept-b/recheck-readme.mjs > /d/tmp/accept-b/readings/_readme-recheck.txt
+node /d/tmp/accept-b/checklinks.mjs
+```
+
+**本节行区间自证（本轮最后一次写入后重算，不在正文任何其他地方重复声明计数）**：本节起于第 794 行，报告共 **1,058** 行 ⇒ 本节 = **794–1,058**；`git diff --numstat -- docs/test-report-0.3.0.md` = **265 增 / 0 删**（历史章节零改动，append-only 成立），`git status --porcelain` 仅此一个文件为 ` M`。
