@@ -1,6 +1,6 @@
 # soforge-design
 
-Three-theme React UI primitives — design tokens, theming and 43 a11y-aware components for desktop, web and mobile products.
+Three-theme React UI primitives — design tokens, theming and 45 a11y-aware components for desktop, web and mobile products.
 
 ```bash
 npm install soforge-design
@@ -129,8 +129,8 @@ The library persists only the selected name and mode (when uncontrolled); the pa
 **Navigation** — `SoTabs` `SoSteps` `SoMenu` `SoBreadcrumb` `SoPagination` `SoMobileNav` `SoSegmented`
 **Overlay** — `SoModal` `SoDrawer` `SoDropdown` `SoPopconfirm` `SoTooltip` `MessageProvider` `SoMessageHost` `message` `useMessage`
 **Data display** — `SoTable` `SoDescriptions` `SoTimeline` `SoCollapse` `SoCard` `SoAvatar` `SoBadge` `SoTag` `SoProgress` `SoEmpty` `SoResult`
-**Layout / feedback** — `SoSpace` `SoDivider` `SoSpin` `SoSkeleton` `SoAlert` `SoButton`
-**AI session** — `SoChatComposer` `SoModelPicker` `SoSessionStatus`
+**Layout / feedback** — `SoSpace` `SoDivider` `SoSpin` `SoSkeleton` `SoAlert` `SoButton` `SoWorktable`
+**AI session** — `SoChatComposer` `SoAttachmentCard` `SoModelPicker` `SoSessionStatus`
 
 Controls follow the standard controlled / uncontrolled pattern: pass `value` to own the state, or `defaultValue` to let the component manage it.
 
@@ -138,7 +138,7 @@ Tone-bearing components read from one axis, `SoSemanticTone` (`default` `primary
 
 ### AI session surface
 
-`SoChatComposer` is the conversation card, `SoModelPicker` the model trigger and its menu, and `SoSessionStatus` the one-line workspace bar:
+`SoChatComposer` is the conversation card, `SoAttachmentCard` the attachment thumbnail it draws, `SoModelPicker` the model trigger and its menu, and `SoSessionStatus` the one-line workspace bar:
 
 ```tsx
 import { useState } from 'react';
@@ -147,16 +147,44 @@ import {
   SoModelPicker,
   SoSessionStatus
 } from 'soforge-design';
-import type { SoChatComposerAttachment } from 'soforge-design';
+import type { SoChatComposerAccessOption, SoChatComposerAttachment } from 'soforge-design';
+
+const tiers: SoChatComposerAccessOption[] = [
+  { key: 'ask', label: '每次询问', description: '每一步都等你点头' },
+  { key: 'auto', label: '自动审批', description: '常规动作直接做' },
+  { key: 'full', label: '完全访问', description: '不再确认，含删除', danger: true, divider: true }
+];
 
 function PromptBar() {
   const [model, setModel] = useState('deepseek');
   const [attachments, setAttachments] = useState<SoChatComposerAttachment[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   return (
     <>
       <SoChatComposer
         voice
+        recording={recording}
+        onRecordingChange={setRecording}
+        busy={busy}
+        onStop={() => setBusy(false)}
+        accessOptions={tiers}
+        defaultAccessMode="ask"
+        accept="image/*"
+        onAddFiles={(files, origin) =>
+          setAttachments((all) =>
+            all.concat(
+              files.map((file, index) => ({
+                key: `${file.name}-${origin}-${index}`,
+                name: file.name,
+                size: file.size,
+                src: URL.createObjectURL(file),
+                status: 'uploading'
+              }))
+            )
+          )
+        }
         leading={<button type="button">+</button>}
         trailing={
           <SoModelPicker
@@ -174,7 +202,10 @@ function PromptBar() {
         onRemoveAttachment={(key) =>
           setAttachments((all) => all.filter((item) => item.key !== key))
         }
-        onSubmit={(text) => console.log('send', text, attachments)}
+        onSubmit={(text) => {
+          setBusy(true);
+          console.log('send', text, attachments);
+        }}
       />
       <SoSessionStatus
         environment="本地"
@@ -187,10 +218,43 @@ function PromptBar() {
 }
 ```
 
-- **`SoChatComposer`** — the toolbar above the dashed divider is split into two slots: `leading` fills the left group and `trailing` fills the right group immediately before the built-in action. The built-in action exists when `onSubmit` or `voice` is set; `showAction={false}` hands the whole right side to the caller. With `voice`, an empty composer shows the hold-to-talk primary button (pointer hold, or Space / Enter while focused) and it morphs into the send button as soon as text or an attachment exists. `submitOnEnter` (default `true`) submits on Enter, ignores Shift / Ctrl / Meta / Alt combinations and IME composition. `value` / `defaultValue` / `onValueChange` (alias `onChange`) control the text; a controlled value is left for the parent to update after submit, an uncontrolled one clears. The textarea auto-resizes through `autoResize` (default `true`), takes `rows`, `maxLength`, `id` and `name`, and `ref` forwards the `<textarea>` element. `attachments` render 44px previews (falling back to the name's first letter), and `onRemoveAttachment` adds a remove button that returns focus to the textarea. `disabled` turns off the textarea, action and remove buttons; `readOnly` keeps the text visible and disables the action only.
+- **`SoChatComposer`** — the toolbar above the dashed divider is split into two slots: `leading` fills the left group and `trailing` fills the right group immediately before the built-in action. In the left group the attach entry is appended after `leading` and the built-in access selector after that; in the right group the voice mic is appended after `trailing`, and the action is last. The action exists when `onSubmit`, `voice` or `busy` is set (`showAction={false}` hides it, not the mic).
+
+  It has **three states, in priority order**: `busy` shows the stop glyph (clickable only with `onStop`, otherwise rendered disabled; named `chatStopGeneration` — stopping a generation is a different act from stopping a recording, which is what `chatStop` names) and never submits; otherwise a live recording shows the audio-wave glyph, which ends the recording on click; otherwise the up arrow submits and is enabled exactly when there is content and nothing blocks it. `submitOnEnter` (default `true`) submits on Enter, ignores Shift / Ctrl / Meta / Alt combinations and IME composition. `value` / `defaultValue` / `onValueChange` (alias `onChange`) control the text; a controlled value is left for the parent to update after submit, an uncontrolled one clears. The textarea auto-resizes through `autoResize` (default `true`), takes `rows`, `maxLength`, `id` and `name`, and `ref` forwards the `<textarea>` element.
+
+  With `voice`, `voiceMode="toggle"` (the default from this release) puts recording on an independent mic button carrying `aria-pressed`, leaving the action to its three states; `voiceMode="hold"` is the 0.3.1 shape, where the action itself is the hold-to-talk button (pointer hold, or Space / Enter while focused) that morphs into send as soon as the box has content. `recording` / `defaultRecording` / `onRecordingChange` make it controllable, and recording is force-released whenever `voice` is off, or the composer is `disabled` / `readOnly` / `busy`, or the box has content. `onVoiceStart` / `onVoiceEnd` fire on every transition in both modes.
+
+  `attachments` render as a horizontal `role="list"` of `SoAttachmentCard` (64×64 square crop by default, `attachmentSize` to change it, extension fallback, upload state, remove button); `renderAttachment` takes over the row entirely — and with it the size, since `attachmentSize` never reaches that path. `onPreviewAttachment(attachment)` turns the built-in card's media into a button that reports the attachment (the zoom overlay stays the consumer's; `renderAttachment` bypasses it). `onAddFiles(files, origin)` is the switch for file intake: it adds the paperclip button and paste handling, with `origin` distinguishing `"picker"` from `"paste"`, `accept` / `multiple` (default `true`) on the hidden input, and `attach` replacing the icon (`false` removes the entry). The library never calls `URL.createObjectURL` — pass `src`. `accessOptions` renders the built-in tier selector on `SoDropdown`: the trigger mirrors the selected tier's icon and label and carries `data-access-mode`, `accessMode` / `defaultAccessMode` / `onAccessModeChange(key, option)` pick it, `accessPlaceholder` covers the unselected case, `danger: true` uses the existing danger red — and the tier keeps that red in the checked state, where the selected-row ink would otherwise repaint it primary, and the library bakes in no tiers. `disabled` turns off the textarea, action, mic, attach entry, access selector and attachment remove buttons; `readOnly` keeps the text visible and disables the textarea, action, mic, attach entry and access selector.
+
+- **`SoAttachmentCard`** — the thumbnail the composer row uses, also usable on its own. The box defaults to **64×64**; `mediaSize` takes one number for an equal-sided box or a `[width, height]` pair, and a malformed value (non-finite, `<= 0`, an array that is not a pair) is treated as not-given rather than clamped. The size reaches the stylesheet as `--so-attachment-card-w` / `--so-attachment-card-h` on the root — the same custom-property convention as the worktable's `--so-worktable-aside-width` — and those two are written **only** when `mediaSize` is usable, so an overriding consumer class or `partStyle` still wins. `name` is the required title and image `alt`; `src` draws the `object-fit: cover` crop and `kind="file"` (or no `src`) falls back to a paperclip block with the last extension (`≤4` chars) and a formatted `bytes`. `status="uploading"` adds `aria-busy`, a spinner and a dimmed media area; `status="error"` swaps in the danger outline and an alert glyph. A broken image degrades to the fallback instead of a torn icon. `onRemove` adds the top-right remove button, named by `removeAttachment` (`{name}`) — hidden on pointer-fine input until the card is hovered or keyboard-focused, and *unhittable* while hidden, so it never eats the click that meant to preview; under `(pointer: coarse)` or below 640px it stays visible inside the shared 44×44 band, which reaches along the row rather than over the thumbnail; `onPreview` turns the media into a real button but opens nothing — the library ships no zoom overlay. `children` replace the media area — they win over the `src` crop, not just over the fallback — while the name, status and remove control stay the card's. Accepts `rootRef`, spreads the rest onto the root.
 - **`SoModelPicker`** — wraps `SoDropdown`. Options carry `icon`, `badge`, right-aligned `meta` and `disabled`; the trigger shows the selected option's icon, label and an optional `detail` suffix (falling back to `placeholder`, then the localized select label). `value` / `defaultValue` with `onSelect(option)` and its alias `onValueChange(option)` pick a model; `onManage` adds a divider and a footer row named by `manageLabel`; `open` / `defaultOpen` / `onOpenChange`, `placement` (default `top-end`, opening upward) and `container` pass through to the dropdown. Selected check, keyboard navigation, Escape, outside-click close and trigger focus return all come from `SoDropdown`.
 - **`SoSessionStatus`** — one horizontal `role="group"` bar: `environment`, `workspace` and `branch` in order, each with an optional custom icon (`environmentIcon`, `workspaceIcon`, `branchIcon`); environment and branch fall back to the `monitor` and `gitBranch` icon slots. `percent` appends a `SoProgress` with a formatted value (`progressLabel` sets its accessible name). `role` and `aria-label` can be overridden on the root.
-- Copy and accessible names come from the locale set: `chatInputLabel`, `chatPlaceholder`, `chatAttachments`, `chatSend`, `chatVoice`, `removeAttachment` (`{name}`), `modelSelect`, `modelManage`, `sessionStatus` and `sessionUsage`.
+- Copy and accessible names come from the locale set: `chatInputLabel`, `chatPlaceholder`, `chatAttachments`, `chatSend`, `chatVoice`, `chatMic`, `chatStop`, `chatStopGeneration`, `chatAttach`, `chatAccess`, `attachmentUploading`, `attachmentFailed`, `removeAttachment` (`{name}`), `modelSelect`, `modelManage`, `sessionStatus` and `sessionUsage`.
+
+### Workspace layout and the sash
+
+`SoWorktable` is the three-region workspace shell — a `header` bar, an `aside` rail and a `main` pane — laid out with CSS Grid (`grid-template-areas`). Turn `resizable` on and the aside's right edge grows a VS Code-style sash:
+
+```tsx
+import { SoWorktable } from 'soforge-design';
+
+<SoWorktable
+  resizable
+  defaultAsideWidth={220}
+  minAsideWidth={180}
+  maxAsideWidth={420}
+  onAsideWidthChange={(width) => console.log(width)}
+  header={<b>Asset library</b>}
+  aside={<nav>{/* … */}</nav>}
+  main={<SoTable columns={columns} data={rows} rowKey="id" />}
+  style={{ height: 420 }}
+/>;
+```
+
+- **Slots** — `header` / `aside` / `main` each render their own region node, and they are the only content entry points: `children` is omitted from the props, because a bare child has no unambiguous region in a component that owns a layout. An absent slot renders no node and adds a `--no-header` / `--no-aside` modifier so the template degrades instead of leaving an empty area; below 480px the grid stacks into one column and the sash hides. The rail is a vertical scroll box only: it clips on the x axis, so content wider than the column never raises a bottom scrollbar. The `main` region node is a `<div>`, not a `<main>` — this shell is meant to sit *inside* a page's main landmark, and a component that emits a second nested `<main>` is invalid markup that no lint step here catches. If you want the landmark, wrap your slot content in it yourself.
+- **Width** — the aside width is a single custom property on the root, `--so-worktable-aside-width`, which is the same value the grid reads and the sash writes. `asideWidth` / `defaultAsideWidth` / `onAsideWidthChange` follow the library's controlled / uncontrolled pattern, so a controlled width only moves when the caller accepts it — and a caller-supplied `asideWidth` is never clamped, because controlled means literal. `defaultAsideWidth` *is* clamped, since that number is the component's own choice of starting value. `minAsideWidth` (default `180`) and `maxAsideWidth` (default `480`) bound it, and the upper bound is additionally capped by whatever room the root has left after keeping 200px for `main`: the grid `gap` comes off that room too, because the floor is what `main` actually measures, not what its column was assigned. That room is read through `ResizeObserver` (on the root and on the `main` pane, because the writers of `--so-space-gap` sit above the component — an ancestor `.so-space--small` / `.so-space--large` tier, a numeric `size` on an ancestor `SoSpace`, or the host's own stylesheet — and they move `main`'s width without moving the root's; all six presets write 8px, so a theme swap is not one of the writers), and where the host has no `ResizeObserver` the bound is simply `maxAsideWidth`. A container that shrinks takes the width back without waiting for the next interaction: the fresh ceiling re-clamps an uncontrolled width inside the same observation. Bounds move it the same way — a tightened `maxAsideWidth` or a raised `minAsideWidth` re-clamps on that commit, which the observer cannot carry because a bound change moves no layout and delivers no entry. Either writer leaves `aria-valuenow` back inside `aria-valuemin` / `aria-valuemax` once the component has settled, and `main` keeps its 200px floor — except where an explicit `minAsideWidth` asks for more room than the container can give, in which case the caller's bound wins and the floor does not hold. Whether the browser paints the out-of-range value for one frame first is not something this library claims either way. A *controlled* `asideWidth` is exempt from both paths — never clamped, never reclaimed, and neither reclaim fires `onAsideWidthChange`, because the value belongs to the caller.
+- **`resizable`** (default `false`) — renders the sash as a `role="separator"` (`aria-orientation="vertical"`, `aria-valuemin` / `aria-valuemax` / `aria-valuenow`, `tabIndex={0}`) that is a sibling of the rail and absolutely positioned against the aside's grid area, rather than a grid column or a child of the rail. Switching it on therefore changes no grid definition, switching it off leaves no separator in the DOM, and the rail never gains a scrollbar from the sash overhanging its edge. Pointer drags are captured and throttled to one committed width per animation frame, with the final value flushed on release; double-click resets to `defaultAsideWidth`. Pressing the sash focuses it, so `←` / `→` (8px), `Shift` (32px) and `Home` / `End` (the bounds) are reachable straight after a mouse drag. Its accessible name comes from `worktableResize`. The hit band is 8px centred on the boundary column and widens to `--so-touch-target` (44px) under `(pointer: coarse)` or below 640px, symmetrically, so the visible 1px line stays on the boundary either way.
+- **Parts** — `root` `header` `aside` `main` `resizer`, through `classNames` / `styles` like every other component. `root` is the `<section>` that `className` / `style` also land on: library classes first, then `className`, then `classNames.root`, and the width property is written after `styles.root` so a drag cannot be overridden by accident.
 
 ### Value callbacks
 
@@ -224,7 +288,7 @@ Pass one or the other — and pass one. `data` / `dataSource` and `key` / `dataI
 
 ### Styling parts (`classNames` / `styles`)
 
-Five high-frequency components take a per-part override pair, so a targeted change does not need
+Six high-frequency components take a per-part override pair, so a targeted change does not need
 `!important` or a fork:
 
 ```tsx
@@ -241,6 +305,7 @@ Five high-frequency components take a per-part override pair, so a targeted chan
 | `SoSelect` | `root` `control` `trigger` `value` `caret` `clear` `error` `menu` `search` `searchInput` `option` `optionBody` `optionLabel` `optionDescription` `optionCheck` `empty` |
 | `SoTable` | `root` `scroll` `table` `header` `headerCell` `body` `row` `cell` `expandedRow` `expandedCell` `expand` `sort` `empty` `loading` |
 | `SoModal` | `overlay` `root` `header` `title` `description` `body` `footer` `close` |
+| `SoWorktable` | `root` `header` `aside` `main` `resizer` |
 
 Part keys are the BEM element names already in the markup — `optionBody` renders as
 `so-option__body`, `scroll` as `so-table__scroll`. `root` is the node `className` and `style` land
@@ -327,7 +392,7 @@ same table. The alias lives here and nowhere else in the API — no `placement` 
 
 ### Icons
 
-Every glyph the library draws comes from one registry of **27 named slots**. The default
+Every glyph the library draws comes from one registry of **30 named slots**. The default
 implementation is lucide (`lucide-react` stays a dependency — replacing icons is opt-in and never
 removes it), and a slot can be swapped without touching the component that renders it.
 
@@ -353,12 +418,15 @@ does the same without context (for rendering outside React), and `SO_ICON_NAMES`
 
 | Slot | Default | Rendered by |
 | --- | --- | --- |
-| `close` | `X` | modal, drawer, alert, tag, input clear, select clear, composer attachment remove, message dismiss |
+| `close` | `X` | modal, drawer, alert, tag, input clear, select clear, attachment card remove, message dismiss |
 | `check` | `Check` | select / dropdown selected row, model picker selected row, completed step |
 | `chevronDown` | `ChevronDown` | select / date-picker trigger arrow, model picker trigger arrow |
 | `chevronLeft` / `chevronRight` | `ChevronLeft` / `ChevronRight` | pagination, date-picker month nav, breadcrumb separator, collapse toggle, submenu arrow, expandable table row |
 | `arrowUp` / `arrowDown` / `chevronsUpDown` | `ArrowUp` / `ArrowDown` / `ChevronsUpDown` | table sort indicator (asc / desc / unsorted); `arrowUp` is also the composer send action |
-| `audioLines` | `AudioLines` | composer hold-to-talk primary action |
+| `audioLines` | `AudioLines` | composer action while a recording is live (hold-to-talk in `voiceMode="hold"`, stop-recording in the toggle form) |
+| `mic` | `Mic` | composer microphone toggle (`voiceMode="toggle"`, the default) |
+| `paperclip` | `Paperclip` | composer attach entry, attachment card file fallback |
+| `stop` | `Square` | composer busy action (stop generating) |
 | `calendar` | `CalendarDays` | date-picker trigger |
 | `search` | `Search` | select search field, `SoEmpty preset="search"` |
 | `filter` | `FilterX` | `SoEmpty preset="filter"` |
@@ -428,7 +496,7 @@ Parameterise the hook with the control's own value type (`SoSelectValue`, `SoSeg
 
 The adapter wraps our value into the `{ target: { name, value } }` shape the library reads, turns the blur into the `type: 'blur'` event its touched logic looks for, and routes the library's `ref` to the control's `rootRef` — so nothing is silently dropped. `SoFieldSource` is a structural minimum (name / onChange / onBlur / optional value and ref), which is why the package does not depend on any form library. Wiring a `Controller` by hand is equally supported: pass `value`, `onValueChange` / `onCheckedChange`, `onBlur` and `rootRef={field.ref}`.
 
-**`rootRef` is the node the library registers.** All 43 components take `rootRef`, and it always receives the component's outermost element in the document flow. Nine of them are also `forwardRef`, and that `ref` keeps its original target — the focusable element (`SoInput` → the `<input>`, `SoChatComposer` → the `<textarea>`, `SoSelect` / `SoDatePicker` → the trigger button; `SoButton` / `SoSwitch` are the case where root and control are the same node). For a `FormData` submit the wrapper is what matters, because that is where the hidden input sits. For focus management, pass `ref` instead of `rootRef` on the nine components that put a **focusable native field** behind it — `SoChatComposer` (`<textarea>`), `SoInput` (`<input>`), `SoTextarea` (`<textarea>`), `SoCheckbox` and `SoCheckboxGroup` (`input[type=checkbox]`), `SoRadio` and `SoRadioGroup` (`input[type=radio]`), `SoPagination` (the `showSizeChanger` `<select>`), and `SoSelect` (the `<input>` inside its searchable panel — without `searchable` its focusable element is the trigger button). The other 34 render no focusable field, and three of them are worth naming because the old list got them wrong: `SoSwitch` and `SoButton` are `<button>`s with no native input behind them, and `SoDatePicker` renders only the hidden registration `input[type=hidden]` — on those three `ref` (where it exists) targets a button, not a field. `src/root-ref.test.tsx` recomputes both lists from isolated renders (`FIELD-CENSUS`), because a component whose field arrives with a portal or a child is easy to over- or under-count.
+**`rootRef` is the node the library registers.** All 45 components take `rootRef`, and it always receives the component's outermost element in the document flow. Nine of them are also `forwardRef`, and that `ref` keeps its original target — the focusable element (`SoInput` → the `<input>`, `SoChatComposer` → the `<textarea>`, `SoSelect` / `SoDatePicker` → the trigger button; `SoButton` / `SoSwitch` are the case where root and control are the same node). For a `FormData` submit the wrapper is what matters, because that is where the hidden input sits. For focus management, pass `ref` instead of `rootRef` where the component accepts a `ref` at all. Eight components put a **focusable native field** behind them — `SoChatComposer` (`<textarea>`), `SoInput` (`<input>`), `SoTextarea` (`<textarea>`), `SoCheckbox` and `SoCheckboxGroup` (`input[type=checkbox]`), `SoRadio` and `SoRadioGroup` (`input[type=radio]`), and `SoSelect` (the `<input>` inside its searchable panel — without `searchable` its focusable element is the trigger button) — but only six of those eight take a `ref`: the two group components are plain functions with no forwarded ref, so on them the field has to be reached from the `rootRef` node. The count above is the field census, not the `forwardRef` census; the two sets are different and neither one is the other. The other 37 render no focusable field, and three of them are worth naming because the old list got them wrong: `SoSwitch` and `SoButton` are `<button>`s with no native input behind them, and `SoDatePicker` renders only the hidden registration `input[type=hidden]` — on those three `ref` (where it exists) targets a button, not a field. `SoPagination` is that shape too since its `showSizeChanger` became a `SoSelect`: the hidden registration input plus a combobox trigger, and no `ref` of its own, so the size changer is reached from the `rootRef` node. `src/root-ref.test.tsx` recomputes both lists from isolated renders (`FIELD-CENSUS`), because a component whose field arrives with a portal or a child is easy to over- or under-count.
 
 One shape difference to know: a checkbox-family value is published as `checked`, while `value` on those props is the native input value (a string). So bind them as `checked={field.value}` rather than spreading the field object; spreading is what the value controls (`SoInput` `SoTextarea` `SoSelect` `SoDatePicker` `SoSegmented` `SoCheckboxGroup` `SoRadioGroup`) take. `SoTooltip` and `SoPopconfirm` are the two components whose `rootRef` is the trigger — the trigger is their only element in the flow, their panel lives in a portal.
 
@@ -469,7 +537,7 @@ const en = defineLocale({
 
 `defineLocale` merges a partial set over `zhCN`, so a translation only lists what it overrides, and unknown keys fail at compile time. Counted copy interpolates `{name}` braces (`selectRow`, `expandRow`, `perPage`, `unreadCount`, `monthCell`, `removeAttachment`). Props that already take text (`SoModal.confirmText`, `SoTable.emptyText`, `SoTag.closeAriaLabel`, …) still win over the locale; `aria-label` passed as a prop overrides the component's own name, and `lang` is left to the host application.
 
-`enUS` ships as the second complete set (73 keys, the same key set and the same `{placeholder}` braces as `zhCN`), so an English product is one provider away:
+`enUS` ships as the second complete set (80 keys, the same key set and the same `{placeholder}` braces as `zhCN`), so an English product is one provider away:
 
 ```tsx
 import { enUS, LocaleProvider, SoDatePicker, SoPagination } from 'soforge-design';
@@ -501,7 +569,7 @@ The reason to layer a library is that your CSS should not have to out-specify it
 
 Two consequences are not free, which is why the wrapping is a breaking change rather than a cleanup. `!important` reverses inside a layer: the library's two remaining `!important` declarations (`animation: none` / `transition: none` in the reduced-motion block) now beat your *unlayered* `!important`. And any `@layer` you already declare stops automatically losing to the library and starts ranking against `so-tokens` < `so-base` < `so-components`.
 
-**The reduced-motion collapse keeps, and has exactly one exit.** It is 24 selectors and two properties — `animation` and `transition` under `@media (prefers-reduced-motion: reduce)` (`styles.css:3895-3923`) — and the library's still-state is not negotiable from a host stylesheet. To override it you have to win the `!important` pass, where layers run *earliest-first*. Nine host legs against the shipped `dist/styles.css`, each read twice (with and without `--force-prefers-reduced-motion`, Chrome headless, drivers and JSON in `D:/tmp/docs-final/`): unlayered normal (`rm-e1.html`), unlayered `!important` (`rm-e2.html`), your own layer ranked *after* `so-components` (`rm-e3.html`), your rule written *into* `@layer so-components` at doubled specificity (`rm-e5.html`) or at the library's own (0,1,0) (`rm-e6.html`), that same same-layer rule with the host sheet inserted *before* the library `<link>` (e7), and an unlayered `!important` in that earlier position too (e8) — all of them stay `animation: none / 0s`. A rule wrapped in `@media (prefers-reduced-motion: no-preference)` is not a suppressed win, it never matches in that state (probe: a co-located `outline` stays `none`). One leg moves:
+**The reduced-motion collapse keeps, and has exactly one exit.** It is 26 selectors and two properties — `animation` and `transition`, the single `@media (prefers-reduced-motion: reduce)` block at the tail of `src/styles/styles.css` — and the library's still-state is not negotiable from a host stylesheet. To override it you have to win the `!important` pass, where layers run *earliest-first*. Nine host legs against the shipped `dist/styles.css`, each read twice (with and without `--force-prefers-reduced-motion`, Chrome headless, drivers and JSON in `D:/tmp/docs-final/`): unlayered normal (`rm-e1.html`), unlayered `!important` (`rm-e2.html`), your own layer ranked *after* `so-components` (`rm-e3.html`), your rule written *into* `@layer so-components` at doubled specificity (`rm-e5.html`) or at the library's own (0,1,0) (`rm-e6.html`), that same same-layer rule with the host sheet inserted *before* the library `<link>` (e7), and an unlayered `!important` in that earlier position too (e8) — all of them stay `animation: none / 0s`. A rule wrapped in `@media (prefers-reduced-motion: no-preference)` is not a suppressed win, it never matches in that state (probe: a co-located `outline` stays `none`). One leg moves:
 
 ```css
 /* your own entry stylesheet, and this statement must be the first one the page reads */
@@ -556,7 +624,7 @@ import 'soforge-design/styles.css';
 | Subpath | Contents |
 | --- | --- |
 | `soforge-design` | ES module with all components, hooks and types |
-| `soforge-design/components/button` (one per component, 42 in total) | a single component module — its own `.js`, `.d.ts` and CSS-free runtime, so importing one widget does not pull the other 42 |
+| `soforge-design/components/button` (one per component module, 44 component modules in total) | a single component module — its own `.js`, `.d.ts` and CSS-free runtime, so importing one widget does not pull the other 43 component modules |
 | `soforge-design/styles.css` | `@import` of the tokens + all component styles, layered: `so-base` for the page resets, `so-components` for every `.so-*` rule — load it with a `<link>` or a JS-side `import`, not from behind a host `@layer { … }` block (see *Cascade layers, Tailwind, and host styles*) |
 | `soforge-design/tokens.css` | the `--so-*` tokens and theme blocks only, in `@layer so-tokens`, for self-drawn components, native or Tailwind hybrids |
 | `soforge-design/tokens` | `PRESET_TOKENS` as a JS object (every preset's `--so-*` map per mode), without any component module |

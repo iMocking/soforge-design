@@ -6,6 +6,168 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Mostly additive: one workspace-layout component (`SoWorktable`) and one attachment thumbnail
+(`SoAttachmentCard`), the composer pushed to its feature-complete form (attachment row + file intake, a
+built-in access-tier selector, a three-state send action), new locale keys, new icon slots and
+playground coverage for all of it. The composer's changes are **not** additive and are named in *Changed*
+and *Breaking changes* below: its `voice` interaction gains a default-flipped mode, its action button
+changes its resting glyph, `.so-chat-composer__attachment*` is renamed with no compat layer,
+`showAction={false}` stops covering the whole right side, and the attachment card's box, size prop and
+byte field all move. No token is added or changed; `0.4.0` remains the target for the announced breaking
+renames — and it is the **minimum** version for this batch: the entries under *Breaking changes* below
+change shipped behaviour or a published CSS contract, so none of them can ride a patch.
+
+### Added
+
+- `SoWorktable` — a three-region workspace shell (`header` / `aside` / `main`) laid out with CSS Grid
+  `grid-template-areas`; an absent slot renders no node and adds a `--no-header` / `--no-aside` modifier,
+  and the 480px breakpoint stacks the regions into one column. The `main` region renders as a `<div>`
+  rather than a `<main>` — the shell is meant to sit inside a page's main landmark, and a component that
+  emits a second nested one is invalid markup that nothing in this toolchain flags. Content goes through
+  the three slots only: `children` is not part of the props, and neither are `onChange` / `onInput`,
+  which would otherwise spread onto the `<section>` and never fire. The rail scrolls on the vertical
+  axis only: it clips horizontally, so content wider than the column never raises a bottom scrollbar.
+- The resizable sash, behind `resizable` (default `false`, and with it off the DOM contains no
+  `role="separator"`). It is an absolutely positioned sibling of the rail, placed against the aside's grid
+  area rather than taking a grid column or living inside the rail's scroll box — so enabling it leaves the
+  template untouched, the rail gains no scrollbar from the overhanging hit strip, and the sash does not
+  scroll away with the rail's content. Pointer drags are captured and throttled to one
+  committed width per animation frame, with the pending value flushed on release; double-click resets to
+  `defaultAsideWidth`; pressing the sash focuses it, and keyboard focus gives `←` / `→` 8px, `Shift` 32px
+  and `Home` / `End` the bounds.
+  The separator carries `aria-orientation="vertical"` and `aria-valuemin` / `aria-valuemax` /
+  `aria-valuenow`. Its 8px hit band is centred on the boundary column and joins the shared
+  `--so-touch-target` group under `(pointer: coarse)` / below 640px, so the visible 1px line stays put
+  when the band widens.
+- Width plumbing on the aside: `asideWidth` / `defaultAsideWidth` / `onAsideWidthChange` (the usual
+  controlled / uncontrolled pair) and `minAsideWidth` (default `180`) / `maxAsideWidth` (default `480`).
+  The resolved width is written once, as the `--so-worktable-aside-width` custom property on the root,
+  which is the same value the grid reads and the separator reports. The upper bound is additionally capped
+  by the room the root has left after keeping 200px for `main`, gap included — the floor is what `main`
+  actually measures, not what its column was assigned — and that room comes from a `ResizeObserver` on
+  the root and the `main` pane, because the writers of `--so-space-gap` sit above the component — an
+  ancestor `.so-space--small` / `.so-space--large` tier, a numeric `size` on an ancestor `SoSpace`, or
+  the host's own stylesheet — and they move `main`'s width without moving the root's (all six presets
+  write 8px, so a theme swap is not one of the writers). The committed uncontrolled width is re-clamped
+  whenever the bound moves, not only on the next interaction: a container that shrinks takes it back
+  inside the same observation, and a tightened `maxAsideWidth` / raised `minAsideWidth` takes it back on
+  that commit — a bound change moves no layout, so no `ResizeObserver` entry would ever arrive for it.
+  Either writer leaves `aria-valuenow` back inside `aria-valuemin` / `aria-valuemax` once the component
+  has settled (whether one frame is painted outside that range first is not claimed here). `main` keeps
+  its floor except where an explicit `minAsideWidth` asks for more than the container can give — there
+  the caller's bound wins. Hosts without `ResizeObserver` (and the server) fall back to
+  `maxAsideWidth`. A caller-supplied `asideWidth` is exempt from both paths: never clamped, never
+  reclaimed, and neither reclaim sends a notification; `defaultAsideWidth` is clamped.
+- One locale key — `worktableResize`, the separator's accessible name (73 → 74), in both `zhCN` and
+  `enUS` — and five style parts: `root` `header` `aside` `main` `resizer`.
+- Package subpath `./components/worktable`, playground section *08 工作区排版与可拖动侧栏*, and
+  `src/worktable.test.tsx`.
+- `SoAttachmentCard` — the thumbnail the composer's attachment row draws, exported on its own so
+  a message bubble or a file list can reuse it. The box defaults to **64×64** and is a consumer parameter:
+  `mediaSize` takes one number for an equal-sided box or a `[width, height]` pair, reaches the stylesheet as
+  `--so-attachment-card-w` / `--so-attachment-card-h`, and is written **only** when the value is usable
+  — the default lives in the rule's `var(…, 64px)` fallback, so an overriding consumer class keeps working. `name` is required and becomes both the `title` and the
+  image `alt`; `src` renders an `object-fit: cover` crop inside a clipped media box, `kind="file"` (or a
+  missing `src`) falls back to a paperclip block showing the last extension (`≤4` characters, otherwise
+  nothing) and the formatted `bytes`. A failed image load degrades to the same fallback instead of a torn
+  icon. `status="uploading"` sets `aria-busy`, reuses `.so-spinner` and dims the media; `status="error"`
+  swaps in the danger outline and an alert glyph. `onRemove` adds the top-right remove button inside the
+  shared `--so-touch-target` band; `onPreview` turns the media into a real button and opens nothing — this
+  release ships no zoom overlay, so the caller owns the lightbox. `children` replace the media area while
+  the card keeps the name, the status line and the remove control. Takes `rootRef`, spreads the rest onto
+  the root, and declares no `part` map (the row is styled through the twelve published class names).
+- Composer file intake — `onAddFiles(files, origin)` is the single switch: with it set, the composer adds
+  a paperclip button over a hidden `input[type=file]` (`accept`, `multiple` default `true`) and takes over
+  paste, calling back with `origin: 'picker' | 'paste'` and preventing the default only when the clipboard
+  really carried files. `attach` replaces the entry's icon and `attach={false}` removes the entry;
+  `renderAttachment` takes over the whole row. `onPreviewAttachment(attachment)` is the composer-side
+  passthrough to `SoAttachmentCard.onPreview`: pass it and the built-in card's media becomes a real button
+  that reports which attachment was clicked (the zoom overlay stays the consumer's, and `renderAttachment`
+  bypasses the slot because it owns the row). `SoChatComposerAttachment` gains optional `src`, `kind`,
+  `bytes` and `status` — a pure addition, so 0.3.1 records still typecheck and render (`attachmentSize` on the
+  composer passes the card box through to that row). The library never
+  calls `URL.createObjectURL`; the caller passes `src`.
+- Composer access-tier selector, built into `SoChatComposer` (no new component) — `accessOptions`
+  (`SoChatComposerAccessOption[]`: `key` `label` `description` `icon` `danger` `divider`) renders a
+  `SoDropdown` trigger in the leading slot. The library bakes in **no** tiers and guesses no default:
+  `accessMode` / `defaultAccessMode` / `onAccessModeChange(key, option)` are the usual pair, and
+  `accessPlaceholder` covers the unselected trigger. The trigger mirrors the selected tier's icon and label
+  and publishes `data-access-mode={key}` (plus `data-access-tone="danger"`) so the choice is readable from
+  the DOM and testable without matching copy. Tier differences ride on icon + text; the only new hue is
+  the existing `danger` red, which that tier keeps **in the checked state** — `.so-dropdown__item[aria-checked='true']`
+  is `(0,2,0)` and `.so-dropdown__item--danger` alone is `(0,1,0)`, so the selected row used to repaint the
+  high-risk tier in the selected-primary ink (measured on the real page: `#f87171` absent, text, icon and
+  check glyph all primary). The trigger also gained an `so-sr-only` run of the `chatAccess` label, so
+  assistive tech hears "Access, auto-approve" instead of a bare tier name; it is not an `aria-label`, which
+  would drop the visible text from the accessible name (WCAG 2.5.3). `readOnly` now disables the selector
+  and its trigger as it already disabled the mic, the attach entry and the action.
+- Composer action states and controllable recording — `busy` (with `onStop`) and `recording`
+  (`recording` / `defaultRecording` / `onRecordingChange`) join the props. The action resolves in priority
+  order `busy → stop glyph` / `recording → audio-wave glyph` / `otherwise → up arrow`: `busy && recording`
+  shows stop, and `busy` never submits (`onSubmit` cannot fire from it, and a `busy` action without
+  `onStop` renders disabled). `voiceMode` picks between `'toggle'` — an independent mic button carrying
+  `aria-pressed` — and `'hold'`, the 0.3.1 shape. Recording is force-released when `voice` is off, when the
+  composer is `disabled` / `readOnly` / `busy`, or once the box has content, and a mount in the off state
+  sends no spurious `onRecordingChange(false)` / `onVoiceEnd` notification. `busy` belongs in that set: the
+  mic is disabled by it either way, but without the gate a recording started before `busy` stayed lit under
+  an action slot that can only call `onStop`, so `onRecordingChange(false)` / `onVoiceEnd` never fired and
+  the recording came back when `busy` cleared.
+- Seven locale keys — `chatMic`, `chatStop`, `chatStopGeneration`, `chatAttach`, `chatAccess`,
+  `attachmentUploading`, `attachmentFailed` (74 → 81), in both `zhCN` and `enUS`. `removeAttachment` is
+  unchanged; its user moved from the composer to the card. `chatStop` names stopping a **recording** and
+  `chatStopGeneration` the **busy** control — one key carried both, so a screen reader read the same word
+  for two different acts.
+- Three icon slots — `mic` (`Mic`), `paperclip` (`Paperclip`), `stop` (`Square`) (27 → 30). `stop` is the
+  "interrupt the running thing" duty and shares the send button's position, so the three action states are
+  told apart by shape rather than by colour.
+- Package subpath `./components/attachment-card`, the barrel exports (`SoAttachmentCard`,
+  `SoAttachmentCardProps`, `SoChatComposerAccessOption`), `src/attachment-card.test.tsx`, and the playground
+  sections that drive the new props.
+
+### Changed
+
+- **The composer action's resting glyph is now the up arrow.** 0.3.1 drew `audioLines` whenever an empty
+  composer had `voice` on; the wave now appears only while a recording is live or a generation is running.
+  Nothing about `onSubmit` changed.
+- The attachment classes moved to the card, with no compatibility alias:
+
+  | 0.3.1 (four names plus the row) | this release |
+  | --- | --- |
+  | `.so-chat-composer__attachment` | `.so-attachment-card` |
+  | `.so-chat-composer__attachment-preview` | `.so-attachment-card__media`, and `.so-attachment-card__preview` when it is a button |
+  | `.so-chat-composer__attachment-fallback` | `.so-attachment-card__fallback` — it now shows the extension (`__ext`) instead of the name's first letter |
+  | `.so-chat-composer__attachment-remove` | `.so-attachment-card__remove` |
+  | `.so-chat-composer__attachments` | unchanged: the composer keeps the row container and its `role="list"` |
+  | — | new: `--uploading` / `--error` / `__img` / `__bytes` / `__spinner` / `__status` |
+
+  The rename is carried through all three places that name selectors: the base rules, the
+  `(pointer: coarse)` / `<640px` touch band, and the `prefers-reduced-motion` collapse.
+- Three selectors joined the shared inner-focus group (`outline: 2px solid` at `outline-offset: -2px`):
+  `.so-attachment-card__remove`, `.so-attachment-card__preview` and `.so-chat-composer__access-trigger`.
+  They are additions to the existing group, so the count of `outline-offset` declarations in
+  `src/styles/styles.css` stays 12. The `prefers-reduced-motion` collapse group went **24 → 26** named
+  selectors, counted against the shipped baseline (`git show v0.3.1:src/styles/styles.css` = 24, and the
+  commit this branch started from = 24, so the earlier "25 → 26" in this file was not reproducible): in
+  went `.so-chat-composer__access-caret`, `.so-attachment-card__remove` and `.so-worktable__resizer::after`,
+  out went `.so-chat-composer__attachment-remove`, which the rename above retired.
+- The style-scope census moved 749 → 775 selectors (741 → 767 namespaced) with the new card block, the
+  access / mic / file rules, the two renamed media blocks and the two checked-danger rules; the breakdown
+  is recorded in `src/style-scope.test.ts`.
+- **The pager's size changer is a `SoSelect`, not a native `<select>`.** The old markup was a
+  `<label class="so-control so-control--small">` wrapping `select.so-control__input`, and the half that
+  never matched the rest of the framework is the popup itself: the option list is drawn by the operating
+  system, in system colours, and no rule in `src/styles/styles.css` reaches it. Using the library's own
+  primitive makes the panel the shared `.so-popover.so-select__menu` — 4px radius, `0 12px 32px` at 28%
+  black, 32px option rows, a check on the selected one (playground readings at `size="small"`). The trigger
+  keeps the 30px that the pre-existing `.so-pagination__size .so-control` rule already gave the old control,
+  which is what `.so-pagination__item` is; its label stays at the 12.5px control default rather than the
+  items' 11px, so the changer reads as a control and not as a page number. Three consequences for
+  consumers: `.so-pagination__size select` and `.so-pagination__size .so-control__input` match nothing
+  now, `aria-label="每页条数"` lands on a `role="combobox"` `<button>` instead of a `<select>` (open it,
+  then pick the `role="option"`), and the size changer is no longer a form field — which submits nothing
+  new and nothing less, since the old `<select>` carried no `name` and neither does the hidden registration
+  input `SoSelect` renders (measured `name=null`).
+
 ### Fixed
 
 - **A table no longer swallows the mouse wheel.** `.so-table__scroll` shipped `overscroll-behavior:
@@ -23,6 +185,101 @@ All notable changes to this project are documented here. The format follows
   declaration forced back on via inline style, then 1136 → 1856 again once removed. Locked by
   `src/table-scroll-chain.test.ts`, which fails on `overscroll-behavior` in that rule, shorthand or
   `-x` / `-y` form.
+- **The composer placeholder no longer promises a hold.** `zhCN` read 「长按鼠标说话 · / 查命令，@ 添加
+  上下文」 and `enUS` "Hold to talk · / commands, @ context" while this release flipped the default to
+  `voiceMode="toggle"` — the sentence described the opt-in shape and the composer took it unconditionally
+  (`placeholder ?? strings.chatPlaceholder`). Each language was rewritten to its own current truth:
+  「点麦克风说话 · / 查命令，@ 添加上下文」 and "Click the mic to talk · / commands, @ context".
+  `chatVoice` ("Hold to talk") is untouched — it names the `voiceMode="hold"` action, where holding is
+  still what happens.
+- **`children` on `SoAttachmentCard` now win over `src`.** Four doc surfaces said the slot replaces the
+  media area, but the image branch was tested first and `children ?? …` sat inside the fallback branch
+  only, so a card given both rendered the crop and dropped the slot silently — which is exactly the shape
+  the composer's built-in row uses (`src={attachment.src}` plus `attachment.preview`), leaving 0.3.1's
+  `preview` with no exit whenever a `src` existed. Precedence is now children → image → extension block,
+  and `src/attachment-card.test.tsx` locks the collision state (the old case covered only the no-`src`
+  half).
+- **The menu description row gets an AA-safe ink on the untinted popover.** `.so-option__description,
+  .so-dropdown__description` painted 10px text in `--so-color-text-tertiary`, which on
+  `--so-color-bg-popover` measures 3.552:1 on `ironcore:dark` (the default skin) — below the 4.5 text
+  bar — against 4.616 (`ironcore:light`) / 5.317 (`nexus:dark`) / 4.969 (`nexus:light`) / 5.470
+  (`daylight:light`). The rule now uses the existing `--so-color-text-secondary`: 4.788 / 6.401 /
+  5.317 / 7.938 / 5.470 on those same five palettes, so no token definition moved; the two palettes
+  where the two inks are already the same value (`nexus:dark` `#8888bb`, `daylight:light` `#5b6b7c`)
+  read unchanged. Readings are browser `getComputedStyle` colours composited down the ancestor chain
+  and scored with `(L1+0.05)/(L2+0.05)`. Two gates cover it: a muted-ink sweep at
+  the untinted surface (`src/contrast.test.ts`, 5 palettes × 2 inks × 4 surfaces = 40 pairs) and a
+  source lock on that rule. The muted inks are deliberately **not** folded into the existing
+  `SEMANTIC_INKS` matrix — measured, that would add 18 sub-AA readings (lowest 3.817) because the matrix
+  also sweeps the 10/12/14% same-hue tints that accent tags and buttons are designed around. Registered
+  residual for 0.4.0: inside a **checked** row the carrier is that row's own 10% primary tint, where the
+  same secondary ink measures 3.984 (`ironcore:dark`) and 4.308 (`nexus:dark`) — 2.956 / 4.308 before
+  this change — and lifting it further means changing the selected-row tint, i.e. the accent-tint
+  design the `SEMANTIC_INKS` matrix exists to sweep.
+- **The attachment card's ✕ keeps the shared 44 px touch band, but grows it along the row.** In
+  the `(pointer: coarse)` / `(max-width: 640px)` block its hit pad was `inset: -12px`, while
+  `.so-tag__close::before` and `.so-control__clear::before` in the same block use `-14px`. The pad
+  resolves against the button's 16 px *padding* box (20 px border box − 2 × 2 px border), so the ✕
+  measured **40×40** against the other two controls' **44×44** — headless Chrome,
+  `getComputedStyle(el, '::before')` at a 420 px viewport. It is now `-14px -28px -14px 0`: still
+  **44×44** (`16 + 0 + 28` wide, `16 + 14 + 14` tall, both read back as `44px`), but the surplus goes
+  right / up / down instead of over the thumbnail. Walking out from the glyph centre,
+  `document.elementFromPoint` returns the button to 13 px right and 22.5 / 21.5 px up / down and drops
+  it at 10.5 px left — the pad's left edge is the button's own box. The equilateral profile is
+  unchanged on `.so-tag` and `.so-control__clear`; only this card moved.
+  (`.so-control__clear` measures 50×50 because its own box is 22 px; the shared value is the pad, not
+  one target size.)
+  The direction *is* the fix: an equilateral `-14px` laid 26×26 = 676/3600 = **18.8%** of the 64×64
+  thumbnail inside the delete hit area (169 cells of a 2 px `elementFromPoint` grid over the media
+  box), and on a coarse pointer this ✕ is always visible — so the tap meant to open the preview
+  deleted the attachment. The band now overlaps 12×26 = 312/3600 = **8.7%** (83 of the same 900 cells).
+  The rest of that gap is registered, not hidden: any 44×44 pad that contains the 16 px padding box
+  must overlap the media by at least the 12×12 = 144 px² the box itself sits on (4.00%), and the form
+  that reaches it (`inset: -28px -28px 0 0`, measured 4.00% and 46/900) lifts the pad 16 px above the
+  composer, where `elementFromPoint` still returns this card's delete button (probed 4 / 8 / 12 / 16 px
+  above the composer's top edge) — it would eat the consumer's UI instead of the card's own. Two
+  measured costs of the landed form: the attachment row is a scroll container so the pad counts toward
+  `scrollWidth`, taking `scrollWidth − clientWidth` from +16 to **+30** px (452 px host, six cards;
+  +14 where the row wraps), and on a wrapped row the neighbour hijack redistributes rather than shrinks
+  — the card directly above goes 261 → 135 occupied cells while the diagonal one above-right goes
+  72 → 198, total per card unchanged at **334 = 334**. Locked by the stylesheet text lock in
+  `src/attachment-card.test.tsx`, the same assertion that used to pin `inset: -14px;`.
+- **An invisible ✕ no longer swallows the click that meant to preview.** In fine-pointer mode the same
+  button is hidden with `opacity: 0`, which is visual only: its 20×20 box stayed in the hit test while
+  it overhung the thumbnail's top-right corner by 14×14 on every skin (196/3600 = 5.44% of the media box at the 2 px default border), and the
+  `__preview` rule underneath it asks for `cursor: zoom-in`. On desktop, clicking the picture deleted
+  the attachment — irreversibly, with no confirmation step. Every visibility state now pairs with a
+  hit-testing state: `pointer-events: none` beside `opacity: 0` in the base rule, and
+  `pointer-events: auto` in the `:hover` / `:focus-within` group and in the coarse block that makes
+  the ✕ permanent (an always-shown button that stays unhittable is the opposite failure). Measured at a
+  1280 px viewport, fine pointer, the same 900-cell grid over the thumbnail: **0 of 900** points resolve
+  to the delete button after the fix, 46 of 900 (5.11%) with the declaration removed. `pointer-events`
+  does not affect focusability, so `Tab` still reaches the button — real key press,
+  `document.activeElement` is the ✕ and its computed `outline-width` reads 2 px — and the shared
+  focus-carrier group was not split. Locked by
+  `src/attachment-card.test.tsx`「pairs the ✕ visibility with hit-testing in both pointer regimes
+  (text lock)」, which goes red on any one of the three pairings.
+
+### Breaking changes
+
+- **`voice` now defaults to `voiceMode="toggle"`.** An upgrade that relied on "hold the send button to
+  talk" gets a separate mic button and an up-arrow send button instead; pass `voiceMode="hold"` to keep
+  the 0.3.1 interaction and its `.so-chat-composer__action--active` state byte-for-byte.
+- The `.so-chat-composer__attachment*` selectors are gone (table above) and the 44px preview became a
+  **64×64** card whose box is a prop. `SoChatComposerProps` only gained fields, and
+  `SoChatComposerAttachment` only gained optional ones, so no call site stops compiling — the
+  breakage is visual and CSS-side. There is **no tooling channel for it**: the codemod script covers
+  `jsx-prop` and `item-field` rewrites only, not class names, and it is not in the published package
+  (`files` is `["dist","CHANGELOG.md"]`), so migrating a stylesheet is a manual search for the old
+  prefix. The same channel-less rename covers the card's own byte field:
+  `SoAttachmentCardProps.size` and `SoChatComposerAttachment.size` are now `bytes`, and the class
+  that shows it went from `.so-attachment-card__size` to `.so-attachment-card__bytes` — once the
+  card box became a prop, `size` was carrying two axes at once. Both names are unpublished (`v0.3.1`
+  has no such component), so the breakage lands only on call sites written against this unreleased
+  line, and no alias is kept.
+- `showAction={false}` hides the action button only; the independent mic is a separate control now, so a
+  caller that used `showAction` to own the entire right side keeps `trailing` but must also pass
+  `voice={false}` (or `voiceMode="hold"`) to suppress the mic.
 
 ## 0.3.1 — 2026-12-23
 
