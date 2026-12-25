@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A table no longer swallows the mouse wheel.** `.so-table__scroll` shipped `overscroll-behavior:
+  contain` (through 0.3.1), and `overflow: auto` makes that box a scroll container whether or not its
+  content overflows — so at the default `maxHeight` (unset: nothing to scroll vertically) the wheel
+  gesture was truncated *at the table* and never chained to the page. Hovering a table froze document
+  scrolling. The declaration is gone; the box still scrolls itself first when it does overflow and hands
+  the chain back at its edge — it was the only scroll-chain truncation in the stylesheet, and no other
+  scroll surface carries one. Readings from headless Chrome driven by real CDP wheel events with the
+  cursor held over the scroll box: two notches of `deltaY: 240` over an unbounded table moved
+  `documentElement.scrollTop` 0 → 0 before the fix and 0 → 480 after; with `maxHeight: 260` the inner box
+  consumes the same gesture either way (its own `scrollTop` 0 → 480) and the page only takes over once the
+  body bottoms out; a horizontally overflowing table scrolls sideways to its own edge either way. In the
+  playground with the real component, three notches moved the page 1136 → 1856, then 0 with the
+  declaration forced back on via inline style, then 1136 → 1856 again once removed. Locked by
+  `src/table-scroll-chain.test.ts`, which fails on `overscroll-behavior` in that rule, shorthand or
+  `-x` / `-y` form.
+
 ## 0.3.1 — 2026-12-23
 
 Additive release: three AI-session components (`SoChatComposer`, `SoModelPicker`, `SoSessionStatus`),

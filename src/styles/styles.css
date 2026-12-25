@@ -1375,11 +1375,13 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   border-right: 1px solid var(--so-color-border);
 }
 
+/* 不设 overscroll-behavior：任何轴的截断都会把滚轮链卸在这个盒子上，而 `max-height`
+   缺省时纵向并不可滚 —— 光标一进表格，页面滚动就死了。表格只在自己有溢出时滚，
+   滚到底就交还给祖先，和样式表里其他滚动面一致（这条曾是全表唯一的截断声明）。 */
 .so-table__scroll {
   max-width: 100%;
   max-height: var(--so-table-max-height, none);
   overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .so-table__table {
