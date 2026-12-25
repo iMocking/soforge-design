@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.4.0 — 2026-12-25
 
 Mostly additive: one workspace-layout component (`SoWorktable`) and one attachment thumbnail
 (`SoAttachmentCard`), the composer pushed to its feature-complete form (attachment row + file intake, a
@@ -13,9 +13,11 @@ playground coverage for all of it. The composer's changes are **not** additive a
 and *Breaking changes* below: its `voice` interaction gains a default-flipped mode, its action button
 changes its resting glyph, `.so-chat-composer__attachment*` is renamed with no compat layer,
 `showAction={false}` stops covering the whole right side, and the attachment card's box, size prop and
-byte field all move. No token is added or changed; `0.4.0` remains the target for the announced breaking
-renames — and it is the **minimum** version for this batch: the entries under *Breaking changes* below
-change shipped behaviour or a published CSS contract, so none of them can ride a patch.
+byte field all move. No token is added or changed. This release **is** the `0.4.0` the batch was cut for,
+and `0.4.0` is the lowest version it could be: the entries under *Breaking changes* below change shipped
+behaviour or a published CSS contract, so none of them can ride a patch. It is **not**, however, the
+rename release the 0.3.x notes pointed at — those five scheduled rows are still pending, and *Provenance*
+below records what did and did not land here.
 
 ### Added
 
@@ -275,11 +277,64 @@ change shipped behaviour or a published CSS contract, so none of them can ride a
   `SoAttachmentCardProps.size` and `SoChatComposerAttachment.size` are now `bytes`, and the class
   that shows it went from `.so-attachment-card__size` to `.so-attachment-card__bytes` — once the
   card box became a prop, `size` was carrying two axes at once. Both names are unpublished (`v0.3.1`
-  has no such component), so the breakage lands only on call sites written against this unreleased
-  line, and no alias is kept.
+  has no such component), so the breakage lands only on call sites written against `main` between
+  `v0.3.1` and `v0.4.0`, and no alias is kept.
 - `showAction={false}` hides the action button only; the independent mic is a separate control now, so a
   caller that used `showAction` to own the entire right side keeps `trailing` but must also pass
   `voice={false}` (or `voiceMode="hold"`) to suppress the mic.
+
+### Provenance and tracking state (0.4.0)
+
+- **The rename release that was scheduled here did not land.** The 0.3.0 and 0.3.1 notes named `0.4.0`
+  as the version where `scripts/deprecations.mjs`'s five `announced-prerelease` rows would finally get
+  their replacement names: `SoTagProps.visible` → `open`, `SoTagProps.defaultVisible` → `defaultOpen`,
+  and `title` → `label` on `SoTabItem` / `SoStepItem` / `SoBreadcrumbItem`. None of the five is in this
+  release — `src/components/SoTag.tsx` still declares `visible` (`:23`) and `defaultVisible` (`:25`), and
+  `git diff v0.3.1 -- scripts/deprecations.mjs scripts/codemod.mjs` is empty. The channel is what stops
+  them being pulled forward: `scripts/codemod.test.mjs` requires an `announced` row's `to` to already be
+  a member of the interface, so a rename cannot be applied before its replacement name ships. This
+  batch's breaking content is the composer and the attachment card; the schedule moves with the release
+  rather than being quietly declared satisfied.
+- **`scripts/check-package.mjs`: `UNPACKED_LIMIT` moved from `900_000` to `1_000_000`, with the reason.
+  The gate measures the *unpacked* tarball, and the packed surface is `dist/**` plus `CHANGELOG.md` (npm
+  always adds `README.md` and `package.json`), so documentation growth moves the reading without any
+  change to what the library ships. At `v0.3.1` the unpacked payload was 778,620 B in 168 entries —
+  121,380 B of spare room under the old ceiling. Measured on the tree this release ships, immediately
+  before this section was written, it is 875,745 B in 174 entries: 24,255 B spare, 2.7% of the ceiling
+  that was in force, i.e. the next documentation-only edit to a packed file would have failed the gate
+  on its own. The constant was raised against a **green** leg, not a red one — `ALLOW_DIRTY=1 npm run
+  pack:check` passed at 875,745 B while the ceiling still read `900_000`, and the same leg passes after
+  the move with the same bytes. Nothing about that conclusion changed either: the map and bundle share,
+  not the docs, are the bulk of the payload, so real slimming is `vite.config.ts`'s `sourcemap`, not a
+  larger ceiling. The release-commit reading (bytes, entries, headroom, component / export / subpath
+  counts) lives in that script's comment block, which is deliberately outside the package — the numbers
+  in this bullet are the two readings that bracket the change, and neither is re-quoted later.
+- **Concurrent refactor shipped under this release: the pagination size changer.**
+  `src/components/SoPagination.tsx` swapped its native `<select>` `showSizeChanger` for the library's own
+  `SoSelect` combobox, together with the two test faces the swap needed (`src/display.test.tsx`,
+  `src/root-ref.test.tsx`). Those three files are **not** this batch's work — they landed in the same
+  working tree while the attachment-card round was running, and the call was to ship them with 0.4.0
+  rather than hold this release for a separate cut. *Changed* above describes the user-visible
+  consequence: the page-size menu is a popover combobox now, `aria-label="每页条数"` sits on a
+  `role="combobox"` `<button>` instead of a `<select>`, and the structural/CSS side is what moved. All
+  three are committed inside the implementation commit `000a103` next to this batch's own faces, so every
+  gate reading quoted in this section describes the combined tree.
+- **The closing fix round (DEF-1 / DEF-2 / DEF-3) landed completely; the readings are in *Fixed*.** DEF-1
+  kept the coarse 44×44 band and re-pointed its surplus along the row: 26×26 = 18.8% of the 64×64 media
+  box became 12×26 = 8.67% (312 of the same 900 `elementFromPoint` cells). DEF-2 paired every ✕
+  visibility state with a hit-testing state — `pointer-events: none` beside `opacity: 0`, `auto` in the
+  `:hover` / `:focus-within` group and in the coarse block — because an invisible button that stays in
+  the hit test deletes the attachment instead of opening the preview: 0 of 900 points over the thumbnail
+  resolve to the delete button after the fix, 46 of 900 with the declaration removed. DEF-3 corrected a
+  comment that had the wrong containing block: the pad resolves against the button's 16 px *padding* box,
+  so the visible overhang is 4 px on a 2 px-border skin and 5 px on a 1 px-border skin, not the 6 px the
+  comment claimed. The ≤5% form was measured and is registered as **blocked** in the same section — any
+  44×44 band containing that box overlaps the media by at least 12×12 = 144 px² (4.00%), and the shape
+  that reaches it escapes 16 px above the composer while staying hit-testable there. The geometric ledger
+  is in the tree (`docs/test-report-attachment-0.4.0.md`); its 52 screenshots and the scripts that
+  produced them are not (they stay in `D:/tmp/so-chat/r4/geom/`), so those readings are citable but not
+  re-runnable from a clone — which is why the text locks in `src/attachment-card.test.tsx` are the part
+  that travels.
 
 ## 0.3.1 — 2026-12-23
 

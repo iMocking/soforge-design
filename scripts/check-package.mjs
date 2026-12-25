@@ -10,7 +10,10 @@ const skipRegistry = process.argv.includes('--skip-registry');
  * `CHANGELOG.md` and `package.json` are all packed, so a working-tree figure goes stale on the next
  * doc edit — an unversioned number here would be false by the release commit. `npm view
  * soforge-design dist.unpackedSize` (no version) follows `latest`, which is a published artifact and
- * not this checkout either; always name the version you read.
+ * not this checkout either; always name the version you read. This file is the one place a number is
+ * exempt from that trap: it is **not** in the package (`files` is `["dist","CHANGELOG.md"]`, and npm
+ * always adds README / package.json / LICENSE), so writing a reading here cannot move that reading —
+ * the same sentence inside the shipped `CHANGELOG.md` would.
  *
  *   v0.2.0 — published 2026-12-11, tag v0.2.0 / commit 0db77b4, read from the registry artifact:
  *   unpacked 785,854 B, compressed 168,580 B, 55 entries, sha1 971f4a76ec551159abe768438fa7041899719f31.
@@ -27,11 +30,21 @@ const skipRegistry = process.argv.includes('--skip-registry');
  * at 87.3% of the limit, 114,146 B spare), so a change that ships new bytes needs a stated reason
  * instead of sliding under an unmotivated round number. The 0.2.1 candidate sits at 88.8% (900,000 /
  * 799,333 = 1.126, 100,667 B spare). Re-measure at the release commit rather than editing this ceiling
- * to make a check pass — the value has not moved since it was set.
+ * to make a check pass. It moved once, at 0.4.0, and it moved on a green leg with a stated reason
+ * rather than to clear a failure: `README.md`, `CHANGELOG.md` and `package.json` are packed, so a
+ * release whose documentation grew is a release whose payload grew with no change to what the library
+ * ships. Readings: 778,620 B at v0.3.1 (121,380 B spare under 900_000) → 875,745 B with this batch's
+ * dist and docs (24,255 B = 2.7% of that ceiling) → 880,954 B once this release's own changelog section
+ * landed. rc=0 at 875,745 B against 900_000 was recorded before the constant moved and rc=0 at
+ * 880,954 B against 1_000_000 after it. A ceiling with 19,046 B left would not have survived one more
+ * documentation-only release; the widening does not touch the conclusion below: map and bundle
+ * ≈ 73% of the payload, and the slimming lever is `vite.config.ts`'s `sourcemap`, not this
+ * number.
  *
  *   2026-12-12 addendum, measured in the SAME uncommitted working tree after 批次二 (G0-3/G0-4/G1-6/G1-13):
- *   unpacked 921,241 B, 59 entries (+4), i.e. this ceiling is now exceeded and the check is RED by
- *   design — it is left red for the release decision, not silently raised. The +121,908 B against the
+ *   unpacked 921,241 B, 59 entries (+4), i.e. the ceiling then in force (900_000) was exceeded and the
+ *   check is RED by design — it is left red for the release decision, not silently raised. The
+ *   +121,908 B against the
  *   0.2.1 candidate figure above is attributed per file (diff of `npm pack --dry-run --json` against the
  *   tarball kept at D:/tmp/soforge-design-0.2.1.tgz): +57,429 `dist/index.js.map`, +19,581
  *   `dist/index.js`, +12,899 `README.md`, +12,617 from the four new declaration files
@@ -52,7 +65,7 @@ const skipRegistry = process.argv.includes('--skip-registry');
  *     · `rollupOptions.output.sourcemapExcludeSources: true` — the 51 `.map` files carry no
  *       `sourcesContent`: 464,664 B inline → 142,109 B without, so the payload moves 979,488 B → 656,933 B
  *       (159 entries either way). The gap is exactly that 322,555 B map delta, which is the check that
- *       nothing but `sourcesContent` moved. The inline form is over this ceiling, so the lever is
+ *       nothing but `sourcesContent` moved. The inline form is over that 900_000 ceiling, so the lever is
  *       load-bearing, not cosmetic.
  *     · `preserveModules`: splits `dist/index.js` into src-shaped modules. It costs bytes rather than
  *       saving them — 1 JS module of 227,847 B becomes 51 totalling 243,319 B (+15,472 B of per-module
@@ -61,13 +74,20 @@ const skipRegistry = process.argv.includes('--skip-registry');
  *       (rollup) for a SoButton-only import, against 62,946 / 102,469 B with the flag off, and 56,581 /
  *       90,196 B on the published `v0.2.0` tarball, which exported no `./components/*` subpath at all.
  *   0.3.0 reading (2026-12-13, at the 0.3.0 release commit): unpacked 735,275 B in 159 entries = 81.7% of
- *   the limit (164,725 B spare) — it moves with every edit to `README.md`/`CHANGELOG.md`, both of which ship.
+ *   the then-ceiling 900,000 B (164,725 B spare) — it moves with every edit to `README.md`/`CHANGELOG.md`,
+ *   both of which ship.
  *
  *   0.3.1 reading (2026-12-23, at the 0.3.1 release commit): unpacked 778,620 B in 168 entries = 86.5% of
- *   the limit (121,380 B spare; 43 components, 71 runtime exports, 42 component subpaths). Re-measure at
- *   each release commit rather than quoting this figure later.
+ *   the then-ceiling 900,000 B (121,380 B spare; 43 components, 71 runtime exports, 42 component
+ *   subpaths). Re-measure at each release commit rather than quoting this figure later.
+ *
+ *   0.4.0 reading (2026-12-25, at the 0.4.0 release commit): unpacked 880,954 B in 174 entries = 88.1% of
+ *   the 1,000,000 B ceiling set here (119,046 B spare; against the ceiling this release replaced, the
+ *   same payload is 97.9% / 19,046 B spare). 45 components, 73 runtime exports, 44 component subpaths,
+ *   `dist/index.js` 4,188 B of 279,968 B shipped JS. Re-measure at each release commit rather than
+ *   quoting this figure later.
  */
-const UNPACKED_LIMIT = 900_000;
+const UNPACKED_LIMIT = 1_000_000;
 
 function git(command) {
   return execSync(`git ${command}`, { cwd: root, encoding: 'utf8' }).trim();
@@ -228,6 +248,7 @@ const runtimeExports = [
   'SO_ICON_NAMES',
   'ThemeProvider',
   'SoAlert',
+  'SoAttachmentCard',
   'SoAvatar',
   'SoBadge',
   'SoBreadcrumb',
@@ -271,6 +292,7 @@ const runtimeExports = [
   'SoTextarea',
   'SoTimeline',
   'SoTooltip',
+  'SoWorktable',
   'contrastRatio',
   'createTheme',
   'defineLocale',

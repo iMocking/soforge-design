@@ -1,7 +1,7 @@
 {
   "name": "soforge-design",
-  "version": "0.3.1",
-  "description": "Three-theme React UI primitives: tokens, theming and 43 a11y-aware components for desktop, web and mobile products.",
+  "version": "0.4.0",
+  "description": "Three-theme React UI primitives: tokens, theming and 45 a11y-aware components for desktop, web and mobile products.",
   "type": "module",
   "license": "MIT",
   "author": "iMocking",
@@ -40,6 +40,7 @@
       "default": "./dist/preset-tokens.js"
     },
     "./components/alert": "./dist/components/SoAlert.js",
+    "./components/attachment-card": "./dist/components/SoAttachmentCard.js",
     "./components/avatar": "./dist/components/SoAvatar.js",
     "./components/badge": "./dist/components/SoBadge.js",
     "./components/breadcrumb": "./dist/components/SoBreadcrumb.js",
@@ -81,6 +82,7 @@
     "./components/textarea": "./dist/components/SoTextarea.js",
     "./components/timeline": "./dist/components/SoTimeline.js",
     "./components/tooltip": "./dist/components/SoTooltip.js",
+    "./components/worktable": "./dist/components/SoWorktable.js",
     "./package.json": "./package.json"
   },
   "files": [
