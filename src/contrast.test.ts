@@ -47,7 +47,9 @@ const HOST_SURFACES = [
 
 /**
  * GAPS §9.9: the band colour an accent-painted state switches to (`outline-color` in the
- * emphasis group at styles.css:129-140). Named as a constant so the readability sweep below
+ * emphasis group, the selector list that opens with `.so-button.so-button--primary:focus-visible`
+ * and closes with `.so-switch[aria-checked='true']:focus-visible`). Named as a constant so the
+ * readability sweep below
  * covers it — a `color-mix()` rewrite of this token would otherwise turn the 2:1 bar into NaN
  * comparisons that pass vacuously.
  */
@@ -61,7 +63,7 @@ const FOCUS_BAND_TOKEN = '--so-color-focus-on-accent';
 const TEXT_TINTS = [0, 10, 12, 14] as const;
 const AA_TEXT = 4.5;
 /**
- * `.so-button--danger:hover` (styles.css:205) mixes the ink at 24% under the same
+ * `.so-button--danger:hover:not(:disabled)` mixes the ink at 24% under the same
  * ink text. docs/RELEASE-GAPS.md P0-5 adjudicates that pressed state as a
  * non-text-level surface, so it is gated at 3:1 — deliberately NOT the AA text bar.
  */
@@ -168,6 +170,41 @@ describe('semantic ink contrast (P0-5 gate)', () => {
     }
 
     // 5 palettes x 5 inks x 4 surfaces x 4 weights = 400 measured pairs.
+    expect(failures).toEqual([]);
+  });
+
+  /**
+   * 弱化墨（正文/次要文字）走的是另一条形制：它们从不叠同色 10/12/14% 的底，所以只需要在
+   * **未着色**的宿主面上过 AA——菜单描述行 `.so-option__description, .so-dropdown__description`
+   * 就是这条（10px 次级信息，图一那排的第二行）。
+   *
+   * 为什么不并进 `SEMANTIC_INKS`：现算把 `--so-color-text-secondary` 塞进那条四档矩阵会多出
+   * **18 条**子 AA 读数（最低 ironcore:dark secondary on bg-popover+14% = 3.817），而那 18 条
+   * 对应的是强调色标签/按钮「墨与底同色相叠」的设计意图，与弱化墨无关。分成两条闸，各自的
+   * 谓词才对得上各自真实的落点。
+   *
+   * 边界（本批登记的残留，不扩面）：这条闸只看 0% 着色面。选中行自带 10% primary 着色底，同一枚
+   * secondary 在那个面上浏览器实测（`getComputedStyle` 沿祖先链合成 + WCAG 亮度式）ironcore:dark
+   * 3.984、nexus:dark 4.308（换墨前 tertiary 是 2.956 / 4.308），仍不足 4.5；要过线得改「选中行的
+   * 着色底」本身，那正是上面那条四档矩阵的设计意图，留给 0.4.0。
+   */
+  const MUTED_INKS = ['--so-color-text', '--so-color-text-secondary'] as const;
+  it('keeps the muted text inks readable on every untinted hosting surface', () => {
+    const failures: string[] = [];
+
+    for (const paletteKey of PALETTES) {
+      for (const ink of MUTED_INKS) {
+        for (const surface of HOST_SURFACES) {
+          failures.push(
+            ...(contrastRatio(PRESET_TOKENS[paletteKey][ink], PRESET_TOKENS[paletteKey][surface]) < AA_TEXT
+              ? [`${paletteKey}: ${gate(PRESET_TOKENS[paletteKey], ink, surface, 0)}`]
+              : [])
+          );
+        }
+      }
+    }
+
+    // 5 palettes x 2 inks x 4 surfaces = 40 measured pairs, all at the 0% weight.
     expect(failures).toEqual([]);
   });
 
@@ -430,9 +467,10 @@ describe('stylesheet source contract', () => {
 
     // Endorsed status quo at the time of writing: 9 color-function literals in
     // styles.css = 7 box-shadow colors + 2 `::after` white-sheen gradients
-    // (styles.css:262 nexus, :297 ironcore — re-measured after GAPS §9.9, which moved them
-    // +25 from the :237 / :272 that §9.8 recorded. The comment used to cite :214 / :249,
-    // which were already wrong before that change). Anything text/background otherwise fails.
+    // (the `::after` of `html[data-theme-style='nexus'] .so-button--primary`, and the same
+    // compound under `html[data-theme-style='ironcore']`). Line anchors for these two were stale
+    // in every round that quoted them — :214 / :249, then §9.8's :237 / :272, then §9.9's
+    // :262 / :297 — so they are named by selector now. Anything text/background otherwise fails.
     expect(shadow).toHaveLength(7);
     expect(sheen).toHaveLength(2);
     expect(violations).toEqual([]);
@@ -443,6 +481,22 @@ describe('stylesheet source contract', () => {
 
     expect(rule).toMatch(/gap:\s*var\(--so-space-gap/);
     expect(rule).not.toMatch(/gap:\s*\d/);
+  });
+
+  /**
+   * 菜单描述行的用墨锁。它是库里唯一「10px 弱化墨直接落在 popover 面上」的正文位，而这条
+   * 形制此前没有任何机检——把它换回 tertiary（ironcore:dark 实测 3.552，AA 要 4.5）不会让
+   * 任何测试变红。上面的 muted-ink 闸门锁的是「token 值本身够不够」，这条锁的是「这行有没有
+   * 用那枚 token」，两半缺一即盲。
+   */
+  it('paints the menu description row with the AA-safe muted ink', () => {
+    const rule = readStyleRule(
+      stylesSource(),
+      '.so-option__description,\n.so-dropdown__description {'
+    );
+
+    expect(rule).toContain('color: var(--so-color-text-secondary)');
+    expect(rule).not.toContain('var(--so-color-text-tertiary)');
   });
 
   it('lists every animated primitive in the reduced-motion whitelist', () => {

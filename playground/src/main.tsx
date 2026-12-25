@@ -5,7 +5,6 @@ import {
   Bell,
   Boxes,
   Check,
-  ChevronDown,
   ChevronRight,
   CircleUserRound,
   Cpu,
@@ -13,8 +12,6 @@ import {
   FolderKanban,
   Home,
   Layers3,
-  Mic,
-  Paperclip,
   Plus,
   Rocket,
   Settings2,
@@ -27,6 +24,7 @@ import {
   createTheme,
   ThemeProvider,
   SoAlert,
+  SoAttachmentCard,
   SoAvatar,
   SoBadge,
   SoBreadcrumb,
@@ -68,10 +66,12 @@ import {
   SoTextarea,
   SoTimeline,
   SoTooltip,
+  SoWorktable,
   message,
   useTheme
 } from '../../src/index.js';
 import type {
+  SoChatComposerAccessOption,
   SoChatComposerAttachment,
   SoCheckboxValue,
   SoModelOption,
@@ -125,6 +125,32 @@ const modelOptions: SoModelOption[] = [
   }
 ];
 
+const shotSrc =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96"><rect width="160" height="96" fill="%23243449"/><path d="M0 70 L46 34 L92 66 L128 44 L160 70 L160 96 L0 96 Z" fill="%234f7fb8"/><circle cx="126" cy="24" r="11" fill="%23e8c46a"/></svg>';
+
+const accessTiers: SoChatComposerAccessOption[] = [
+  {
+    key: 'ask',
+    label: '每次询问',
+    description: '每个写盘动作都要确认一次',
+    icon: <Bell size={14} />
+  },
+  {
+    key: 'auto',
+    label: '自动审批',
+    description: '读操作与工作区内写操作直接放行',
+    icon: <Check size={14} />
+  },
+  {
+    key: 'full',
+    label: '完全访问',
+    description: '含命令执行与外部请求，不再询问',
+    icon: <ShieldCheck size={14} />,
+    divider: true,
+    danger: true
+  }
+];
+
 function DemoField({
   label,
   children,
@@ -171,6 +197,41 @@ function Playground({
   const [tagVisible, setTagVisible] = useState(true);
   const [composerModel, setComposerModel] = useState('deepseek');
   const [composerAttachments, setComposerAttachments] = useState<SoChatComposerAttachment[]>([]);
+  const [accessMode, setAccessMode] = useState('ask');
+  const [recording, setRecording] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [sashWidth, setSashWidth] = useState<number | null>(null);
+
+  function addComposerFiles(files: File[], origin: 'picker' | 'paste') {
+    setComposerAttachments((current) => [
+      ...current,
+      ...files.map((file, index) => {
+        const image = file.type.startsWith('image/');
+        return {
+          key: `${origin}-${file.name}-${Date.now()}-${current.length + index}`,
+          name: file.name,
+          src: image ? URL.createObjectURL(file) : undefined,
+          kind: image ? ('image' as const) : ('file' as const),
+          bytes: file.size,
+          status: 'uploading' as const
+        };
+      })
+    ]);
+    message.info(`${origin === 'paste' ? '已粘贴' : '已选择'} ${files.length} 个文件`);
+    window.setTimeout(() => {
+      setComposerAttachments((current) =>
+        current.map((item) => (item.status === 'uploading' ? { ...item, status: 'done' } : item))
+      );
+    }, 900);
+  }
+
+  function dropComposerAttachment(key: string) {
+    setComposerAttachments((current) => {
+      const target = current.find((item) => item.key === key);
+      if (target?.src?.startsWith('blob:')) URL.revokeObjectURL(target.src);
+      return current.filter((item) => item.key !== key);
+    });
+  }
 
   return (
     <div className="playground">
@@ -235,7 +296,7 @@ function Playground({
           <SoCard className="playground__system-card" title="SYSTEM ONLINE" description="主题、组件、类型与打包状态">
             <div className="playground__system-row"><span><ShieldCheck size={14} /> ACCESSIBLE</span><SoTag tone="success">READY</SoTag></div>
             <div className="playground__system-row"><span><Layers3 size={14} /> SEMANTIC TOKENS</span><b>--so-*</b></div>
-            <div className="playground__system-row"><span><Boxes size={14} /> COMPONENTS</span><b>43</b></div>
+            <div className="playground__system-row"><span><Boxes size={14} /> COMPONENTS</span><b>45</b></div>
           </SoCard>
         </section>
 
@@ -497,86 +558,80 @@ function Playground({
         <section className="playground__section">
           <div className="playground__section-title"><span>05</span><h2>AI 会话与工作区</h2></div>
           <div className="playground__grid">
-            <SoCard title="AI 会话输入" description="leading / trailing 插槽、模型选择、附件预览与按住说话">
+            <SoCard title="AI 会话输入" description="内建附件行、访问权限选择器与三态发送按钮">
               <div className="playground__stack">
                 <SoChatComposer
                   voice
+                  voiceMode="toggle"
+                  recording={recording}
+                  onRecordingChange={(next) => {
+                    setRecording(next);
+                    message.info(next ? '开始录音' : '录音结束');
+                  }}
+                  busy={replying}
+                  onStop={() => {
+                    setReplying(false);
+                    message.info('已中断生成');
+                  }}
+                  accessOptions={accessTiers}
+                  accessMode={accessMode}
+                  onAccessModeChange={(key, option) => {
+                    setAccessMode(key);
+                    message.info(`访问权限已设为：${String(option.label)}`);
+                  }}
+                  accept="image/*,.pdf,.zip"
+                  onAddFiles={addComposerFiles}
                   leading={
-                    <>
-                      <SoButton
-                        variant="ghost"
-                        size="small"
-                        className="playground__composer-icon"
-                        aria-label="添加内容"
-                        icon={<Plus size={16} />}
-                        onClick={() => message.info('添加上下文')}
-                      />
-                      <SoButton
-                        variant="ghost"
-                        size="small"
-                        className="playground__composer-icon"
-                        aria-label="添加附件"
-                        icon={<Paperclip size={15} />}
-                        onClick={() =>
-                          setComposerAttachments((current) => [
-                            ...current,
-                            {
-                              key: `attachment-${Date.now()}-${current.length + 1}`,
-                              name: `附件-${current.length + 1}.png`,
-                              preview: <span className="playground__attachment-preview">PNG</span>
-                            }
-                          ])
-                        }
-                      />
-                      <SoButton
-                        variant="ghost"
-                        size="small"
-                        leftIcon={<ShieldCheck size={14} />}
-                        rightIcon={<ChevronDown size={12} />}
-                        onClick={() => message.info('切换访问权限')}
-                      >
-                        完全访问
-                      </SoButton>
-                    </>
+                    <SoButton
+                      variant="ghost"
+                      size="small"
+                      className="playground__composer-icon"
+                      aria-label="添加内容"
+                      icon={<Plus size={16} />}
+                      onClick={() => message.info('添加上下文')}
+                    />
                   }
                   trailing={
-                    <>
-                      <SoModelPicker
-                        options={modelOptions}
-                        value={composerModel}
-                        detail="最大"
-                        onValueChange={(option) => {
-                          setComposerModel(option.key);
-                          message.info(`已切换模型：${String(option.label)}`);
-                        }}
-                        onManage={() => message.info('打开模型管理')}
-                      />
-                      <SoButton
-                        variant="ghost"
-                        size="small"
-                        className="playground__composer-icon"
-                        aria-label="语音输入"
-                        icon={<Mic size={15} />}
-                        onClick={() => message.info('语音输入')}
-                      />
-                    </>
+                    <SoModelPicker
+                      options={modelOptions}
+                      value={composerModel}
+                      detail="最大"
+                      onValueChange={(option) => {
+                        setComposerModel(option.key);
+                        message.info(`已切换模型：${String(option.label)}`);
+                      }}
+                      onManage={() => message.info('打开模型管理')}
+                    />
                   }
                   attachments={composerAttachments}
-                  onRemoveAttachment={(key) =>
-                    setComposerAttachments((current) =>
-                      current.filter((item) => item.key !== key)
-                    )
-                  }
+                  onRemoveAttachment={dropComposerAttachment}
                   onSubmit={(value) => {
                     const count = composerAttachments.length;
+                    composerAttachments.forEach((item) => {
+                      if (item.src?.startsWith('blob:')) URL.revokeObjectURL(item.src);
+                    });
+                    setComposerAttachments([]);
+                    setReplying(true);
+                    window.setTimeout(() => setReplying(false), 1600);
                     message.success(
                       value.trim() ? `已发送：${value.trim()}` : `已发送 ${count} 个附件`
                     );
-                    setComposerAttachments([]);
                   }}
                 />
                 <div className="playground__hint">
-                  <Sparkles size={14} /> 左右两组工具栏由 leading / trailing 插槽接管；空输入时主按钮为按住说话，输入文字或添加附件后切换为发送。
+                  <Sparkles size={14} /> 粘贴截图或点回形针都进同一条 `onAddFiles` 通道（origin 区分两者）；访问权限档位由 `accessOptions` 提供，库不内置档位内容；发送位按 busy → 录音 → 上箭头 取优先级，麦克风是独立按钮。
+                </div>
+                <div className="playground__row playground__row--wrap">
+                  <SoAttachmentCard name="巡检报告.pdf" kind="file" bytes={1536000} />
+                  <SoAttachmentCard name="big-dataset.zip" kind="file" bytes={82315212} mediaSize={88} status="uploading" />
+                  <SoAttachmentCard
+                    name="scene-export.fbx"
+                    kind="file"
+                    bytes={24117248}
+                    status="error"
+                    onRemove={() => message.info('已移除 scene-export.fbx')}
+                  />
+                  <SoAttachmentCard name="screenshot.png" src={shotSrc} onPreview={() => message.info('放大交给消费者')} />
                 </div>
               </div>
             </SoCard>
@@ -755,6 +810,68 @@ function Playground({
             />
           </div>
         </section>
+        <section className="playground__section">
+          <div className="playground__section-title"><span>08</span><h2>工作区排版与可拖动侧栏</h2></div>
+          <div className="playground__stack">
+            <SoWorktable
+              resizable
+              defaultAsideWidth={220}
+              minAsideWidth={180}
+              maxAsideWidth={420}
+              onAsideWidthChange={setSashWidth}
+              style={{ height: 340 }}
+              header={
+                <>
+                  <SoTag tone="primary">资产库</SoTag>
+                  <span style={{ fontSize: 11 }}>128 个资产 · 3 个处理中</span>
+                </>
+              }
+              aside={
+                <SoMenu
+                  mode="vertical"
+                  ariaLabel="工作区侧栏"
+                  selectedKey={menuSelected}
+                  onSelect={(item) => setMenuSelected(item.key)}
+                  items={[
+                    { key: 'assets', label: '资产库', icon: <FolderKanban size={15} />, badge: '128' },
+                    { key: 'members', label: '成员管理', icon: <CircleUserRound size={15} /> },
+                    { key: 'settings', label: '工作区设置', icon: <Settings2 size={15} /> },
+                    { key: 'archive', label: '已归档', icon: <Boxes size={15} /> }
+                  ]}
+                />
+              }
+              main={
+                <SoTable
+                  size="small"
+                  columns={columns}
+                  data={rows}
+                  rowKey="id"
+                  expandable={{
+                    expandedRowKeys: expandedRows,
+                    onExpandedRowsChange: (keys) => setExpandedRows(keys.map(String)),
+                    expandedRowRender: (row) => <span style={{ fontSize: 12 }}>{row.name} 的构建产物与依赖清单。</span>
+                  }}
+                />
+              }
+            />
+            <div className="playground__hint">
+              <Layers3 size={14} /> 按住分隔条拖动调宽（180–420px 钳制），双击复位，聚焦后 ← / → 走 8px、Shift 加速到 32px、Home / End 贴边界；
+              onAsideWidthChange 最近回报的宽度是 <b>{sashWidth ?? 220}px</b>。
+            </div>
+            <SoWorktable
+              asideWidth={200}
+              style={{ height: 220 }}
+              header={<span style={{ fontSize: 11 }}>固定 200px 侧栏：未开启 resizable，DOM 里没有 separator</span>}
+              aside={
+                <SoTimeline
+                  items={[{ key: 'ship', title: '发布 0.3.1', content: '轨道维修站' }, { key: 'sync', title: '同步素材', content: '边境哨兵' }]}
+                />
+              }
+              main={<SoEmpty preset="data" />}
+            />
+          </div>
+        </section>
+
       </main>
 
       <footer className="playground__footer"><span>soforge-design</span><span>语义令牌 · 可访问交互 · npm ready</span></footer>

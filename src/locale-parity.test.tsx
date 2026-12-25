@@ -40,7 +40,7 @@ describe('enUS string set', () => {
   it('covers exactly the keys zhCN declares', () => {
     const enKeys = Object.keys(enUS).sort();
     expect(enKeys).toEqual(Object.keys(zhCN).sort());
-    expect(enKeys.length).toBe(73);
+    expect(enKeys.length).toBe(81);
   });
 
   it('keeps every {placeholder} brace pair with zhCN', () => {

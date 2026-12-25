@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   SoAlert,
+  SoAttachmentCard,
   SoAvatar,
   SoBadge,
   SoBreadcrumb,
@@ -46,13 +47,14 @@ import {
   SoTimeline,
   SoTooltip,
   SoTextarea,
+  SoWorktable,
   ThemeProvider
 } from './index.js';
 
 const trigger = <SoButton>触发</SoButton>;
 
 /**
- * G0-2：全库 43 个组件都接 `rootRef`，语义是「组件在文档流里的根节点」。
+ * G0-2：全库 45 个组件都接 `rootRef`，语义是「组件在文档流里的根节点」。
  * 断言只用两条通用事实，避免和类名/文案耦合：
  * ① 拿到的节点等于本次 render 的最外层元素（`container.firstElementChild`）；
  * ② 它的宿主标签与接口里 `SoRootRefProps<T>` 声明的元素类型一致（防止内部偷偷 cast）。
@@ -69,6 +71,7 @@ interface RootCase {
 
 const rootCases: RootCase[] = [
   { name: 'SoAlert', tag: 'DIV', render: (r) => <SoAlert rootRef={r} title="提示" /> },
+  { name: 'SoAttachmentCard', tag: 'DIV', render: (r) => <SoAttachmentCard rootRef={r} name="shot.png" /> },
   { name: 'SoAvatar', tag: 'SPAN', render: (r) => <SoAvatar rootRef={r} fallback="SM" /> },
   { name: 'SoBadge', tag: 'SPAN', render: (r) => <SoBadge rootRef={r} count={3}>{trigger}</SoBadge> },
   {
@@ -228,6 +231,13 @@ const rootCases: RootCase[] = [
     tag: 'BUTTON',
     render: (r) => <SoTooltip rootRef={r} content="提示">{trigger}</SoTooltip>
   },
+  {
+    name: 'SoWorktable',
+    tag: 'SECTION',
+    render: (r) => (
+      <SoWorktable rootRef={r} header="顶" aside="侧" main="主" />
+    )
+  },
   // 以下 6 个是原本只有 forwardRef 的控件：rootRef 与 ref 可能同指一个元素，也可能分指容器与控件
   { name: 'SoButton', tag: 'BUTTON', render: (r) => <SoButton rootRef={r}>保存</SoButton> },
   { name: 'SoCheckbox', tag: 'LABEL', render: (r) => <SoCheckbox rootRef={r} label="自动巡检" /> },
@@ -364,12 +374,12 @@ describe('native field census (isolated renders)', () => {
       'SoSelect',
       'SoTextarea'
     ]);
+    // SoPagination 只剩 SoSelect 的隐藏注册 input：留在 withField，退出 focusable。
     expect(focusable).toEqual([
       'SoChatComposer',
       'SoCheckbox',
       'SoCheckboxGroup',
       'SoInput',
-      'SoPagination',
       'SoRadio',
       'SoRadioGroup',
       'SoSelect',

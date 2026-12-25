@@ -83,8 +83,8 @@ describe('默认实现', () => {
 
   // 断言的是「能渲染出 lucide 图形」而不是 typeof === 'function'：lucide 的图标是
   // forwardRef 组件，typeof 是 'object'，按 function 断言会假红。
-  it('注册表覆盖 27 个图标位，逐个都渲染出 lucide 默认图形', () => {
-    expect(SO_ICON_NAMES).toHaveLength(27);
+  it('注册表覆盖 30 个图标位，逐个都渲染出 lucide 默认图形', () => {
+    expect(SO_ICON_NAMES).toHaveLength(30);
     for (const name of SO_ICON_NAMES) {
       const Icon = resolveIcon(name);
       const { container } = render(<Icon size={16} />);

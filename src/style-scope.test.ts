@@ -7,9 +7,8 @@ import { describe, expect, it } from 'vitest';
  *
  * The library CSS is imported by the host document, so any selector that reaches the
  * host's own `:root` / `html` / `body` / `*` without a theme attribute qualifier is a
- * leak. `src/styles/styles.css:3345` (numbering as of that fix; the block now sits at
- * `src/styles/styles.css:3444` after the two focus-indicator rounds) shipped
- * exactly that — an indented `:root,` inside
+ * leak. `src/styles/styles.css:3345` (numbering as of that fix) shipped exactly that — an
+ * indented `:root,` inside
  * `@media (pointer: coarse), (max-width: 640px)` — and rewrote the root font size of
  * every host page on touch or narrow viewports (acceptance BLK-1).
  *
@@ -154,8 +153,8 @@ const lineOf = (css: string, index: number) => css.slice(0, index).split('\n').l
  *     element list inside; `:where(html[data-so-theme])` still gates, `:where(button)` still
  *     leaks.
  *   - A `so-` class anywhere in the segment scopes the target to a subtree the library
- *     renders, which is the convention the 640 namespaced segments rely on (asserted by
- *     `selectorCensus` below, so the figure cannot rot again).
+ *     renders, which is the convention the namespaced-segment count below relies on
+ *     (`selectorCensus`, so the figure is measured there and never quoted here).
  *   - `@keyframes` steps and `@font-face` descriptors are exempt (they never match an
  *     element). `@media` and `@supports` are NOT exemptions: a conditional at-rule guards
  *     when a declaration applies, not which node it can reach, so `@supports (…) { button {
@@ -369,8 +368,27 @@ function selectorCensus(css: string) {
 // AI workflow 轮（SoChatComposer / SoModelPicker / SoSessionStatus）+53 段 → 727 / 719：三个新
 // 组件的样式连同它们进共享焦点载体组、触摸命中区与 reduced-motion 白名单的条目；全部落在
 // `.so-` 命名空间内，themeGated / hostPainting / leaks 仍为 32 / 9 / 0。
-const SRC_STYLESHEET_CENSUS = { segments: 727, namespaced: 719, themeGated: 32, hostPainting: 9, leaks: 0 };
-const DIST_STYLESHEET_CENSUS = { segments: 727, namespaced: 719, themeGated: 32, hostPainting: 9, leaks: 0 };
+// SoWorktable 轮 +22 段 → 749 / 741：三区域排版与其两条降级修饰类、sash 的命中条与可见线
+// （`::after`）、命中条进 coarse 触摸目标块的那 1 段、拖动期的 `user-select` 锁、共享焦点载体组的
+// 1 段、reduced-motion 白名单的 1 段，以及并入既有 480 断点块的 6 段堆叠降级。全部落在 `.so-`
+// 命名空间内，themeGated / hostPainting / leaks 仍为 32 / 9 / 0（新增段没有主题门，也没有裸
+// `:root`/`html`/`body`/`*`）。
+// SoChatComposer 三项完全体轮 +24 段 → 773 / 765：附件卡从 composer 里搬出来自成一套
+// （`.so-attachment-card*` 15 段，减掉旧的 `.so-chat-composer__attachment*` 7 段＝净 +8）、内建访问
+// 权限选择器 12 段（含麦克风按下态与隐藏的 file input 各 1 段）、共享焦点载体组 +2（`.so-attachment-card__preview`
+// 与 `.so-chat-composer__access-trigger`；`__attachment-remove` → `__remove` 是改名，不增段）、
+// coarse 触摸块 +1、reduced-motion 白名单 +1。themeGated / hostPainting / leaks 仍为 32 / 9 / 0。
+// SoChatComposer 修复轮 +2 段 → 775 / 767：`selectorCensus` 按逗号项计段，本轮把
+// `[aria-checked='true']` 那一项并进了 `.so-dropdown__item--danger` 的选择器组（+1），又为勾选符
+// 新写了一条同态覆写规则（+1）。菜单描述行换用现成 `--so-color-text-secondary` 只动声明、不动
+// 选择器，不占段。themeGated / hostPainting / leaks 仍为 32 / 9 / 0（新增段仍是 `.so-` 类名/属性
+// 选择器，无主题门、不触宿主节点）。
+// SoAttachmentCard 卡尺传参轮 +0 段 → 775 / 767 不变：本棒只动声明与档名——卡片基础规则的
+// width/height 换成 `var(--so-attachment-card-w, 64px)` / `-h` 兜底（默认值留在样式表，JS 只在
+// `mediaSize` 合法时写属性），展示类 `__size` 改名 `__bytes`（改名不占段）。
+// themeGated / hostPainting / leaks 仍为 32 / 9 / 0。
+const SRC_STYLESHEET_CENSUS = { segments: 775, namespaced: 767, themeGated: 32, hostPainting: 9, leaks: 0 };
+const DIST_STYLESHEET_CENSUS = { segments: 775, namespaced: 767, themeGated: 32, hostPainting: 9, leaks: 0 };
 
 function readSource(rel: string): string | undefined {
   const abs = resolve(process.cwd(), rel);
@@ -402,8 +420,8 @@ describe('host selector isolation (P0-2)', () => {
     expect(hostTargets('svg { color: red }').leaks.map((t) => t.segment)).toEqual(['svg']);
     expect(hostTargets('div.host-thing { color: red }').leaks.map((t) => t.elements)).toEqual([['div']]);
     // A `so-` class anywhere scopes the target to a subtree the library renders, which is
-    // the convention the 640 namespaced segments rely on — so this one is deliberately not
-    // a leak, and dropping the prefix turns it back into one.
+    // the convention the namespaced-segment census below relies on — so this one is
+    // deliberately not a leak, and dropping the prefix turns it back into one.
     expect(hostTargets('div.so-thing { color: red }').leaks).toEqual([]);
     expect(hostTargets('div.thing { color: red }').leaks.map((t) => t.elements)).toEqual([['div']]);
     expect(hostTargets('.so-x, a, .so-y { color: red }').leaks.map((t) => t.segment)).toEqual(['a']);
@@ -502,8 +520,9 @@ describe('host selector isolation (P0-2)', () => {
 
   it('counts the leak it is meant to catch (sensitivity guard, no line-start anchor)', () => {
     // Verbatim shape of src/styles/styles.css:3345 before the fix — indented inside an
-    // @media block, which is exactly what `grep -c '^:root'` reported as 0. The same
-    // @media block now starts at `src/styles/styles.css:3445` (measured after GAPS §9.10).
+    // @media block, which is exactly what `grep -c '^:root'` reported as 0. That block is the
+    // one whose first rule is `html[data-so-theme] body { font-size: 14px }` — named rather
+    // than numbered, because numbering it went stale twice after GAPS §9.10 recorded the line.
     const leaky = [
       '@media (pointer: coarse), (max-width: 640px) {',
       '  :root,',
@@ -533,14 +552,18 @@ describe('host selector isolation (P0-2)', () => {
       const { targets, leaks } = hostTargets(css);
 
       // Nine, derived from the source rather than tuned to a green run: the theme root (line
-      // 10), the two body rules (20 and the @media one at 3446), the border-box trio (29),
-      // the two :where form-control resets (35, 39) and the popconfirm icon (3364). Every
-      // one carries a positive gate; nothing else in the 3,599-line file paints a host node.
+      // 10), the two body rules (20, and the one under `@media (pointer: coarse), (max-width:
+      // 640px)`), the border-box trio (29), the two :where form-control resets (35, 39) and
+      // `.so-popconfirm__warning > svg`. Every one carries a positive gate; nothing else in the
+      // stylesheet paints a host node. The last two were still quoted as line numbers until the
+      // worktable round; they name the rule instead, because every stylesheet round moves every
+      // anchor below the first one — a line count quoted here would be stale by the next round.
       // Numbers re-read on 2026-12-12 after the @layer wrap inserted 14 lines ahead of them,
       // on 2026-12-13 after the focus round's +13/+9/+10 offsets (GAPS §9.8), after the
       // all-inner round's +25 lines (GAPS §9.9), and after G-6's +1 selector line (§9.10).
       // The AI workflow block (SoChatComposer / SoModelPicker / SoSessionStatus) adds only
-      // `.so-`-scoped selectors, so the same nine host-painting segments remain.
+      // `.so-`-scoped selectors, so the same nine host-painting segments remain, and so does the
+      // worktable block (`.so-worktable*` plus one `data-resizing` attribute selector on the root).
       expect(leaks.map((t) => describeTarget(source, t)), `${source} unscoped leaks`).toEqual([]);
       expect(targets.length, `${source} host-painting segments`).toBe(9);
       expect(targets.map(signature).sort(), source).toEqual([...STYLESHEET_BASELINE].sort());

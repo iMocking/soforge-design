@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { SoButton, SoInput, SoModal, SoSelect, SoTable } from './index.js';
+import { SoButton, SoInput, SoModal, SoSelect, SoTable, SoWorktable } from './index.js';
 
 // vitest 会把 `import.meta.url` 变成非 file: URL，仓库既有套件（public-types / icon-registry）都用 cwd 定位。
 const root = resolve(process.cwd());
@@ -114,16 +114,17 @@ const inject = (component: string, keys: string[]) => ({
 const declaredTotal = components.reduce((sum, c) => sum + declaredKeys(c).length, 0);
 
 describe('declared part keys are enumerated from source', () => {
-  it('finds the five G0-3 components and their key counts', () => {
-    expect(components).toEqual(['SoButton', 'SoInput', 'SoModal', 'SoSelect', 'SoTable']);
+  it('finds the six components that declare part keys and their key counts', () => {
+    expect(components).toEqual(['SoButton', 'SoInput', 'SoModal', 'SoSelect', 'SoTable', 'SoWorktable']);
     expect(Object.fromEntries(components.map((c) => [c, declaredKeys(c).length]))).toEqual({
       SoButton: 3,
       SoInput: 9,
       SoModal: 8,
       SoSelect: 16,
-      SoTable: 14
+      SoTable: 14,
+      SoWorktable: 5
     });
-    expect(declaredTotal).toBe(50);
+    expect(declaredTotal).toBe(55);
   });
 });
 
@@ -246,6 +247,15 @@ describe('classNames and styles both reach the DOM for every declared part key',
       () => (
         <SoTable loading columns={[{ key: 'a', title: 'A' }]} rowKey="a" data={[{ a: 1 }]} {...inject('SoTable', ['loading'])} />
       )
+    );
+  });
+
+  it('SoWorktable (5 keys; resizer only exists with resizable)', () => {
+    const keys = ['root', 'header', 'aside', 'main', 'resizer'];
+    probe(
+      'SoWorktable',
+      keys,
+      () => <SoWorktable resizable header="顶" aside="侧" main="主" {...inject('SoWorktable', keys)} />
     );
   });
 

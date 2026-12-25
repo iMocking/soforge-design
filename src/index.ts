@@ -50,9 +50,12 @@ export { SoTextarea } from './components/SoTextarea.js';
 export type { SoTextareaProps, SoTextareaSize, SoTextareaResize } from './components/SoTextarea.js';
 export { SoChatComposer } from './components/SoChatComposer.js';
 export type {
+  SoChatComposerAccessOption,
   SoChatComposerAttachment,
   SoChatComposerProps
 } from './components/SoChatComposer.js';
+export { SoAttachmentCard } from './components/SoAttachmentCard.js';
+export type { SoAttachmentCardProps } from './components/SoAttachmentCard.js';
 export { SoSelect } from './components/SoSelect.js';
 export type {
   SoSelectPart,
@@ -176,3 +179,5 @@ export { SoSpace } from './components/SoSpace.js';
 export type { SoSpaceProps } from './components/SoSpace.js';
 export { SoResult } from './components/SoResult.js';
 export type { SoResultProps, SoResultStatus } from './components/SoResult.js';
+export { SoWorktable } from './components/SoWorktable.js';
+export type { SoWorktablePart, SoWorktableProps } from './components/SoWorktable.js';

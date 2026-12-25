@@ -97,20 +97,27 @@ html[data-so-theme] *::after {
 .so-switch:focus-visible,
 .so-checkbox__box:focus-visible,
 .so-checkbox__native:focus-visible + .so-checkbox__box,
-/* 本轮补齐：以下部件此前在 styles.css 里没有任何焦点载体，键盘焦点露出的是浏览器 UA 环，
-   而 UA 环画在 border box 之外（Chrome 的 computed `outline-offset` 仍是 0，只看偏移量抓不到它）。
-   内侧带补上以后，「盒外不得有高亮环」才在全量探针上成立。 */
+/* §9.9 焦点内侧化轮补齐：本组从 `.so-control__clear` 起的部件此前在 styles.css 里没有任何
+   焦点载体，键盘焦点露出的是浏览器 UA 环，而 UA 环画在 border box 之外（Chrome 的 computed
+   `outline-offset` 仍是 0，只看偏移量抓不到它）。内侧带补上以后，「盒外不得有高亮环」才在
+   全量探针上成立。本组后来只增不减，段数账目见 `src/style-scope.test.ts` 的
+   `SRC_STYLESHEET_CENSUS` 注释：§9.10 B 桶 G-6 进 `.so-dropdown__trigger`，SoWorktable 轮进
+   `.so-worktable__resizer`，SoChatComposer 三项完全体轮进 `.so-attachment-card__preview` 与
+   `.so-chat-composer__access-trigger`——所以这里不写「本轮」。 */
 .so-control__clear:focus-visible,
 .so-chat-composer:focus-within,
-.so-chat-composer__attachment-remove:focus-visible,
+.so-attachment-card__remove:focus-visible,
+.so-attachment-card__preview:focus-visible,
 .so-date-picker__day:focus-visible,
 .so-option:focus-visible,
 .so-dropdown__item:focus-visible,
 .so-dropdown__trigger:focus-visible,
 .so-model-picker__trigger:focus-visible,
+.so-chat-composer__access-trigger:focus-visible,
 .so-mobile-nav__item:focus-visible,
 .so-table__sort:focus-visible,
-.so-tabs__panel:focus-visible {
+.so-tabs__panel:focus-visible,
+.so-worktable__resizer:focus-visible {
   outline: 2px solid var(--so-color-focus);
   outline-offset: -2px;
 }
@@ -118,7 +125,7 @@ html[data-so-theme] *::after {
 /* 带色不用 danger（G-4，与 A′-F1 同类）：静止态它自身 1px 边框就是 `--so-color-danger`，内侧带又压在边框的
    位置上 ⇒ 带/框比恒等 1.00（六模式实测，判据登记在 GAPS §9.10 G-4），走焦只剩粗细差；改复用既有派生带色
    `--so-color-focus-on-accent`，错误态继续由 danger 边框 + `aria-invalid` + 文案承载（本轮不新增第三个带色令牌）。
-   两条路径都写成 (0,3,0)：`.so-textarea:focus-within`（:526）同为 (0,2,0) 且用 `outline` 简写，靠源码顺序取胜会把颜色复位。 */
+   两条路径都写成 (0,3,0)：`.so-textarea:focus-within` 那条静止态规则同为 (0,2,0) 且用 `outline` 简写，靠源码顺序取胜会把颜色复位。 */
 .so-control.so-control--invalid:focus-within,
 .so-textarea.so-textarea--invalid:focus-within {
   outline-color: var(--so-color-focus-on-accent);
@@ -698,9 +705,20 @@ html[data-theme-style='daylight'] .so-popover {
   min-width: 0;
 }
 
+/* 描述行用 secondary 而非 tertiary：菜单里的第二行是「可选项的说明」而不是元信息水印，
+   它必须过 AA。tertiary 在 `--so-color-bg-popover` 上实测 ironcore:dark 只有 3.552
+   （ironcore:light 4.616 / nexus:dark 5.317 / nexus:light 4.969 / daylight:light 5.470），
+   即默认皮里它只到 AAA 大字号门槛以下的 3:1 档。secondary 同一张面上五皮最低 4.788
+   （ironcore:dark），其余 6.401 / 5.317 / 7.938 / 5.470 —— nexus 与 daylight 两块预设把这两枚
+   token 定义成同一个值（`tokens.css` 里各自的 secondary / tertiary 行），换 token 只让过线的更过线、
+   不过线的那档抬到线上。
+   由 contrast.test.ts 的 muted-ink 闸门锁住（0% 着色，四张宿主面 × 五皮）。
+   已知残留（按 0.4.0 处理，本批不动）：**选中行**里的描述行落在 `aria-checked` 那条
+   10% primary 着色底上，同一枚 secondary 在该面上 ironcore:dark 实测 3.984、nexus:dark
+   4.308（改前 tertiary 是 2.956 / 4.308），仍不足 4.5；未选中行（0% 着色面）五皮全过。 */
 .so-option__description,
 .so-dropdown__description {
-  color: var(--so-color-text-tertiary);
+  color: var(--so-color-text-secondary);
   font-size: 10px;
   line-height: 1.4;
 }
@@ -713,7 +731,15 @@ html[data-theme-style='daylight'] .so-popover {
   min-width: 0;
 }
 
-.so-dropdown__item--danger {
+/* 高危档在「已选中」时也必须保持 danger 色：上面的 `.so-dropdown__item[aria-checked='true']` 是
+   (0,2,0)，光靠 `.so-dropdown__item--danger` (0,1,0) 会被它盖掉，于是选中行翻成 primary —— 档位
+   语义恰恰在「已经选了它」那一刻最需要露出。补同族的属性形制把特异性抬到同级，靠源码顺序取胜；
+   背色（10% primary 底）保留，只换前景。`.so-option` 半族没有 danger 变体（`SoSelect` 的项没有
+   该字段），所以这里只有 dropdown 一族需要修；`.so-menu__item--danger > .so-menu__trigger` 与
+   `.so-menu__item--selected > .so-menu__trigger` 同为 (0,2,0) 且 danger 那条排在后面，本就没有
+   这个问题。 */
+.so-dropdown__item--danger,
+.so-dropdown__item--danger[aria-checked='true'] {
   color: var(--so-color-danger);
 }
 
@@ -1150,6 +1176,12 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 
 .so-dropdown__item[aria-checked='true'] .so-dropdown__check {
   color: var(--so-color-primary);
+}
+
+/* 勾选符跟着行色走：danger 行被选中时它也是「该档位正在生效」的标记，染成 primary 就把高危
+   读成了普通项。与上面那条同为 (0,3,0)，靠源码顺序取胜。 */
+.so-dropdown__item--danger[aria-checked='true'] .so-dropdown__check {
+  color: var(--so-color-danger);
 }
 
 .so-tag {
@@ -3422,59 +3454,8 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   gap: 8px;
 }
 
-.so-chat-composer__attachment {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-}
-
-.so-chat-composer__attachment-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border: var(--so-border-width-control) solid var(--so-color-border);
-  border-radius: var(--so-radius-control);
-  background: var(--so-color-bg-muted);
-  color: var(--so-color-text-secondary);
-  overflow: hidden;
-}
-
-.so-chat-composer__attachment-fallback {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.so-chat-composer__attachment-remove {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: var(--so-border-width-control) solid var(--so-color-border);
-  border-radius: 999px;
-  background: var(--so-color-bg-popover);
-  color: var(--so-color-text-secondary);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
-}
-
-.so-chat-composer__attachment:hover .so-chat-composer__attachment-remove,
-.so-chat-composer__attachment:focus-within .so-chat-composer__attachment-remove {
-  opacity: 1;
-}
-
-.so-chat-composer__attachment-remove:hover {
-  color: var(--so-color-text);
-  background: var(--so-color-bg-muted);
-}
+/* 附件卡不再有这里的规则：本轮把它提成独立组件 `SoAttachmentCard`（`.so-attachment-card*`，
+   见下面 SoSessionStatus 之后那一节），composer 只留 `__attachments` 这个容器。不保留旧类名做兼容。 */
 
 .so-chat-composer__input {
   display: block;
@@ -3536,6 +3517,81 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 .so-chat-composer__action--active {
   background: var(--so-color-primary-hover);
   transform: translateY(1px);
+}
+
+/* 独立麦克风钮（toggle 形制）的按下态。按下必须同时换掉色相以外的一维（填充底 + aria-pressed），
+   默认橙皮下 primary 本身就是橙，只改 color 读不出「已按下」。 */
+.so-chat-composer__mic--active {
+  color: var(--so-color-primary);
+  background: color-mix(in srgb, var(--so-color-primary) 18%, transparent);
+}
+
+/* 附件入口后面跟一个原生 file input，它只借浏览器的选择器，不参与排版与焦点序。 */
+.so-chat-composer__file {
+  display: none;
+}
+
+/* 内建访问权限选择器：触发器形制照抄 `SoModelPicker`（同一档控件高度、同样的 caret 旋转），
+   因为两者在工具栏里就是邻居；差别只在档位差靠「图标 + 文案」承载，色只作第二通道。 */
+.so-chat-composer__access {
+  max-width: 100%;
+}
+
+.so-chat-composer__access-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--so-control-height-small);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--so-radius-control);
+  background: transparent;
+  color: var(--so-color-text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.so-chat-composer__access-trigger:hover:not(:disabled) {
+  background: var(--so-color-hover-overlay);
+}
+
+.so-chat-composer__access-trigger:disabled {
+  color: var(--so-color-disabled-text);
+  cursor: not-allowed;
+}
+
+.so-chat-composer__access-trigger[data-access-tone='danger']:not(:disabled) {
+  color: var(--so-color-danger);
+}
+
+.so-chat-composer__access-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.so-chat-composer__access-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.so-chat-composer__access-label--placeholder {
+  color: var(--so-color-text-tertiary);
+}
+
+.so-chat-composer__access-caret {
+  flex: 0 0 auto;
+  color: var(--so-color-text-tertiary);
+  transition: transform 160ms ease;
+}
+
+.so-chat-composer__access-trigger[aria-expanded='true'] .so-chat-composer__access-caret {
+  transform: rotate(180deg);
 }
 
 .so-model-picker {
@@ -3697,6 +3753,242 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   color: var(--so-color-text);
 }
 
+/* SoAttachmentCard：默认 **64×64 方形**缩略图卡，卡尺走根节点的两个自定义属性（G-1 的
+   `mediaSize` → `--so-attachment-card-w` / `--so-attachment-card-h`）。默认值写在这里的
+   `var(…, 64px)` 兜底、不写进 JS：未传 `mediaSize` 时组件根本不下 `style`，消费者的 class 与
+   `partStyle` 排在样式表之后仍压得过这个默认（G0-3），内联则会稳压一切。
+   根节点不裁切——右上角的 ✕ 画在盒子外面，裁了就看不见；裁切与圆角继承都交给 `__media`，
+   图在那里做 cover。出盒量也不是声明里那个 6：`top/right: -6px` 的包含块是卡片的**填充盒**，
+   可见的边框盒外面还套着一圈 `--so-border-width-control` ⇒ 实测外溢 = 6 − 边框宽，即 ironcore
+   4px（2px）、nexus / daylight 5px（1px）；真浏览器读数按卡右沿 vs 钮右沿取差复验过这两档。 */
+.so-attachment-card {
+  position: relative;
+  width: var(--so-attachment-card-w, 64px);
+  height: var(--so-attachment-card-h, 64px);
+  flex: 0 0 auto;
+  border: var(--so-border-width-control) solid var(--so-color-border);
+  border-radius: var(--so-radius-card);
+  background: var(--so-color-bg-muted);
+  color: var(--so-color-text-secondary);
+}
+
+.so-attachment-card--error {
+  border-color: var(--so-color-danger);
+}
+
+.so-attachment-card__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.so-attachment-card--uploading .so-attachment-card__media {
+  opacity: 0.55;
+}
+
+.so-attachment-card__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.so-attachment-card__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.so-attachment-card__fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.so-attachment-card__ext {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--so-color-text-secondary);
+}
+
+/* `__size` → `__bytes`：卡尺做成 prop 之后 `size` 同时是字节数与尺寸两义，展示行按内容命名。
+   类名这一半属 CSS-side breaking，与 `.so-chat-composer__attachment*` 硬迁同批（无工具通道）。 */
+.so-attachment-card__bytes {
+  font-size: 10px;
+  color: var(--so-color-text-tertiary);
+}
+
+.so-attachment-card__spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  color: var(--so-color-text-secondary);
+}
+
+.so-attachment-card__status {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: inline-flex;
+  color: var(--so-color-danger);
+}
+
+.so-attachment-card__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: var(--so-border-width-control) solid var(--so-color-border);
+  border-radius: 999px;
+  background: var(--so-color-bg-popover);
+  color: var(--so-color-text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  /* 「看不见」与「不可点」必须成对写：`opacity: 0` 只关视觉，20×20 的命中面照旧参与命中测试，
+     而它压在缩略图右上角 14×14 —— 用户点图想预览，落到的却是不可撤销的删除（DEF-2）。
+     `pointer-events` 不影响 Tab 可达性：钮仍在 `.so-attachment-card__remove:focus-visible` 所在的
+     共享焦点载体组里，走焦经下面那条 `:focus-within` 把两个开关一起翻回来。 */
+  pointer-events: none;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.so-attachment-card:hover .so-attachment-card__remove,
+.so-attachment-card:focus-within .so-attachment-card__remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.so-attachment-card__remove:hover {
+  color: var(--so-color-text);
+  background: var(--so-color-bg-muted);
+}
+
+/* SoWorktable：三区域 CSS grid。侧栏宽度只有一个入点（根节点的 --so-worktable-aside-width），
+   排版与 sash 读写的是同一个值；缺哪个区域就整条模板降级，见下面两条 --no-* 修饰类。 */
+.so-worktable {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--so-worktable-aside-width, 260px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'header header' 'aside main';
+  gap: var(--so-space-gap);
+  height: 100%;
+  min-height: 0;
+}
+
+.so-worktable--no-header {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'aside main';
+}
+
+/* 没有侧栏就只剩一条列轨，区域串跟着收成单列（'header' 一行、'main' 一行），与上面基准那条的
+   行语义对齐：原先是 1 条轨配 2 列区域名，多余的列名要靠浏览器丢掉，口径也和下面 480px 块不一致。 */
+.so-worktable--no-aside {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'header' 'main';
+}
+
+.so-worktable--no-header.so-worktable--no-aside {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'main';
+}
+
+/* 拖动期间禁止选词：一次调宽不该顺手划出一片高亮，这是 sash 手感的一半。 */
+.so-worktable[data-resizing] {
+  user-select: none;
+}
+
+.so-worktable__header {
+  grid-area: header;
+  min-width: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--so-color-border);
+}
+
+/* 侧栏只纵不横：rail 里放过宽的内容时不该冒出一条底部横向滚动条，裁掉即可（sash 不在这里，见下）。
+   `position: relative` 保留，它现在是消费者绝对定位子节点的锚点，不再是 sash 的包含块。 */
+.so-worktable__aside {
+  grid-area: aside;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--so-color-border);
+}
+
+.so-worktable__main {
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* sash 不占 grid 列，所以关掉 resizable 时模板一字不改。它挂在根 `section` 上、按 `aside`
+   那条 grid area 定位（VS Code 的 sash 也是 pane 的兄弟节点而非子节点）：放进侧栏的话，
+   `right: -4px` 会算进侧栏的滚动溢出区、在底部撑出一条横向滚动条，而且侧栏一滚动 sash 就跟着跑。
+   8px 命中条压在边界上，可见的 1px 由 ::after 画在那条边界列上 —— 静止时不额外加重分隔线，
+   悬停 / 走焦 / 拖动才点亮。`right` 恒取宽度的一半（8px → -4px），于是命中条始终以边界列为中心，
+   下面 coarse 块把它整体换成触摸目标尺寸时不需要再改别的。 */
+.so-worktable__resizer {
+  position: absolute;
+  grid-area: aside;
+  top: 2px;
+  bottom: 2px;
+  right: -4px;
+  width: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.so-worktable__resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* 可见线定在命中条的正中，也就是两列的边界列上。用 50% 而不是写死 3px：coarse 块把命中条
+     换成 44px 后它仍落在同一条 1px 上（8px 时 50% - 1px = 3px，与写死同值）。 */
+  left: calc(50% - 1px);
+  width: 1px;
+  background: var(--so-color-focus);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.so-worktable__resizer:hover::after,
+.so-worktable__resizer:focus-visible::after,
+.so-worktable[data-resizing] .so-worktable__resizer::after {
+  opacity: 1;
+}
+
 @media (max-width: 480px) {
   .so-menu--vertical {
     width: 100%;
@@ -3744,6 +4036,37 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
     min-height: 200px;
     padding: 24px 16px;
   }
+
+  /* 窄屏整块堆叠：侧栏宽度不再由列约束（--so-worktable-aside-width 就此失效），sash 让位给纵向流。 */
+  .so-worktable {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: 'header' 'aside' 'main';
+  }
+
+  .so-worktable--no-header {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'aside' 'main';
+  }
+
+  .so-worktable--no-aside {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'header' 'main';
+  }
+
+  .so-worktable--no-header.so-worktable--no-aside {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'main';
+  }
+
+  .so-worktable__aside {
+    max-height: 200px;
+    border-right: 0;
+  }
+
+  .so-worktable__resizer {
+    display: none;
+  }
 }
 
 @media (pointer: coarse), (max-width: 640px) {
@@ -3758,6 +4081,11 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
 
   .so-chat-composer__action {
     width: var(--so-touch-target);
+  }
+
+  .so-chat-composer__access-trigger {
+    min-height: var(--so-touch-target);
+    font-size: 14px;
   }
 
   .so-model-picker__trigger {
@@ -3810,6 +4138,13 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
     width: var(--so-touch-target);
   }
 
+  /* sash 的 8px 命中条在手指下太小（同块其余部件都按 --so-touch-target 收口）。`right` 跟着取
+     一半，命中条仍以边界列为中心；可见线是 50% 锚点，自动跟过去，不用再覆写一次。 */
+  .so-worktable__resizer {
+    width: var(--so-touch-target);
+    right: calc(var(--so-touch-target) / -2);
+  }
+
   .so-menu {
     font-size: 14px;
   }
@@ -3839,13 +4174,31 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
     content: '';
   }
 
-  .so-chat-composer__attachment-remove {
+  .so-attachment-card__remove {
     opacity: 1;
+    /* 本块存在的理由是「手指没有 hover 可用」⇒ 常显，那么基线那条 `pointer-events: none` 在这里
+       必须一起翻回来，否则删除钮在触摸端成了只看得见按不动的死钮。 */
+    pointer-events: auto;
   }
 
-  .so-chat-composer__attachment-remove::before {
+  .so-attachment-card__remove::before {
     position: absolute;
-    inset: -12px;
+    /* 下限仍是 44×44，改的是**往哪个方向凑**（DEF-1：等边 -14px 把带子铺到 ✕ 的左和下，压住
+       缩略图 26×26 = 676/3600 = 18.8%、实测网格 169/900，而 coarse 档 ✕ 常显、点该区执行的是删除
+       而不是预览）。44 这笔账不变：按钮 20px 边盒、`--so-border-width-control` 2px ⇒ 包含块是
+       16px 填充盒，-12px 只得 40×40（实测 computed width 40px），所以 `.so-tag__close` /
+       `.so-control__clear` 一族用 -14px；本行宽向 16 + 0 + 28 = 44、高向 16 + 14 + 14 = 44，
+       computed width/height 读回都是 44px。侵入面因此只剩 12×26 = 312/3600 = 8.7%（实测 83/900）。
+       纵向两个 -14px 原样保留、28px 全给右：同排后继卡后画在上，带子抢不到它的命中（邻卡矩形内
+       实测只剩圆角处 1 格）。换行时方向换了：正上方卡被占 261 → 135 格，上一行右移一格的斜角卡
+       72 → 198 格，同一张卡的总被占面积不变（334 = 334）——吃掉的是**方向**而不是面积。另两笔
+       代价：附件行 scrollWidth − clientWidth 由 +16 抬到 +30（换行档 0 → +14）。
+       ≤5% 为什么不做：余量只有给上方才摸得到几何下限 12×12 = 144/3600 = 4.0%（inset:
+       -28px -28px 0 0），但那样带子顶到 composer 边框盒上方 16px，实测 composer 外 4/8/12/16px
+       处 elementFromPoint 仍返回删除钮 ⇒ 抢的是消费者 UI，换行档还更糟（106 格）。已登记，见
+       docs/CHAT-COMPOSER-PLAN.md §11-11。1px 边框档包含块 18×18 ⇒ 带子 46×46（与改前同为 46），
+       侵入 13×27 = 351/3844 = 9.13%。 */
+    inset: -14px -28px -14px 0;
     content: '';
   }
 
@@ -3913,12 +4266,14 @@ html[data-theme-style='daylight'] .so-tab[aria-selected='true'] {
   .so-control,
   .so-textarea,
   .so-chat-composer,
-  .so-chat-composer__attachment-remove,
+  .so-chat-composer__access-caret,
+  .so-attachment-card__remove,
   .so-model-picker__caret,
   .so-select__caret,
   .so-switch__track,
   .so-switch__thumb,
-  .so-card {
+  .so-card,
+  .so-worktable__resizer::after {
     animation: none !important;
     transition: none !important;
   }

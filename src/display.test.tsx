@@ -73,7 +73,9 @@ describe('display and feedback components', () => {
   it('resets to the first page when page size changes', () => {
     const onValueChange = vi.fn();
     render(<SoPagination total={100} currentPage={4} pageSize={10} onValueChange={onValueChange} />);
-    fireEvent.change(screen.getByLabelText('每页条数'), { target: { value: '20' } });
+    // 条数切换是 SoSelect，不是原生 <select>：先开面板，再点选项。
+    fireEvent.click(screen.getByLabelText('每页条数'));
+    fireEvent.click(screen.getByRole('option', { name: '20 条/页' }));
     expect(onValueChange).toHaveBeenCalledWith({ page: 1, pageSize: 20 });
   });
 

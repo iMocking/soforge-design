@@ -151,9 +151,9 @@ html[data-theme-style="daylight"] {
 html[data-theme-style="ironcore"][data-theme-mode="light"] {
   color-scheme: light;
   --so-color-primary: #854d0e;
-  /* 84% 而非 78%：`--so-color-primary-light` 唯一的消费者是 ironcore 主按钮渐变的 0% 停点
-     （`src/styles/styles.css:287`），那里 `--so-color-on-primary`（白）压在混合色上，78% 时极值只有 4.14。
-     下面 nexus/light 用同一比例，避免两套 light 皮肤走岔。 */
+  /* 84% 而非 78%：`--so-color-primary-light` 唯一的消费者是 ironcore 主按钮渐变的 0% 停点——
+     `src/styles/styles.css` 里 `html[data-theme-style='ironcore'] .so-button--primary` 的那条 `background`，
+     那里 `--so-color-on-primary`（白）压在混合色上，78% 时极值只有 4.14；nexus/light 同比例，免得两套 light 走岔。 */
   --so-color-primary-light: color-mix(in srgb, var(--so-color-primary) 84%, white);
   --so-color-primary-hover: #6d3f0b;
   --so-color-primary-active: #5b3409;

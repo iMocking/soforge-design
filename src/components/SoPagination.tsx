@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { clamp, cx, range, useChangeAlias, useControllableState, type SoRootRefProps } from '../utils.js';
 import { useIcon } from '../icon-registry.js';
 import { formatString, useLocale } from '../locale.js';
+import { SoSelect } from './SoSelect.js';
 
 export interface SoPaginationValue {
   page: number;
@@ -187,20 +188,16 @@ export function SoPagination({
       </ul>
       {showSizeChanger && (
         <div className="so-pagination__size">
-          <label className="so-control so-control--small">
-            <select
-              className="so-control__input"
-              aria-label={strings.pageSize}
-              value={normalizedPageSize}
-              onChange={(event) => changePageSize(Number(event.currentTarget.value))}
-            >
-              {sizeOptions.map((size) => (
-                <option key={size} value={size}>
-                  {formatString(strings.perPage, { size })}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SoSelect
+            size="small"
+            aria-label={strings.pageSize}
+            value={normalizedPageSize}
+            options={sizeOptions.map((size) => ({
+              value: size,
+              label: formatString(strings.perPage, { size })
+            }))}
+            onValueChange={(next) => changePageSize(Number(next))}
+          />
         </div>
       )}
       {showTotal && (

@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
  * `{placeholder}` braces are interpolated: pass values as the second argument of
  * `formatString`, which components use for counted labels such as `selectRow`.
  *
- * Two of the 73 keys are arrays with a positional contract, not just a list of labels:
+ * Two of the 80 keys are arrays with a positional contract, not just a list of labels:
  * `weekdays` is Monday-first (index 0 renders under `SoDatePicker`'s first column, and
  * `weekStartsOn` rotates it at display time) and `months` is indexed by `Date#getMonth()`.
  */
@@ -82,11 +82,21 @@ export interface SoLocaleStrings {
   chatAttachments: string;
   chatSend: string;
   chatVoice: string;
+  chatMic: string;
+  chatStop: string;
+  /** `busy` 态那一枚的无障碍名（停止本轮生成），与「停止录音」的 `chatStop` 分键。 */
+  chatStopGeneration: string;
+  chatAttach: string;
+  chatAccess: string;
   removeAttachment: string;
+  attachmentUploading: string;
+  attachmentFailed: string;
   modelSelect: string;
   modelManage: string;
   sessionStatus: string;
   sessionUsage: string;
+  /** `SoWorktable` 的 sash（`role=separator`）无障碍名。 */
+  worktableResize: string;
 }
 
 /** Default set: Simplified Chinese, matching the copy the presets were designed with. */
@@ -168,15 +178,25 @@ export const zhCN: SoLocaleStrings = {
   unreadMessages: '有未读消息',
   unreadCount: '{count} 条未读消息',
   chatInputLabel: 'AI 会话输入',
-  chatPlaceholder: '长按鼠标说话 · / 查命令，@ 添加上下文',
+  // 默认 `voiceMode: 'toggle'`：语音是「点麦克风开/关」，不是长按。占位语要说得出当前真正可用的
+  // 手势（`voiceMode="hold"` 的手感由 `chatVoice` 那条按钮名承担，它在 hold 臂上仍然为真）。
+  chatPlaceholder: '点麦克风说话 · / 查命令，@ 添加上下文',
   chatAttachments: '附件',
   chatSend: '发送',
   chatVoice: '按住说话',
+  chatMic: '语音输入',
+  chatStop: '停止',
+  chatStopGeneration: '停止生成',
+  chatAttach: '添加附件',
+  chatAccess: '访问权限',
   removeAttachment: '移除 {name}',
+  attachmentUploading: '上传中',
+  attachmentFailed: '上传失败',
   modelSelect: '选择模型',
   modelManage: '模型管理',
   sessionStatus: '工作区会话状态',
-  sessionUsage: '会话用量'
+  sessionUsage: '会话用量',
+  worktableResize: '调整侧栏宽度'
 };
 
 /**
@@ -263,15 +283,25 @@ export const enUS: SoLocaleStrings = {
   unreadMessages: 'You have unread messages',
   unreadCount: '{count} unread messages',
   chatInputLabel: 'AI chat input',
-  chatPlaceholder: 'Hold to talk · / commands, @ context',
+  // See the zh note: the default `voiceMode` is 'toggle', so the gesture is a click on the mic,
+  // not a hold.
+  chatPlaceholder: 'Click the mic to talk · / commands, @ context',
   chatAttachments: 'Attachments',
   chatSend: 'Send',
   chatVoice: 'Hold to talk',
+  chatMic: 'Voice input',
+  chatStop: 'Stop',
+  chatStopGeneration: 'Stop generating',
+  chatAttach: 'Add attachment',
+  chatAccess: 'Access',
   removeAttachment: 'Remove {name}',
+  attachmentUploading: 'Uploading',
+  attachmentFailed: 'Upload failed',
   modelSelect: 'Select model',
   modelManage: 'Manage models',
   sessionStatus: 'Workspace session status',
-  sessionUsage: 'Session usage'
+  sessionUsage: 'Session usage',
+  worktableResize: 'Resize sidebar'
 };
 
 export interface SoLocale {

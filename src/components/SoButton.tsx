@@ -11,7 +11,7 @@ export type SoButtonPart = 'root' | 'content' | 'spinner';
 
 /**
  * 根节点就是 `ref` 交出去的那个 `<button>`，因此 `rootRef` 是同义出口：它存在的理由是让只认
- * `rootRef` 的适配层（`useSoField`）能原样 spread 到全库 43 个组件上，而不是逼调用方分情况改名。
+ * `rootRef` 的适配层（`useSoField`）能原样 spread 到全库 45 个组件上，而不是逼调用方分情况改名。
  */
 export interface SoButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,

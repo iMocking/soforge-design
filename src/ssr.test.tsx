@@ -7,6 +7,7 @@ import {
   LocaleProvider,
   ThemeProvider,
   SoAlert,
+  SoAttachmentCard,
   SoAvatar,
   SoBadge,
   SoBreadcrumb,
@@ -49,7 +50,8 @@ import {
   SoTag,
   SoTextarea,
   SoTimeline,
-  SoTooltip
+  SoTooltip,
+  SoWorktable
 } from './index.js';
 import { message } from './components/SoMessageHost.js';
 
@@ -81,6 +83,28 @@ describe('server rendering', () => {
     expect(html).toContain('data-so-glyph');
     expect(html).not.toContain('<svg');
   });
+
+  it('server-renders a resizable worktable sash, which has no observer and no layout to read', () => {
+    // 上面那条 smoke 用例没开 `resizable`，所以「sash 的服务端输出稳定」此前只是推理。
+    // 这条把它读出来：effect 在服务端不跑 ⇒ `ResizeObserver` 守卫那条分支给上界（480），
+    // 宽度属性是内联的自定义属性，两次 renderToString 必须逐字节相同。
+    const tree = (
+      <ThemeProvider>
+        <SoWorktable resizable header="顶" aside="侧" main="主" defaultAsideWidth={240} />
+      </ThemeProvider>
+    );
+    const html = renderToString(tree);
+
+    expect(html).toContain('role="separator"');
+    expect(html).toContain('aria-orientation="vertical"');
+    expect(html).toContain('aria-valuemin="180"');
+    expect(html).toContain('aria-valuemax="480"');
+    expect(html).toContain('aria-valuenow="240"');
+    expect(html).toContain('--so-worktable-aside-width:240px');
+    // F-3：main 槽是 div，服务端 HTML 里也不该出现第二个 `<main>` 地标。
+    expect(html).not.toContain('<main');
+    expect(renderToString(tree)).toBe(html);
+  });
 });
 
 /**
@@ -101,6 +125,7 @@ const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoField', <SoField label="资产类型"><SoInput /></SoField>],
   ['SoInput', <SoInput defaultValue="轨道维修站" />],
   ['SoTextarea', <SoTextarea defaultValue="备注" />],
+  ['SoAttachmentCard', <SoAttachmentCard name="shot.png" src="shot.png" onRemove={() => {}} />],
   ['SoChatComposer', <SoChatComposer voice />],
   ['SoSelect', <SoSelect options={[{ label: '场景', value: 'scene' }]} />],
   ['SoCheckbox', <SoCheckbox label="自动巡检" />],
@@ -159,6 +184,7 @@ const smokeCases: Array<readonly [string, ReactNode]> = [
   ['SoDivider', <SoDivider />],
   ['SoSpace', <SoSpace>{<SoButton>甲</SoButton>}{<SoButton>乙</SoButton>}</SoSpace>],
   ['SoResult', <SoResult status="success" title="操作成功" />],
+  ['SoWorktable', <SoWorktable header="顶" aside="侧" main="主" />],
   // G1-13：provider 自己也要过一遍服务端渲染——它读的是 context，包住的图标位必须在
   // renderToString 下也能解析（不依赖 useEffect 或 DOM）。
   [
@@ -195,10 +221,10 @@ describe('server rendering surface coverage', () => {
     const exported = Object.keys(library).filter((name) => /^So[A-Z]/.test(name));
     const covered = new Set(smokeCases.map(([name]) => name));
     expect(exported.filter((name) => !covered.has(name))).toEqual([]);
-    // 44 = 43 个对外组件 + SoIconProvider。这条门数的是「导出的 So* 命名空间都要过一遍 SSR」，
-    // 与 README/package.json 里那个「43 accessible components」不是同一口径——后者按
+    // 46 = 45 个对外组件 + SoIconProvider。这条门数的是「导出的 So* 命名空间都要过一遍 SSR」，
+    // 与 README/package.json 里那个「45 a11y-aware components」不是同一口径——后者按
     // scripts/check-package.mjs 的规则排除 `*Provider`（它发布的是 context，不是控件）。
-    expect(covered.size).toBe(44);
+    expect(covered.size).toBe(46);
   });
 
   it('keeps locale context usable without a DOM', () => {
